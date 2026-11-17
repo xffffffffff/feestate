@@ -143,19 +143,20 @@ export function Checkout({ initialProduct, onClose }: { initialProduct: ProductI
             borderRadius: '12px',
             fontFamily: FONT,
             fontSizeBase: '16px',
-            spacingUnit: '5px',
+            spacingUnit: '4px',
           },
           rules: {
-            '.AccordionItem': { border: '1px solid #cfd9de', boxShadow: 'none', backgroundColor: '#f7f7f7', padding: '20px' },
-            '.Input': { border: '1px solid #cfd9de', boxShadow: 'none', padding: '14px 16px' },
+            '.AccordionItem': { border: '1px solid #cfd9de', boxShadow: 'none', backgroundColor: '#f7f7f7', padding: '14px 16px' },
+            '.Input': { border: '1px solid #cfd9de', boxShadow: 'none', padding: '11px 14px' },
             '.Label': { fontWeight: '500', color: '#0f1419' },
           },
         },
       });
       const express = elements.create('expressCheckout', {
-        buttonHeight: 50,
+        buttonHeight: 44,
         emailRequired: true, // a wallet can supply the receipt address when the field is empty
-        layout: { maxColumns: 1, maxRows: 3 },
+        // Side by side on one row; any further wallets go behind Stripe's own "more" button.
+        layout: { maxColumns: 3, maxRows: 1, overflow: 'auto' },
       });
       express.on('ready', (e) => !cancelled && setHasExpress(Boolean(e.availablePaymentMethods)));
       express.on('confirm', (e) => void payRef.current(e.billingDetails?.email));
@@ -429,9 +430,8 @@ export function Checkout({ initialProduct, onClose }: { initialProduct: ProductI
                 </p>
               ) : null}
               <p className="co-note">
-                {info.tagline}. Your purchase is linked to{' '}
-                {isEmail(email) ? <strong>{email.trim()}</strong> : 'the email you enter'}, and this browser unlocks the moment
-                you pay.
+                {info.tagline}. Unlocks instantly, linked to{' '}
+                {isEmail(email) ? <strong>{email.trim()}</strong> : 'your email'}.
               </p>
               <hr />
               <dl className="co-lines">

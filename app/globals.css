@@ -1906,9 +1906,10 @@ table.data th {
 }
 
 /* ---------- Checkout (two-column payment sheet, opened as a dialog) ----------
-   Sized like a subscription sheet: about half the window wide and two thirds of it tall,
-   centred over the page, which stays visible through a translucent mask. Each column
-   scrolls on its own when its content is taller than the sheet. */
+   Sized like a subscription sheet: about half the window wide, centred over the page, which
+   stays visible through a translucent mask. The height follows the content (it grows when a
+   payment method opens) up to the window height less the margin; past that, each column
+   scrolls on its own. */
 
 .co-backdrop {
   position: fixed;
@@ -1923,7 +1924,11 @@ table.data th {
 }
 .co-panel {
   width: min(calc(100vw - 48px), max(48vw, 700px));
-  height: min(calc(100vh - 48px), max(67vh, 560px));
+  /* --co-max is the tallest the sheet may get; the columns use it as their own cap so the
+     sheet never grows past the window: the column that is too tall scrolls instead. */
+  --co-max: calc(100dvh - 48px);
+  max-height: var(--co-max);
+  min-height: min(var(--co-max), 540px);
   background: #fff;
   border-radius: 20px;
   overflow: hidden;
@@ -1934,16 +1939,18 @@ table.data th {
 }
 .co-left {
   background: #f2f2f2;
-  padding: 26px 28px 30px;
+  padding: 22px 26px 24px;
   min-width: 0;
+  max-height: var(--co-max);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 .co-right {
-  padding: 30px 30px 26px;
+  padding: 26px 28px 22px;
   display: flex;
   flex-direction: column;
   min-width: 0;
+  max-height: var(--co-max);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -1951,7 +1958,7 @@ table.data th {
   display: flex;
   align-items: center;
   gap: 14px;
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 }
 .co-titlebar h1 {
   font-family: var(--sans);
@@ -1990,9 +1997,9 @@ table.data th {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 18px 20px 20px;
-  border-radius: 22px;
+  gap: 2px;
+  padding: 14px 18px 15px;
+  border-radius: 20px;
   border: 1.5px solid #cfd4d9;
   background: #f2f2f2;
   cursor: pointer;
@@ -2001,7 +2008,7 @@ table.data th {
 .co-plan.is-selected {
   border: 2.5px solid #1d9bf0;
   background: #e8eef3;
-  padding: 17px 19px 19px;
+  padding: 13px 17px 14px;
 }
 .co-plan:has(input:focus-visible) {
   outline: 2px solid var(--focus);
@@ -2014,7 +2021,7 @@ table.data th {
   border: 2px solid #c4cace;
   display: grid;
   place-items: center;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
 }
 .co-plan.is-selected .co-check {
   background: #1d9bf0;
@@ -2022,8 +2029,8 @@ table.data th {
 }
 .co-pill {
   position: absolute;
-  top: 16px;
-  right: 16px;
+  top: 14px;
+  right: 14px;
   background: #dbeafb;
   color: #1a8cd8;
   font-size: 0.8rem;
@@ -2052,12 +2059,12 @@ table.data th {
   font-family: var(--sans);
   font-size: 1.1rem;
   font-weight: 700;
-  margin: 26px 0 14px;
+  margin: 20px 0 10px;
 }
 .co-field {
-  margin-top: 22px;
+  margin-top: 16px;
   display: grid;
-  gap: 8px;
+  gap: 6px;
 }
 .co-field label {
   font-weight: 500;
@@ -2073,7 +2080,7 @@ table.data th {
   background: #fff;
   border: 1px solid #cfd9de;
   border-radius: 12px;
-  padding: 14px 16px;
+  padding: 11px 14px;
   color: #0f1419;
 }
 .co-left input[type='email']:focus-visible {
@@ -2099,7 +2106,7 @@ table.data th {
   gap: 16px;
   color: #8b98a5;
   font-size: 0.85rem;
-  margin: 20px 0;
+  margin: 14px 0;
 }
 .co-or::before,
 .co-or::after {
@@ -2143,7 +2150,7 @@ table.data th {
   font-weight: 500;
   letter-spacing: -0.03em;
   line-height: 1.05;
-  margin: 0 0 22px;
+  margin: 0 0 18px;
 }
 .co-done .co-amount {
   font-size: 2rem;
@@ -2161,7 +2168,7 @@ table.data th {
   overflow-wrap: anywhere;
 }
 .co-right hr {
-  margin: 6px 0 22px;
+  margin: 4px 0 18px;
   border-top: 1px solid #dfe3e6;
 }
 .co-lines {
@@ -2196,7 +2203,7 @@ table.data th {
 }
 .co-spacer {
   flex: 1;
-  min-height: 28px;
+  min-height: 20px;
 }
 .co-terms {
   border: 1px solid #dfe3e6;
@@ -2290,6 +2297,8 @@ table.data th {
   .co-panel {
     width: 100vw;
     height: 100dvh;
+    max-height: none;
+    min-height: 0;
     display: block;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -2299,6 +2308,7 @@ table.data th {
   .co-left,
   .co-right {
     overflow: visible;
+    max-height: none;
   }
   .co-left {
     padding: 22px 16px 26px;
