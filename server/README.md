@@ -11,7 +11,7 @@ DATA_DIR="$(mktemp -d)" LICENSE_SIGNING_SECRET="$(openssl rand -hex 32)" npm sta
 curl http://127.0.0.1:8787/api/health
 ```
 
-未配置 `STRIPE_SECRET_KEY` 时结账关闭；未配置 `RESEND_API_KEY` 时邮箱恢复关闭。两者的开关状态在 `/api/config` 中分别为 `paymentsEnabled` 和 `restoreEnabled`。已有有效 JWT 仍可核验和刷新，只要数据库与签名密钥保留。
+未配置 `STRIPE_SECRET_KEY` 时结账关闭；未配置 `RESEND_API_KEY` 时邮箱恢复关闭。两者的开关状态在 `/api/config` 中分别为 `paymentsEnabled` 和 `restoreEnabled`，并与数据库中的运行时设置叠加。已有有效 JWT 仍可核验和刷新，只要数据库与签名密钥保留。设置在首次启动时从环境变量播种，此后以数据库为准。
 
 ## 环境变量
 
@@ -30,6 +30,13 @@ curl http://127.0.0.1:8787/api/health
 | `CORS_ORIGINS` | 允许的 Origin，逗号分隔；默认空 |
 | `TRUST_PROXY` | 设 `1` 时使用 nginx 追加的最后一个 `X-Forwarded-For` 地址；仅在受控反代后使用 |
 | `TOKEN_TTL_DAYS` | JWT 有效天数，默认 `90` |
+| `CF_ACCESS_TEAM_DOMAIN` | Cloudflare Access team domain；未配置时所有管理 API 返回 404 |
+| `CF_ACCESS_AUD` | Cloudflare Access 应用 AUD；未配置时所有管理 API 返回 404 |
+| `ADMIN_EMAILS` | 可选，管理邮箱白名单，逗号分隔 |
+| `GA4_PROPERTY_ID` | GA4 属性 ID；与凭据文件同时配置才启用流量数据 |
+| `GA4_CREDENTIALS_FILE` | GA4 Viewer 服务账号 JSON 在容器内的路径 |
+| `MONITOR_ALERT_EMAIL` | 可选，法条监控变更邮件收件人 |
+| `MONITOR_HOUR_UTC` | 每日检查的 UTC 小时，默认 `14` |
 
 服务端密钥不要加 `NEXT_PUBLIC_` 前缀。部署机 `/opt/feestate/.env` 应设为 `0600`。
 
@@ -66,7 +73,7 @@ DATA_DIR=/path/to/data node server/src/cli.js revoke <orderId>
 
 | 项目 | 状态 |
 |---|---|
-| API、SQLite、恢复、授权、webhook | 本地 `npm test` 40 项通过，使用假 Stripe 与假邮件服务；无外部网络请求 |
+| API、SQLite、恢复、授权、webhook、管理接口 | 使用假 Stripe、假邮件服务及外部 HTTP 替身测试；无外部网络请求 |
 | 真实 Stripe 支付与 webhook | 未验证 |
 | 真实 Resend 投递及域名验证 | 未验证 |
 | Docker `node:26-alpine` 构建与运行 | 未验证 |

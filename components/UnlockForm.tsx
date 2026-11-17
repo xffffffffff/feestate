@@ -87,8 +87,7 @@ export function UnlockForm() {
     setState('idle');
   }
 
-  // Only products on sale get a link: a held-back product has no page to open.
-  const owned = (['pack', 'portfolio'] as ProductId[]).filter((id) => PRODUCTS[id].live && (id === 'pack' ? pack.unlocked : portfolio.unlocked));
+  const owned = (['pack', 'portfolio'] as ProductId[]).filter((id) => (id === 'pack' ? pack.unlocked : portfolio.unlocked));
 
   return (
     <div className="card" style={{ maxWidth: 640 }}>

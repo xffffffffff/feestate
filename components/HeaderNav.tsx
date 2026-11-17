@@ -3,10 +3,13 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { useSiteConfig } from '@/lib/siteConfig';
 
 export interface NavLink {
   href: string;
   label: string;
+  /** Shown only while the admin console has this switched on. */
+  requires?: 'portfolio';
 }
 export interface NavGroup {
   title: string;
@@ -33,6 +36,8 @@ export function HeaderNav({
   const guidesButton = useRef<HTMLButtonElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
+  const { portfolioVisible } = useSiteConfig();
+  links = links.filter((l) => !l.requires || (l.requires === 'portfolio' && portfolioVisible));
   const here = (href: string) => (pathname === href.split('#')[0] ? ('page' as const) : undefined);
   const inGuides = groups.some((g) => g.items.some((i) => here(i.href)));
 

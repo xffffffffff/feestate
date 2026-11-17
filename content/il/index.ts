@@ -19,7 +19,8 @@ export const ilPages: ContentPage[] = [
   checklistPage,
   tenantsPage,
   packPage,
-  // Not built while the product is held back; see PRODUCTS.portfolio.live.
-  ...(PRODUCTS.portfolio.live ? [portfolioPage] : []),
+  // Always built; shown or hidden at runtime by the admin console (portfolioVisible). Indexed
+  // only when the build says the product is live (PRODUCTS.portfolio.live), see noindex there.
+  portfolioPage,
   ...itemPages,
 ];

@@ -1,8 +1,9 @@
 import type { Metadata, Viewport } from 'next';
-import Script from 'next/script';
-import { ANALYTICS_DOMAIN, ANALYTICS_SRC, API_BASE, BRAND, SITE_URL, STRIPE_PUBLISHABLE_KEY } from '@/lib/site';
-import { CheckoutHost } from '@/components/CheckoutHost';
-import './globals.css';
+import { API_BASE, BRAND, GTM_ID, SITE_URL, STRIPE_PUBLISHABLE_KEY } from '@/lib/site';
+
+// Root layout: only what every page needs, public site and admin console alike. The public
+// site's stylesheet, checkout dialog, banner and analytics live in app/(site)/layout.tsx; the
+// admin console has its own styles in app/admin/layout.tsx, so neither leaks into the other.
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -35,18 +36,24 @@ function origin(url: string): string {
 // that knows which third-party origins the build actually uses. The exported pages carry
 // inline bootstrap scripts, hence 'unsafe-inline'; everything else is same-origin only.
 // (frame-ancestors cannot be set from <meta>; nginx sends X-Frame-Options instead.)
-const analyticsOrigin = origin(ANALYTICS_SRC);
+// Google Tag Manager and the Google Analytics endpoints its GA4 tag sends to.
+const gtm = Boolean(GTM_ID);
+const gtmScript = gtm ? 'https://www.googletagmanager.com' : '';
+const gtmConnect = gtm
+  ? 'https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com'
+  : '';
+const gtmImg = gtm ? 'https://www.googletagmanager.com https://*.google-analytics.com' : '';
 const apiOrigin = origin(API_BASE); // empty when the API is same-origin (/api)
 // Stripe's own origins, allowed only in builds that can take payments.
 const stripe = Boolean(STRIPE_PUBLISHABLE_KEY);
 const list = (...parts: string[]) => parts.filter(Boolean).join(' ');
 const CSP = [
   "default-src 'self'",
-  list("script-src 'self' 'unsafe-inline'", analyticsOrigin, stripe ? 'https://js.stripe.com' : ''),
+  list("script-src 'self' 'unsafe-inline'", gtmScript, stripe ? 'https://js.stripe.com' : ''),
   "style-src 'self' 'unsafe-inline'",
-  list("img-src 'self' data: blob:", stripe ? 'https://*.stripe.com' : ''),
+  list("img-src 'self' data: blob:", gtmImg, stripe ? 'https://*.stripe.com' : ''),
   "font-src 'self' data:",
-  list("connect-src 'self'", analyticsOrigin, apiOrigin, stripe ? 'https://api.stripe.com https://m.stripe.network' : ''),
+  list("connect-src 'self'", gtmConnect, apiOrigin, stripe ? 'https://api.stripe.com https://m.stripe.network' : ''),
   list('frame-src', stripe ? 'https://js.stripe.com https://hooks.stripe.com https://m.stripe.network' : "'none'"),
   "object-src 'none'",
   "base-uri 'self'",
@@ -59,14 +66,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         {process.env.NODE_ENV === 'production' ? <meta httpEquiv="Content-Security-Policy" content={CSP} /> : null}
       </head>
-      <body>
-        {children}
-        {/* The checkout dialog, opened over whatever page the visitor is on. */}
-        <CheckoutHost />
-        {ANALYTICS_SRC ? (
-          <Script src={ANALYTICS_SRC} data-domain={ANALYTICS_DOMAIN || undefined} strategy="afterInteractive" />
-        ) : null}
-      </body>
+      <body>{children}</body>
     </html>
   );
 }

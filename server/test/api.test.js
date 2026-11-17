@@ -108,6 +108,7 @@ test('portfolio purchases and pending orders remain usable after sale ends', asy
     before.intents.get(pendingPi).status = 'succeeded';
     const webhookOrder = await before.intent('buyer@example.com', 'portfolio');
     const webhookPi = before.intents.get(webhookOrder.clientSecret.split('_secret_')[0]);
+    before.app.db.prepare("UPDATE settings SET value=? WHERE key='productsOnSale'").run(JSON.stringify(['pack']));
     after = await setup({ dataDir: before.dir, stripe: before.stripe });
     assert.deepEqual((await after.call('/api/config')).body.products.map(p => p.id), ['pack']);
     assert.equal((await after.call('/api/checkout/complete', 'POST', { orderId: pending.orderId, paymentIntentId: pendingPi })).status, 200);

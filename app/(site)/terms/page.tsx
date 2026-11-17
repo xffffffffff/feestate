@@ -42,12 +42,10 @@ export default function Terms() {
               <strong>{PRODUCTS.pack.name}</strong>: tools that turn your fee list into Word documents — a first-page fee
               disclosure, a lease fee addendum, disclosure wording, and local key-point cards.
             </li>
-            {PRODUCTS.portfolio.live ? (
-              <li>
-                <strong>{PRODUCTS.portfolio.name}</strong>: a workspace for checking the fee lists of several properties, with a
-                summary, to-do tracking and exports.
-              </li>
-            ) : null}
+            <li>
+              <strong>{PRODUCTS.portfolio.name}</strong> (when it is offered): a workspace for checking the fee lists of several
+              properties, with a summary, to-do tracking and exports.
+            </li>
           </ul>
           <p>
             Each is a <strong>one-time purchase</strong>. There is no subscription and nothing renews. The price shown at checkout,

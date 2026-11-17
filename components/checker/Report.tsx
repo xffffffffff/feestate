@@ -19,7 +19,8 @@ import {
 } from '@/engine';
 import { CopyButton, StatusBadge } from '@/components/ui/bits';
 import { track } from '@/lib/analytics';
-import { ALERTS_URL, FEEDBACK_URL, onSale, PRODUCTS, WAITLIST_URL } from '@/lib/site';
+import { onSale, PRODUCTS } from '@/lib/site';
+import { useSiteConfig } from '@/lib/siteConfig';
 import { useEntitlement } from '@/lib/entitlements';
 
 const TILE_LABEL: Record<Status, string> = {
@@ -67,6 +68,11 @@ export function Report({
 
   const reportRef = useRef<HTMLElement>(null);
   const pack = useEntitlement('pack');
+  // Form links come from the admin console (runtime), not from the build.
+  const { links, portfolioVisible } = useSiteConfig();
+  const WAITLIST_URL = links.waitlist;
+  const ALERTS_URL = links.alerts;
+  const FEEDBACK_URL = links.feedback;
   const packInfo = PRODUCTS.pack;
 
   return (
@@ -271,7 +277,7 @@ export function Report({
             ) : null}
             {WAITLIST_URL ? (
               <a className="btn secondary" href={WAITLIST_URL} target="_blank" rel="noopener noreferrer">
-                Managing many units? Join the portfolio waitlist
+                {portfolioVisible ? 'Managing many units? Join the Portfolio waitlist' : 'Managing many units? Join the waitlist'}
               </a>
             ) : null}
             {FEEDBACK_URL ? (

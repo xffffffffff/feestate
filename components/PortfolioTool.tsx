@@ -25,6 +25,7 @@ import { IntakeForm } from '@/components/checker/IntakeForm';
 import { newId, useCheckerState } from '@/components/checker/useCheckerState';
 import { StatusBadge } from '@/components/ui/bits';
 import { useEntitlement } from '@/lib/entitlements';
+import { useSiteConfig } from '@/lib/siteConfig';
 import { downloadText } from '@/lib/docx';
 import { PORTFOLIO_INCLUDES } from '@/lib/products';
 
@@ -75,6 +76,31 @@ export function PortfolioTool({ slug }: { slug: string }) {
   const open = properties.find((p) => p.id === openId) ?? null;
   const openSummary = open ? summary.properties.find((s) => s.id === open.id) : undefined;
 
+  const site = useSiteConfig();
+
+  // Held back until the admin console switches Portfolio on (runtime, no rebuild needed).
+  if (site.loaded && !site.portfolioVisible) {
+    return (
+      <div id="tool" className="card">
+        <h2>Portfolio is not available yet</h2>
+        <p className="muted">
+          The multi-property workspace is coming later. Until then, the free fee checker and the
+          Landlord Pack cover one property at a time.
+        </p>
+        <div className="btn-row">
+          {site.links.waitlist ? (
+            <a className="btn" href={site.links.waitlist} target="_blank" rel="noopener noreferrer">
+              Tell me when it is available
+            </a>
+          ) : null}
+          <a className={site.links.waitlist ? 'btn secondary' : 'btn'} href={`/${slug}/#checker`}>
+            Use the free fee checker
+          </a>
+        </div>
+      </div>
+    );
+  }
+  if (!site.loaded) return <p className="muted">Loading…</p>;
   if (!entitlementLoaded) return <p className="muted">Checking access…</p>;
   if (!unlocked) {
     return (

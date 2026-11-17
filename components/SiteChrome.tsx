@@ -30,7 +30,7 @@ export function SiteHeader({ state }: { state?: string }) {
           <HeaderNav
             checker={{ href: `/${navState}/#checker`, label: 'Check my fees' }}
             groups={menu.guides.map((g) => ({ title: g.title, items: g.items.map((i) => ({ href: href(i.slug), label: i.label })) }))}
-            links={menu.links.map((l) => ({ href: href(l.slug), label: l.label }))}
+            links={menu.links.map((l) => ({ href: href(l.slug), label: l.label, requires: l.requires }))}
             restoreHref="/unlock/"
           />
         ) : (

@@ -8,7 +8,7 @@ import { saveGrant } from '@/lib/entitlements';
 import { ApiError, completeCheckout, createIntent, getConfig, NetworkError, type Paid, type ServerConfig } from '@/lib/payments';
 import { isEmail } from '@/lib/license';
 import { clearPendingOrder, readPendingOrder, rememberPendingOrder, type PendingOrder } from '@/lib/pendingOrder';
-import { LIVE_PRODUCT_IDS, PRODUCTS, SELLER_NAME, STATES, STRIPE_PUBLISHABLE_KEY, SUPPORT_EMAIL, type ProductId } from '@/lib/site';
+import { PRODUCTS, SELLER_NAME, STATES, STRIPE_PUBLISHABLE_KEY, SUPPORT_EMAIL, type ProductId } from '@/lib/site';
 
 const usd = (cents: number, decimals = false) =>
   `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: decimals ? 2 : 0, maximumFractionDigits: 2 })}`;
@@ -232,6 +232,12 @@ export function Checkout({ initialProduct, onClose }: { initialProduct: ProductI
     }
   }
 
+  // Plans offered: what the server has on sale (admin switches). Until it answers, the one asked for.
+  const planIds: ProductId[] = config ? config.products.map((p) => p.id) : [product];
+  useEffect(() => {
+    if (config && planIds.length && !planIds.includes(product)) setProduct(planIds[0]!);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [config]);
   const info = PRODUCTS[product];
   const notice =
     configState === 'loading'
@@ -253,13 +259,13 @@ export function Checkout({ initialProduct, onClose }: { initialProduct: ProductI
                 <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </button>
-            <h1 id="co-title">{LIVE_PRODUCT_IDS.length > 1 ? 'Choose your plan' : 'Complete your purchase'}</h1>
+            <h1 id="co-title">{planIds.length > 1 ? 'Choose your plan' : 'Complete your purchase'}</h1>
           </div>
 
           {/* A choice only when there is something to choose; the product is named on the right. */}
-          {LIVE_PRODUCT_IDS.length > 1 ? (
+          {planIds.length > 1 ? (
           <div className="co-plans" role="radiogroup" aria-label="Plan">
-            {LIVE_PRODUCT_IDS.map((id) => {
+            {planIds.map((id) => {
               const p = PRODUCTS[id];
               const selected = id === product;
               return (

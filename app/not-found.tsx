@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SiteFooter, SiteHeader } from '@/components/SiteChrome';
 import { STATES } from '@/lib/site';
+// Rendered by the root layout, outside the (site) group, so it brings the site stylesheet itself.
+import './globals.css';
 
 export const metadata: Metadata = {
   title: 'Page not found',

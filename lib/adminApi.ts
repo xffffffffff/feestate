@@ -1,0 +1,147 @@
+'use client';
+
+import { API_BASE } from './site';
+
+// Client for the admin console endpoints. Contract: docs/admin-api.md.
+// Access is enforced by Cloudflare Access in front of /admin and /api/admin; the browser sends
+// the Access cookie automatically on same-origin requests, the backend checks the JWT.
+
+export class AdminError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+async function call<T>(method: 'GET' | 'POST' | 'PUT', path: string, body?: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}/admin${path}`, {
+      method,
+      credentials: 'same-origin',
+      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch {
+    throw new AdminError(0, 'network', 'The server could not be reached.');
+  }
+  const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
+  if (!res.ok) throw new AdminError(res.status, data.error ?? 'server_error', data.message ?? `Request failed (${res.status}).`);
+  return data as T;
+}
+
+export interface Banner {
+  enabled: boolean;
+  text: string;
+  tone: 'info' | 'warn';
+  linkUrl: string | null;
+  linkLabel: string | null;
+}
+export interface Links {
+  waitlist: string | null;
+  alerts: string | null;
+  feedback: string | null;
+}
+export interface Settings {
+  salesEnabled: boolean;
+  restoreEnabled: boolean;
+  productsOnSale: string[];
+  portfolioVisible: boolean;
+  banner: Banner;
+  links: Links;
+  stripeConfigured: boolean;
+  resendConfigured: boolean;
+  gaConfigured: boolean;
+  monitorAlertsTo: string | null;
+}
+export type SettingsPatch = Partial<Pick<Settings, 'salesEnabled' | 'restoreEnabled' | 'productsOnSale' | 'portfolioVisible' | 'banner' | 'links'>>;
+
+export interface Sales {
+  range: { from: string; to: string };
+  totals: { paidOrders: number; grossCents: number; refundedOrders: number; refundedCents: number };
+  byProduct: { product: string; paidOrders: number; grossCents: number }[];
+  byDay: { date: string; paidOrders: number; grossCents: number }[];
+  allTime: { paidOrders: number; paidOrdersLast12Months: number };
+}
+
+export interface Order {
+  id: string;
+  product: string;
+  email: string;
+  status: string;
+  amountCents: number;
+  currency: string;
+  createdAt: string;
+  paidAt: string | null;
+}
+
+export type TrafficRange = '7d' | '28d' | '90d';
+export type Traffic =
+  | { configured: false }
+  | {
+      configured: true;
+      range: TrafficRange;
+      totals: { pageViews: number; sessions: number; users: number };
+      byDay: { date: string; pageViews: number; sessions: number }[];
+      topPages: { path: string; pageViews: number }[];
+      sources: { source: string; medium: string; sessions: number }[];
+      events: { name: string; count: number }[];
+    };
+
+export interface MonitorSource {
+  id: string;
+  label: string;
+  url: string;
+  kind: 'html' | 'pdf';
+  lastCheckedAt: string | null;
+  lastChangedAt: string | null;
+  lastError: string | null;
+  failures: number;
+  openEvents: number;
+}
+export interface MonitorEvent {
+  id: string;
+  sourceId: string;
+  detectedAt: string;
+  status: 'new' | 'reviewed';
+  note: string | null;
+  reviewedAt: string | null;
+}
+export interface Monitor {
+  sources: MonitorSource[];
+  events: MonitorEvent[];
+}
+export interface MonitorEventDetail extends MonitorEvent {
+  diff: string | null;
+  oldHash: string | null;
+  newHash: string | null;
+}
+
+export const adminApi = {
+  me: () => call<{ email: string }>('GET', '/me'),
+  settings: () => call<Settings>('GET', '/settings'),
+  saveSettings: (patch: SettingsPatch) => call<Settings>('PUT', '/settings', patch),
+  sales: (from?: string, to?: string) => {
+    const q = new URLSearchParams();
+    if (from) q.set('from', from);
+    if (to) q.set('to', to);
+    return call<Sales>('GET', `/sales${q.size ? `?${q}` : ''}`);
+  },
+  orders: (params: { status?: string; product?: string; q?: string; cursor?: string | null; limit?: number }) => {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== '') q.set(k, String(v));
+    return call<{ orders: Order[]; nextCursor: string | null }>('GET', `/orders${q.size ? `?${q}` : ''}`);
+  },
+  revoke: (id: string) => call<{ order: Order }>('POST', `/orders/${encodeURIComponent(id)}/revoke`),
+  traffic: (range: TrafficRange) => call<Traffic>('GET', `/traffic?range=${range}`),
+  monitor: () => call<Monitor>('GET', '/monitor'),
+  monitorEvent: (id: string) => call<MonitorEventDetail>('GET', `/monitor/events/${encodeURIComponent(id)}`),
+  checkNow: () => call<Monitor>('POST', '/monitor/check'),
+  review: (id: string, note: string) => call<MonitorEvent>('POST', `/monitor/events/${encodeURIComponent(id)}/review`, { note }),
+};
+
+export const usd = (cents: number) => `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : '—');

@@ -17,11 +17,14 @@ export interface ContentPage {
   Tool?: () => ReactNode;
   /** When printing, show only the tool (used by the first-page draft). */
   printToolOnly?: boolean;
+  /** Built and reachable, but kept out of search engines and the sitemap. */
+  noindex?: boolean;
   Body: () => ReactNode;
 }
 
 /** Header navigation for one state: grouped guides in a dropdown, plus a few top-level links. */
 export interface SiteMenu {
   guides: { title: string; items: { slug: string; label: string }[] }[];
-  links: { slug: string; label: string }[];
+  /** `requires`: shown only when the admin console turns that product on (runtime). */
+  links: { slug: string; label: string; requires?: 'portfolio' }[];
 }

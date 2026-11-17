@@ -1,5 +1,4 @@
 import type { SiteMenu } from '../types';
-import { PRODUCTS } from '@/lib/site';
 
 // Header navigation for Illinois. Slugs must exist in ./index.ts (checked by a test).
 export const ilMenu: SiteMenu = {
@@ -34,6 +33,7 @@ export const ilMenu: SiteMenu = {
     { slug: 'first-page-disclosure', label: 'First page of the lease' },
     { slug: 'listing-disclosure', label: 'Listings' },
     { slug: 'landlord-pack', label: 'Word document pack' },
-    ...(PRODUCTS.portfolio.live ? [{ slug: 'portfolio', label: 'For managers' }] : []),
+    // Shown only while the admin console has Portfolio switched on.
+    { slug: 'portfolio', label: 'For managers', requires: 'portfolio' as const },
   ],
 };

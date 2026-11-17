@@ -25,6 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: page.title,
     description: page.description,
     alternates: { canonical: url },
+    ...(page.noindex ? { robots: { index: false, follow: true } } : {}),
     openGraph: { title: page.title, description: page.description, url, type: 'article' },
   };
 }
@@ -34,7 +35,7 @@ export default async function ContentRoute({ params }: Props) {
   const page = getPage(state, slug);
   if (!page) notFound();
   const rs = getRuleset(state);
-  const others = getPages(state).filter((p) => p.slug !== slug && p.group !== 'item');
+  const others = getPages(state).filter((p) => p.slug !== slug && p.group !== 'item' && !p.noindex);
   const hideInPrint = page.printToolOnly ? 'no-print' : '';
 
   // Structured data, matching what is visible on the page: the breadcrumb trail shown above the

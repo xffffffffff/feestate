@@ -2,15 +2,17 @@ import { createServer } from 'node:http';
 import { createHmac, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { openStore } from './storage.js';
 import { createMailer } from './mailer.js';
+import { seedSettings, readSettings } from './settings.js';
+import { createAdmin } from './admin.js';
 
 const errors = {
   bad_request: [400, 'Invalid request'], not_found: [404, 'Not found'],
   unknown_product: [400, 'Unknown product'], product_unavailable: [400, 'This product is not on sale right now.'], invalid_email: [400, 'Invalid email'],
-  payments_disabled: [503, 'Payments are disabled'], restore_disabled: [503, 'Restore is disabled'],
+  payments_disabled: [503, 'Payments are disabled'], sales_paused: [503, 'Sales are paused'], restore_disabled: [503, 'Restore is disabled'],
   order_not_found: [404, 'Order not found'], payment_not_complete: [402, 'Payment is not complete'],
   invalid_restore_token: [404, 'Invalid restore token'], license_revoked: [403, 'Purchase revoked'],
   unauthorized: [401, 'Unauthorized'], rate_limited: [429, 'Too many requests'],
-  server_error: [500, 'Server error'],
+  server_error: [500, 'Server error'], upstream_error: [502, 'Upstream service unavailable'], busy: [409, 'Monitor check is running'],
 };
 const b64 = value => Buffer.from(value).toString('base64url');
 const sha = value => createHash('sha256').update(value).digest('hex');
@@ -55,7 +57,7 @@ export function createRateLimiter(clock = () => Date.now(), cap = 10000) {
   return { limited, sweep, buckets };
 }
 
-export function createApp({ env = process.env, stripe, mailer, dataDir = env.DATA_DIR || '/data', clock = () => Date.now() } = {}) {
+export function createApp({ env = process.env, stripe, mailer, dataDir = env.DATA_DIR || '/data', clock = () => Date.now(), accessVerifier, fetchJwks, http, fetchSource, monitorSources } = {}) {
   const secret = env.LICENSE_SIGNING_SECRET || '';
   if (secret && secret.length < 32) throw new Error('LICENSE_SIGNING_SECRET must be at least 32 characters');
   if ((env.STRIPE_SECRET_KEY || env.RESEND_API_KEY) && !secret) throw new Error('LICENSE_SIGNING_SECRET is required when payments or restore are enabled');
@@ -69,14 +71,10 @@ export function createApp({ env = process.env, stripe, mailer, dataDir = env.DAT
   const products = [['pack', 'Landlord Pack', Number(env.PRICE_PACK_CENTS || 3900)], ['portfolio', 'Portfolio', Number(env.PRICE_PORTFOLIO_CENTS || 9900)]].map(([id, name, amount]) => ({ id, name, amount, currency: 'usd' }));
   if (products.some(p => !Number.isSafeInteger(p.amount) || p.amount < 1)) throw new Error('Invalid price');
   const knownIds = new Set(products.map(p => p.id));
-  const configuredIds = new Set((env.PRODUCTS_ON_SALE ?? 'pack').split(',').map(id => id.trim()).filter(Boolean));
-  const unknownIds = [...configuredIds].filter(id => !knownIds.has(id));
-  if (unknownIds.length) console.warn(`Ignored ${unknownIds.length} unknown product id(s) in PRODUCTS_ON_SALE`);
-  const onSale = new Set([...configuredIds].filter(id => knownIds.has(id)));
-  const saleProducts = products.filter(product => onSale.has(product.id));
   const enabled = Boolean(env.STRIPE_SECRET_KEY), restoreEnabled = Boolean(env.RESEND_API_KEY);
   const sender = mailer || (restoreEnabled ? createMailer(env) : null);
   const db = openStore(dataDir);
+  seedSettings(db, env, knownIds);
   const origins = new Set((env.CORS_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean));
   const limiter = createRateLimiter(clock);
   const pendingEmails = new Set();
@@ -102,7 +100,7 @@ export function createApp({ env = process.env, stripe, mailer, dataDir = env.DAT
     } catch { return null; }
   }
   function send(res, status, payload) { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(payload)); }
-  function fail(res, code) { const [status, message] = errors[code]; send(res, status, { error: code, message }); }
+  function fail(res, code, message) { const [status, standard] = errors[code]; send(res, status, { error: code, message: message || standard }); }
   async function body(req, limit, raw = false) {
     const chunks = []; let size = 0;
     for await (const chunk of req) {
@@ -144,6 +142,7 @@ export function createApp({ env = process.env, stripe, mailer, dataDir = env.DAT
     if (order.status !== 'paid') { fail(res, 'license_revoked'); return null; }
     return { claims, order };
   }
+  const admin = createAdmin({ db, env, clock, send, fail, body, knownIds, mailer: sender, accessVerifier, fetchJwks, http, fetchSource, monitorSources });
   const server = createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Cache-Control', 'no-store');
     const origin = req.headers.origin;
@@ -153,22 +152,26 @@ export function createApp({ env = process.env, stripe, mailer, dataDir = env.DAT
       res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
     }
     if (Buffer.byteLength(req.url || '') > 2048) return fail(res, 'bad_request');
-    if (req.method === 'OPTIONS') {
-      if (origins.has(origin)) { res.writeHead(204); res.end(); } else fail(res, 'bad_request');
-      return;
-    }
+    if ((req.url || '').startsWith('/api/admin/') && (!env.CF_ACCESS_TEAM_DOMAIN || !env.CF_ACCESS_AUD)) return fail(res, 'not_found');
     const ip = env.TRUST_PROXY === '1' && req.headers['x-forwarded-for'] ? req.headers['x-forwarded-for'].split(',').at(-1).trim() : req.socket.remoteAddress;
     let path = '/[unknown]';
     try {
-      path = new URL(req.url, 'http://localhost').pathname;
+      const url = new URL(req.url, 'http://localhost'); path = url.pathname;
+      if (await admin.handle(req,res,path,url)) return;
+      if (req.method === 'OPTIONS') {
+        if (origins.has(origin)) { res.writeHead(204); res.end(); } else fail(res, 'bad_request');
+        return;
+      }
       if (req.method === 'GET' && path === '/api/health') return send(res, 200, { ok: true });
-      if (req.method === 'GET' && path === '/api/config') return send(res, 200, { paymentsEnabled: enabled, restoreEnabled, products: saleProducts });
+      if (req.method === 'GET' && path === '/api/config') { const settings=readSettings(db); res.setHeader('Cache-Control','public, max-age=60'); return send(res, 200, { paymentsEnabled: enabled && settings.salesEnabled, restoreEnabled: restoreEnabled && settings.restoreEnabled, products: products.filter(product => settings.productsOnSale.includes(product.id)), site: { portfolioVisible: settings.portfolioVisible, banner: settings.banner, links: settings.links } }); }
       if (req.method === 'POST' && path === '/api/checkout/intent') {
+        const settings=readSettings(db);
+        if (!settings.salesEnabled) return fail(res, 'sales_paused');
         if (!enabled) return fail(res, 'payments_disabled');
         if (limiter.limited(`intent:${ip}`, 20, 3600000)) return fail(res, 'rate_limited');
         const input = await body(req, 65536);
         const product = products.find(p => p.id === input.product); if (!product) return fail(res, 'unknown_product');
-        if (!onSale.has(product.id)) return fail(res, 'product_unavailable');
+        if (!settings.productsOnSale.includes(product.id)) return fail(res, 'product_unavailable');
         if (!validEmail(input.email)) return fail(res, 'invalid_email');
         const email = input.email.trim(), id = `ord_${randomBytes(16).toString('hex')}`;
         db.prepare("INSERT INTO orders (id,product,email,email_norm,amount,currency,status,created_at) VALUES (?,?,?,?,?,?,'pending',?)").run(id, product.id, email, normalizeEmail(email), product.amount, product.currency, timestamp());
@@ -219,7 +222,7 @@ export function createApp({ env = process.env, stripe, mailer, dataDir = env.DAT
         return send(res, 200, { ok: true });
       }
       if (req.method === 'POST' && path === '/api/restore/request') {
-        if (!restoreEnabled) return fail(res, 'restore_disabled');
+        if (!restoreEnabled || !readSettings(db).restoreEnabled) return fail(res, 'restore_disabled');
         if (limiter.limited(`restore-ip:${ip}`, 10, 3600000)) return fail(res, 'rate_limited');
         const input = await body(req, 65536);
         if (!validEmail(input.email)) return fail(res, 'invalid_email');
@@ -271,7 +274,7 @@ export function createApp({ env = process.env, stripe, mailer, dataDir = env.DAT
       }
       return fail(res, 'not_found');
     } catch (error) {
-      if (error.code === 'bad_request') return fail(res, 'bad_request');
+      if (error.code === 'bad_request') return fail(res, 'bad_request', /^Invalid [A-Za-z]+$/.test(error.message) ? error.message : undefined);
       const safePath = /^\/api\/(?:checkout\/(?:intent|complete)|webhooks\/stripe|restore\/(?:request|confirm)|token\/refresh|entitlements|health|config)$/.test(path) ? path : '/[unknown]';
       console.error('Request failed', req.method, safePath, safeErrorMessage({ message: error?.name || 'Error' }), safeErrorMessage(error));
       return fail(res, 'server_error');
@@ -281,6 +284,7 @@ export function createApp({ env = process.env, stripe, mailer, dataDir = env.DAT
   server.headersTimeout = 10000;
   server.keepAliveTimeout = 5000;
   return { server, db, limiter, close: () => new Promise(resolve => server.close(async () => {
+    admin.close();
     await Promise.allSettled([...pendingEmails]);
     db.close();
     resolve();

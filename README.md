@@ -85,6 +85,20 @@ Node 版本见 `.nvmrc`（26）。
 
 **法条二次核对**：2026-11-15 由 Codex 对照 ILGA 已颁布 PDF 复核，改正了 5 处（见 `content/il/changelog.ts` 的 2026-11-15.2）。2026-11-17 合作律师（非伊利诺伊执照）通读了已颁布文本，并审核了规则与结果文案、第一页与文档模板、芝加哥与 Cook County 条款、销售条款与隐私页，未提出修改。伊利诺伊执照律师审核尚未做。
 
+## 管理后台（2026-11-17）
+
+- 地址 `/admin/`，静态页面，用 Astryx 组件库（`@astryxdesign/core` + `theme-neutral`）加 Recharts 图表。代码：`app/admin/`、`components/admin/`、`lib/adminApi.ts`。接口契约：`docs/admin-api.md`；后端实现在 `server/src/admin.js` 等（Codex）。
+- **登录只靠 Cloudflare Access**：在 Cloudflare Zero Trust 给 `/admin*` 和 `/api/admin/*` 建 Access 应用，后端校验 Access 的 JWT（`CF_ACCESS_TEAM_DOMAIN`、`CF_ACCESS_AUD`，可选 `ADMIN_EMAILS`）。没配这两项时后台接口一律 404，页面显示「未配置」。
+- 功能：概览（销量、近 12 个月付款笔数与销售税提醒、法条变更、开关状态）；流量（读 GA4 Data API，需服务账号 `GA4_PROPERTY_ID`、`GA4_CREDENTIALS_FILE`）；订单与销售（列表、搜索、撤销访问权）；法条监控（每日检查 6 个页面，变更出 diff，可标记已审阅，`MONITOR_ALERT_EMAIL` 收提醒）；开关与设置（总销售、邮箱找回、物业版上架、全站横幅、外部表单链接）。
+- **运行时开关**：网站各页通过 `/api/config` 读开关（`lib/siteConfig.ts`），改了约一分钟内生效，不用重新构建。物业版页面现在始终构建，开关关闭时显示「暂未提供」；搜索收录仍看构建时的 `PRODUCTS.portfolio.live`（为 false 时该页 noindex、不进站点地图）。
+- **样式隔离**：网站页面在路由分组 `app/(site)/`（地址不变），它的 `layout.tsx` 加载 `app/globals.css`、结账弹窗、横幅和统计；后台在 `app/admin/`，只加载组件库样式。新增网站页面放进 `app/(site)/`。
+
+## 统计（Google Tag Manager）
+
+- 容器 `GTM-P8M9JSH3`（`lib/site.ts` 的 `GTM_ID`，可用 `NEXT_PUBLIC_GTM_ID` 覆盖或置空关闭），由 `components/Analytics.tsx` 在浏览器里加载，GA4 在容器里配置。
+- 同意状态默认全部 denied，GA 以无 Cookie 方式统计（隐私页「不设 Cookie」仍成立，访客数是估计值）。不在 `/unlock/`（地址里可能有一次性令牌）、`/admin/`、本地地址加载。
+- 工具事件（`lib/analytics.ts`）以 `dataLayer.push({event})` 发出，要在 GTM 里建一个 GA4 事件代码、触发条件为这几个自定义事件名，后台的「Tool events」才有数。
+
 ## 改规则时
 
 1. 改 `rules/il/*.json`，同步提高 `meta.json` 的 `version` 与 `lastVerified`，以及被改规则自己的 `version` / `lastVerified`。

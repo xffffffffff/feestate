@@ -4,11 +4,15 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { BuyLink } from '@/components/CheckoutHost';
 import { useEntitlement } from '@/lib/entitlements';
-import { onSale, PRODUCTS, STATES, UNLOCK_ALL, WAITLIST_URL, type ProductId } from '@/lib/site';
+import { onSale, PRODUCTS, STATES, UNLOCK_ALL, type ProductId } from '@/lib/site';
+import { useSiteConfig } from '@/lib/siteConfig';
 
 export function BuyBox({ product, includes }: { product: ProductId; includes: string[] }) {
   const p = PRODUCTS[product];
-  const selling = onSale();
+  const { links, onSale: saleList, loaded } = useSiteConfig();
+  const WAITLIST_URL = links.waitlist;
+  // On sale: a publishable key in the build, and the server listing the product (admin switches).
+  const selling = onSale() && (!loaded || saleList.includes(product));
   return (
     <div className="card buybox">
       <div className="buybox-head">

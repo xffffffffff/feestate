@@ -2,14 +2,14 @@
 
 import { useEffect } from 'react';
 import { checkoutHref } from '@/components/CheckoutHost';
-import { LIVE_PRODUCT_IDS, type ProductId } from '@/lib/site';
+import type { ProductId } from '@/lib/site';
 
 /** /checkout/?product=<id> → the product page with the checkout dialog open. */
 export function CheckoutRedirect() {
-  const fallback = checkoutHref(LIVE_PRODUCT_IDS[0]!);
+  const fallback = checkoutHref('pack');
   useEffect(() => {
     const wanted = new URLSearchParams(window.location.search).get('product');
-    window.location.replace(checkoutHref((wanted ?? LIVE_PRODUCT_IDS[0]!) as ProductId));
+    window.location.replace(checkoutHref((wanted ?? 'pack') as ProductId));
   }, []);
   return (
     <p>

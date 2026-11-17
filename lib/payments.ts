@@ -18,6 +18,7 @@ export class NetworkError extends Error {}
 const MESSAGES: Record<string, string> = {
   payments_disabled: 'Payments are not switched on yet.',
   product_unavailable: 'This product is not on sale right now. You have not been charged.',
+  sales_paused: 'Sales are paused for a short while. You have not been charged; please try again later.',
   rate_limited: 'Too many attempts. Wait a few minutes and try again.',
   invalid_email: 'That email address does not look right.',
   invalid_restore_token: 'That link has expired or was already used. Ask for a new one.',
@@ -63,10 +64,19 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown, tok
   return { status: res.status, data: data as T };
 }
 
+/** Runtime site settings set in the admin console (docs/admin-api.md). */
+export interface SiteRuntime {
+  portfolioVisible: boolean;
+  banner: { enabled: boolean; text: string; tone: 'info' | 'warn'; linkUrl: string | null; linkLabel: string | null };
+  links: { waitlist: string | null; alerts: string | null; feedback: string | null };
+}
+
 export interface ServerConfig {
   paymentsEnabled: boolean;
   restoreEnabled?: boolean;
   products: { id: ProductId; name: string; amount: number; currency: string }[];
+  /** Absent on a backend older than admin-api v1. */
+  site?: SiteRuntime;
 }
 export interface Intent {
   orderId: string;

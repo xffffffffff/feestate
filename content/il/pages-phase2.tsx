@@ -6,7 +6,8 @@ import { IL_ITEM_DETAIL } from './items-detail';
 import { PACK_INCLUDES, PORTFOLIO_INCLUDES } from '@/lib/products';
 import { longDate, money } from '@/engine/format';
 import type { LocalLayer, Location } from '@/engine/types';
-import { ALERTS_URL, PRODUCTS } from '@/lib/site';
+import { PRODUCTS } from '@/lib/site';
+import { AlertsLink } from '@/components/FormLinks';
 import { ilRuleset } from '@/rules/il';
 import type { ContentPage } from '../types';
 import { IL_ITEMS } from './items-data';
@@ -354,11 +355,7 @@ export const checklistPage: ContentPage = {
         <Link className="btn" href="/il/#checker">
           Check your fees item by item
         </Link>
-        {ALERTS_URL ? (
-          <a className="btn secondary" href={ALERTS_URL} target="_blank" rel="noopener noreferrer">
-            Email me when the rules change
-          </a>
-        ) : null}
+        <AlertsLink />
       </div>
       <p className="small muted">
         The boxes are not saved. This checklist follows the enacted text of 765 ILCS 705/35 and the
@@ -519,6 +516,7 @@ export const portfolioPage: ContentPage = {
   h1: 'Portfolio: one fee check for every property you manage',
   lede: 'For property managers and owners with several buildings. Each property keeps its own location and lease answers; the summary shows where the same fee is a problem across the portfolio.',
   short: 'Portfolio (property managers)',
+  noindex: !PRODUCTS.portfolio.live,
   updated: UPDATED,
   Tool: () => <PortfolioTool slug="il" />,
   Body: () => (

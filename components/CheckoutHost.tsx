@@ -3,7 +3,7 @@
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Checkout } from '@/components/Checkout';
-import { LIVE_PRODUCT_IDS, PRODUCTS, STATES, type ProductId } from '@/lib/site';
+import { PRODUCT_IDS, PRODUCTS, STATES, type ProductId } from '@/lib/site';
 
 // Checkout opens as a dialog over the page the visitor is on, like a subscription sheet: the
 // page stays visible behind a translucent mask. Any page can open it with openCheckout(), or
@@ -11,8 +11,9 @@ import { LIVE_PRODUCT_IDS, PRODUCTS, STATES, type ProductId } from '@/lib/site';
 
 const EVENT = 'feestate:open-checkout';
 
+// Any known product can be asked for; the checkout itself offers only what the server has on sale.
 function liveProduct(id: string | null | undefined): ProductId {
-  return id && (LIVE_PRODUCT_IDS as string[]).includes(id) ? (id as ProductId) : LIVE_PRODUCT_IDS[0]!;
+  return id && (PRODUCT_IDS as string[]).includes(id) ? (id as ProductId) : 'pack';
 }
 
 export function openCheckout(product: ProductId): void {
@@ -65,6 +66,6 @@ export function CheckoutHost() {
     window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
   }, [pathname]);
 
-  if (!open || LIVE_PRODUCT_IDS.length === 0) return null;
+  if (!open) return null;
   return <Checkout key={open} initialProduct={open} onClose={() => setOpen(null)} />;
 }

@@ -2528,3 +2528,27 @@ table.data th {
   font-size: 7pt;
   padding: 3px 60px;
 }
+
+/* Site-wide notice set in the admin console (components/SiteBanner.tsx). */
+.site-banner {
+  font-size: 0.9rem;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.site-banner.info {
+  background: var(--brand-soft);
+  color: var(--brand-ink);
+}
+.site-banner.warn {
+  background: #fff4e0;
+  color: #6b3d00;
+}
+.site-banner a {
+  color: inherit;
+  font-weight: 600;
+}
+@media print {
+  .site-banner {
+    display: none;
+  }
+}

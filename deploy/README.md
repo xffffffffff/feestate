@@ -97,6 +97,14 @@ ssh <host> /opt/feestate/deploy/update.sh --no-build --ref $(git rev-parse HEAD)
 
 web 冒烟清单在 `deploy/smoke.txt`，API 清单在 `deploy/smoke-api.txt`，每行「路径 期望状态码」；API 通过本机 `FEESTATE_API_PORT` 请求 `/api/health` 和 `/api/config`。
 
+## 管理后台、GA4 与法条监控
+
+在 Cloudflare Zero Trust 建 Access 自托管应用，保护 `/admin*` 和 `/api/admin/*`，策略只允许店主邮箱。把 team domain（例如 `team.cloudflareaccess.com`）和应用 AUD 分别填入 `.env` 的 `CF_ACCESS_TEAM_DOMAIN`、`CF_ACCESS_AUD`；可用 `ADMIN_EMAILS` 增加服务端邮箱白名单。后端会独立验证 Access JWT；缺少任一配置时管理 API 全部返回 404。
+
+在 Google Cloud 创建用于 GA4 Data API 的服务账号，把该账号加入 GA4 属性并授予 **Viewer**，填写 `GA4_PROPERTY_ID`。将服务账号 JSON 安全放在宿主机 `/opt/feestate/secrets/ga4.json`（或修改 `GA4_CREDENTIALS_HOST_PATH`），Compose 会只读挂载到容器的 `/run/secrets/ga4.json`。先确保宿主机文件存在，再启动 API 容器；不要把 JSON 加入仓库。`GA4_CREDENTIALS_FILE` 填容器内路径。
+
+如需法条变更提醒，填写 `MONITOR_ALERT_EMAIL`；每日检查时间由 `MONITOR_HOUR_UTC` 指定，默认 14 UTC。需要已配置的 Resend 发件人及密钥才能发告警。首次检查建立基线，不发送变更邮件；后台可手动检查并审阅事件。管理设置首次由环境变量播种，此后数据库为准。
+
 ## 支付配置与数据
 
 把 `/opt/feestate/.env` 设为 `chmod 600 /opt/feestate/.env`。`NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` 和 `NEXT_PUBLIC_API_BASE=/api` 是公开构建值；`STRIPE_SECRET_KEY`、`STRIPE_WEBHOOK_SECRET`、`LICENSE_SIGNING_SECRET`、`RESEND_API_KEY` 是服务端密钥，绝不可加 `NEXT_PUBLIC_` 前缀。JWT 签名密钥用 `openssl rand -hex 32` 生成并独立安全备份；丢失后旧 JWT 无法验证。`PRICE_PACK_CENTS=3900`、`PRICE_PORTFOLIO_CENTS=9900`、`PRODUCTS_ON_SALE=pack`、`CORS_ORIGINS=`、`TOKEN_TTL_DAYS=90` 配置在运行时传给 API。`FEESTATE_API_PORT=18081` 是宿主机回环端口。`TRUST_PROXY=1` 由 Compose 固定传入。

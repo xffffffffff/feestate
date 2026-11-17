@@ -15,7 +15,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: 'weekly',
       priority: 1,
     });
-    for (const p of getPages(s.slug)) {
+    for (const p of getPages(s.slug).filter((x) => !x.noindex)) {
       entries.push({
         url: `${SITE_URL}/${s.slug}/${p.slug}/`,
         lastModified: p.updated,

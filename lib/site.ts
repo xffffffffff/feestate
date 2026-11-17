@@ -5,8 +5,11 @@ export const BRAND = 'FeeState';
 
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://feestate.com').replace(/\/+$/, '');
 
-export const ANALYTICS_SRC = process.env.NEXT_PUBLIC_ANALYTICS_SRC || '';
-export const ANALYTICS_DOMAIN = process.env.NEXT_PUBLIC_ANALYTICS_DOMAIN || '';
+/**
+ * Google Tag Manager container (Google Analytics is configured inside it). Set
+ * NEXT_PUBLIC_GTM_ID to another id to change it, or to an empty string to load no analytics.
+ */
+export const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID ?? 'GTM-P8M9JSH3';
 
 /** Hosted third-party forms. Empty string hides the button. */
 export const FEEDBACK_URL = process.env.NEXT_PUBLIC_FEEDBACK_URL || '';

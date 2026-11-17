@@ -57,6 +57,13 @@ bash deploy/tests/run.sh  # 部署脚本桩测试
 - 真实 Stripe 支付与 Resend 发信：用户告知 2026-11-17 已在线上走通（本仓库没有测试记录，会话里也没有亲自验证）。
 - 销售税：**暂不代收**（用户决定，2026-11-17：外国卖家在美国要有 nexus 才有代收义务，现阶段销量远未到各州经济 nexus 门槛）。代码里没有计税逻辑，结账页「Tax: None added at checkout」与条款「we do not add tax at checkout」保持不变，不要改。将来要接时按 `docs/stripe-tax-plan-2026-11-17.md`（$39 含税价）实施。注意伊利诺伊门槛是年销售 $100k **或 200 笔**，按笔数会比按金额早到。
 
+## 管理后台与运行时开关
+
+- 后台 `/admin/`（`app/admin/`、`components/admin/`），用 Astryx 组件库，**只在后台用**；网站页面不引入它。网站页面都在 `app/(site)/` 下，网站样式由 `app/(site)/layout.tsx` 加载，新页面放这里。
+- 接口契约 `docs/admin-api.md`，后端由 Codex 实现。登录只靠 Cloudflare Access，后端校验 JWT，不要加任何绕过开关。
+- 横幅、表单链接、物业版可见、在售商品是**运行时设置**（`lib/siteConfig.ts` 读 `/api/config`），不要再写成构建时常量。
+- 统计用 GTM（`components/Analytics.tsx`），同意默认 denied、无 Cookie；不得在 `/unlock/` 加载；事件不带任何用户输入。
+
 ## 界面约定
 
 - 站点文案是英文（面向伊利诺伊房东）；和用户沟通、运维文档、方案文档用中文。
