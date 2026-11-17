@@ -45,7 +45,17 @@ export interface Links {
   alerts: string | null;
   feedback: string | null;
 }
+export interface Promo {
+  enabled: boolean;
+  label: string;
+  priceCents: number;
+  products: string[];
+  startsAt: string | null;
+  endsAt: string | null;
+}
 export interface Settings {
+  prices: { pack: number; portfolio: number };
+  promo: Promo;
   salesEnabled: boolean;
   restoreEnabled: boolean;
   productsOnSale: string[];
@@ -57,7 +67,9 @@ export interface Settings {
   gaConfigured: boolean;
   monitorAlertsTo: string | null;
 }
-export type SettingsPatch = Partial<Pick<Settings, 'salesEnabled' | 'restoreEnabled' | 'productsOnSale' | 'portfolioVisible' | 'banner' | 'links'>>;
+export type SettingsPatch = Partial<
+  Pick<Settings, 'salesEnabled' | 'restoreEnabled' | 'productsOnSale' | 'portfolioVisible' | 'banner' | 'links' | 'prices' | 'promo'>
+>;
 
 export interface Sales {
   range: { from: string; to: string };

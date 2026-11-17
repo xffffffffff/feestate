@@ -7,6 +7,7 @@ import { generateKeyPairSync, sign } from 'node:crypto';
 import { createApp } from '../src/app.js';
 import { createAccessVerifier } from '../src/access.js';
 import { openStore } from '../src/storage.js';
+import { seedSettings, readSettings, effectivePrice } from '../src/settings.js';
 
 const secret='0123456789abcdef0123456789abcdef';
 async function fixture(t, extra={}) {
@@ -57,6 +58,79 @@ test('settings validation, persistence, config and paused sales',async t=>{
   assert.equal((await f.call('/api/checkout/intent','POST',{product:'portfolio',email:'buyer@example.com'})).body.error,'sales_paused');
   assert.equal(f.app.db.prepare('SELECT count(*) n FROM orders').get().n,0); assert.equal(f.intents.size,0);
   assert.equal((await f.call('/api/restore/request','POST',{email:'buyer@example.com'})).body.error,'restore_disabled');
+});
+test('prices and promo seed on first start and fill missing rows in an older settings database',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'fs-prices-'));
+  try {
+    const db=openStore(dir), ids=new Set(['pack','portfolio']);
+    seedSettings(db,{PRICE_PACK_CENTS:'4200',PRICE_PORTFOLIO_CENTS:'10500'},ids);
+    assert.deepEqual(readSettings(db).prices,{pack:4200,portfolio:10500});
+    assert.deepEqual(readSettings(db).promo,{enabled:false,label:'',priceCents:null,products:[],startsAt:null,endsAt:null});
+    db.prepare("UPDATE settings SET value=? WHERE key='prices'").run(JSON.stringify({pack:5000,portfolio:12000}));
+    seedSettings(db,{PRICE_PACK_CENTS:'1',PRICE_PORTFOLIO_CENTS:'1'},ids);
+    assert.deepEqual(readSettings(db).prices,{pack:5000,portfolio:12000});
+    db.prepare("DELETE FROM settings WHERE key IN ('prices','promo')").run();
+    seedSettings(db,{PRICE_PACK_CENTS:'4300',PRICE_PORTFOLIO_CENTS:'11000'},ids);
+    assert.deepEqual(readSettings(db).prices,{pack:4300,portfolio:11000});
+    assert.equal(readSettings(db).promo.enabled,false);
+    assert.deepEqual(readSettings(db).productsOnSale,['pack']);
+    db.close();
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+});
+test('price and promotion writes reject invalid fields without changing settings',async t=>{
+  const f=await fixture(t), route='/api/admin/settings';
+  async function reject(input,field){ const result=await f.call(route,'PUT',input); assert.equal(result.status,400); assert.equal(result.body.error,'bad_request'); assert.match(result.body.message,new RegExp(field.replace('.','\\.'))); }
+  for(const amount of [49,100001,3900.5,'3900']) await reject({prices:{pack:amount,portfolio:9900}},'prices.pack');
+  assert.equal((await f.call(route,'PUT',{prices:{pack:50,portfolio:100000}})).status,200);
+  const base={enabled:true,label:'Offer',priceCents:50,products:['pack'],startsAt:null,endsAt:'2026-11-18T12:00:00Z'};
+  await reject({promo:{...base,endsAt:null}},'promo.endsAt');
+  await reject({promo:{...base,startsAt:'2026-11-19T12:00:00Z'}},'promo.endsAt');
+  await reject({promo:{...base,endsAt:'2026-11-17T12:00:00Z'}},'promo.endsAt');
+  await reject({promo:{...base,priceCents:50}},'promo.priceCents');
+  await reject({promo:{...base,priceCents:49}},'promo.priceCents');
+  await reject({promo:{...base,products:['unknown']}},'promo.products');
+  assert.equal((await f.call(route)).body.promo.enabled,false);
+  assert.deepEqual((await f.call(route)).body.prices,{pack:50,portfolio:100000});
+});
+test('effective price starts inclusively and ends exclusively for each product',()=>{
+  const settings={prices:{pack:3900,portfolio:9900},promo:{enabled:true,label:'Launch',priceCents:1990,products:['pack'],startsAt:'2026-11-17T12:00:00Z',endsAt:'2026-11-18T12:00:00Z'}};
+  const start=Date.parse(settings.promo.startsAt), end=Date.parse(settings.promo.endsAt);
+  assert.deepEqual(effectivePrice(settings,'pack',start-1),{amount:3900,regularAmount:3900,promo:null});
+  assert.deepEqual(effectivePrice(settings,'pack',start),{amount:1990,regularAmount:3900,promo:{label:'Launch',endsAt:settings.promo.endsAt}});
+  assert.equal(effectivePrice(settings,'pack',end-1).amount,1990);
+  assert.deepEqual(effectivePrice(settings,'pack',end),{amount:3900,regularAmount:3900,promo:null});
+  assert.equal(effectivePrice(settings,'portfolio',start).promo,null);
+  assert.equal(effectivePrice({...settings,prices:{pack:1500,portfolio:9900}},'pack',start).amount,1500);
+});
+test('config and intent use the active price; later completion and webhook retain the order amount',async t=>{
+  const f=await fixture(t), route='/api/admin/settings';
+  assert.equal((await f.call(route,'PUT',{prices:{pack:4000,portfolio:10000},productsOnSale:['pack','portfolio']})).status,200);
+  const promo={enabled:true,label:'Launch',priceCents:2000,products:['pack'],startsAt:null,endsAt:'2026-11-17T12:00:01Z'};
+  assert.equal((await f.call(route,'PUT',{promo})).status,200);
+  const config=await f.call('/api/config');
+  assert.deepEqual(config.body.products.map(({id,amount,regularAmount,promo})=>({id,amount,regularAmount,promo})),[
+    {id:'pack',amount:2000,regularAmount:4000,promo:{label:'Launch',endsAt:promo.endsAt}},
+    {id:'portfolio',amount:10000,regularAmount:10000,promo:null},
+  ]);
+  const first=await f.call('/api/checkout/intent','POST',{product:'pack',email:'buyer@example.com'});
+  assert.equal(first.body.amount,2000);
+  const firstId=first.body.clientSecret.split('_secret_')[0];
+  assert.equal(f.intents.get(firstId).amount,2000);
+  assert.equal(f.app.db.prepare('SELECT amount FROM orders WHERE id=?').get(first.body.orderId).amount,2000);
+  const webhookOrder=await f.call('/api/checkout/intent','POST',{product:'pack',email:'buyer@example.com'});
+  const webhookId=webhookOrder.body.clientSecret.split('_secret_')[0];
+  f.advance(1000);
+  assert.deepEqual((await f.call('/api/config')).body.products[0].promo,null);
+  assert.equal((await f.call('/api/config')).body.products[0].amount,4000);
+  assert.equal((await f.call(route,'PUT',{portfolioVisible:true})).status,200);
+  const second=await f.call('/api/checkout/intent','POST',{product:'pack',email:'buyer@example.com'});
+  assert.equal(second.body.amount,4000);
+  f.intents.get(firstId).status='succeeded';
+  assert.equal((await f.call('/api/checkout/complete','POST',{orderId:first.body.orderId,paymentIntentId:firstId})).status,200);
+  const event={id:'evt_price_after_promo',type:'payment_intent.succeeded',data:{object:{...f.intents.get(webhookId),status:'succeeded'}}};
+  assert.equal((await f.call('/api/webhooks/stripe','POST',event)).status,200);
+  assert.equal(f.app.db.prepare('SELECT status FROM orders WHERE id=?').get(webhookOrder.body.orderId).status,'paid');
+  assert.deepEqual(f.app.db.prepare('SELECT amount FROM orders ORDER BY amount').all().map(row=>row.amount),[2000,2000,4000]);
 });
 test('banner link URL and label validation',async t=>{
   const f=await fixture(t);

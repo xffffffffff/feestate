@@ -1,4 +1,4 @@
-# Admin console and runtime settings — contract (v1, 2026-11-17)
+# Admin console and runtime settings — contract (v1.1, 2026-11-17: prices and promotion)
 
 The admin console is a static page at `/admin/` (same site, `noindex`) that talks to the backend
 under `/api/admin/`. This document is the contract between the page (Claude) and the backend
@@ -33,6 +33,15 @@ from the environment; after that the database is the source of truth.
 | `portfolioVisible` | boolean | `false` | Show the Portfolio product on the site (menu link, product page tool, checkout plan). The page decides from `/api/config`. Selling also needs `portfolio` in `productsOnSale`; the console sets both together. |
 | `banner` | `{ enabled: boolean, text: string (≤ 280 chars, plain text), tone: "info" \| "warn", linkUrl: string \| null, linkLabel: string \| null (≤ 60 chars) }` | disabled | Site-wide notice shown at the top of every public page. `linkUrl` must be `https://…` or a same-site path starting with a single `/`; anything else → `400 bad_request`. The page also drops any other link. |
 | `links` | `{ waitlist: string \| null, alerts: string \| null, feedback: string \| null }` | `NEXT_PUBLIC_WAITLIST_URL` etc. if present | External form links. `https://` only, ≤ 500 chars. |
+| `prices` | `{ pack: number, portfolio: number }` (US cents) | `PRICE_PACK_CENTS` (3900), `PRICE_PORTFOLIO_CENTS` (9900) | Regular price of each product. Integers, 50 to 100000 (Stripe's USD minimum is 50 cents). Replaces the env prices at runtime. |
+| `promo` | `{ enabled: boolean, label: string (≤ 40 chars, plain text), priceCents: number, products: string[], startsAt: string \| null, endsAt: string \| null }` | disabled | A time-limited price. `startsAt`/`endsAt` are ISO 8601 instants (UTC). Validation when `enabled`: `endsAt` required and later than `startsAt` (or now, when `startsAt` is null); `priceCents` 50 to 100000; `products` non-empty, known ids; `priceCents` lower than the regular price of every listed product. |
+
+**Effective price** (the only amount the server ever charges): for a product, if `promo.enabled`
+and the product is in `promo.products` and `startsAt ≤ now < endsAt` (a null `startsAt` counts as
+already started), the price is `min(promo.priceCents, prices[product])`; otherwise `prices[product]`.
+It is computed on every request, so a promotion starts and ends on its own without anyone acting.
+`/api/checkout/intent` creates the PaymentIntent and the order with the effective price at that
+moment; an order keeps the amount it was created with even if the promotion ends before payment.
 
 ### `GET /api/config` (public, extends payments contract v2.1)
 
@@ -40,7 +49,14 @@ from the environment; after that the database is the source of truth.
 200 {
   "paymentsEnabled": bool,        // Stripe key present AND salesEnabled
   "restoreEnabled": bool,         // Resend key present AND restoreEnabled
-  "products": [ ... ],            // on sale only (productsOnSale ∩ known)
+  "products": [                   // on sale only (productsOnSale ∩ known)
+    {
+      "id": "pack", "name": "Landlord Pack", "currency": "usd",
+      "amount": 1990,              // effective price now (what checkout will charge)
+      "regularAmount": 3900,       // prices[product]
+      "promo": { "label": "Launch offer", "endsAt": "2027-01-01T06:00:00Z" } | null   // only while it applies to this product
+    }
+  ],
   "site": {
     "portfolioVisible": bool,
     "banner": { "enabled": bool, "text": "...", "tone": "info", "linkUrl": null, "linkLabel": null },

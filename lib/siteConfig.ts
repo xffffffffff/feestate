@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { getConfig, type ServerConfig, type SiteRuntime } from './payments';
-import { ALERTS_URL, FEEDBACK_URL, UNLOCK_ALL, WAITLIST_URL, type ProductId } from './site';
+import { ALERTS_URL, FEEDBACK_URL, PRODUCTS, UNLOCK_ALL, WAITLIST_URL, type ProductId } from './site';
 
 // Settings the owner changes in the admin console without a rebuild (docs/admin-api.md):
 // the site banner, the external form links, whether Portfolio is shown, and what is on sale.
@@ -15,6 +15,14 @@ export interface SiteConfig {
   onSale: ProductId[];
   banner: SiteRuntime['banner'] | null;
   links: { waitlist: string | null; alerts: string | null; feedback: string | null };
+  /** Price per product now (cents), the regular price, and a running promotion. */
+  prices: Partial<Record<ProductId, ProductPrice>>;
+}
+
+export interface ProductPrice {
+  cents: number;
+  regularCents: number;
+  promo: { label: string; endsAt: string } | null;
 }
 
 // Build-time values are the fallback: what the site shows if the backend cannot be reached.
@@ -24,6 +32,7 @@ const FALLBACK: SiteConfig = {
   onSale: ['pack'],
   banner: null,
   links: { waitlist: WAITLIST_URL || null, alerts: ALERTS_URL || null, feedback: FEEDBACK_URL || null },
+  prices: {},
 };
 
 let pending: Promise<ServerConfig | null> | null = null;
@@ -45,7 +54,23 @@ function merge(c: ServerConfig | null): SiteConfig {
       alerts: site?.links?.alerts ?? FALLBACK.links.alerts,
       feedback: site?.links?.feedback ?? FALLBACK.links.feedback,
     },
+    prices: Object.fromEntries(
+      c.products.map((p) => {
+        const regular = p.regularAmount ?? p.amount;
+        return [p.id, { cents: p.amount, regularCents: regular, promo: p.promo && p.amount < regular ? p.promo : null }];
+      }),
+    ),
   };
+}
+
+/** The price to show for a product: the server's when it has answered, the build's until then. */
+export function priceOf(config: SiteConfig, id: ProductId): ProductPrice {
+  return config.prices[id] ?? { cents: PRODUCTS[id].price * 100, regularCents: PRODUCTS[id].price * 100, promo: null };
+}
+
+/** $39, $19.90 */
+export function formatUsd(cents: number): string {
+  return `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 }
 
 export function useSiteConfig(): SiteConfig {

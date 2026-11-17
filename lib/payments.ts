@@ -74,7 +74,17 @@ export interface SiteRuntime {
 export interface ServerConfig {
   paymentsEnabled: boolean;
   restoreEnabled?: boolean;
-  products: { id: ProductId; name: string; amount: number; currency: string }[];
+  products: {
+    id: ProductId;
+    name: string;
+    /** Effective price now: what checkout charges. */
+    amount: number;
+    currency: string;
+    /** Regular price (admin-api v1.1); absent on an older backend. */
+    regularAmount?: number;
+    /** Running promotion for this product, if any. */
+    promo?: { label: string; endsAt: string } | null;
+  }[];
   /** Absent on a backend older than admin-api v1. */
   site?: SiteRuntime;
 }

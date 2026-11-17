@@ -11,6 +11,7 @@ import {
 } from '@/engine';
 import type { FirstPagePolicy } from '@/rules/il/firstPagePolicy';
 import { DocPreview } from '@/components/DocPreview';
+import { Price } from '@/components/Price';
 import { EXAMPLE_GROUPS, EXAMPLE_PARTY, EXAMPLE_UTILITIES } from '@/components/docs/examples';
 import { Gate } from '@/components/Paywall';
 import { DownloadWordButton } from '@/components/docs/DocActions';
@@ -231,7 +232,7 @@ export function FirstPageGenerator({ slug, policy }: { slug: string; policy: Fir
             product="pack"
             locked={
               <Link className="btn secondary" href={`/${slug}/landlord-pack/`}>
-                Word version — in the {PRODUCTS.pack.name} (${PRODUCTS.pack.price})
+                Word version — in the {PRODUCTS.pack.name} (<Price product="pack" />)
               </Link>
             }
           >

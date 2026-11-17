@@ -19,6 +19,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { PricingCard } from './PricingCard';
 import {
   adminApi,
   usd,
@@ -550,9 +551,11 @@ export function SettingsSection() {
         </VStack>
       </Card>
 
+      <PricingCard settings={s} save={flip} />
+
       <Card padding={4}>
         <VStack gap={4}>
-          <Heading level={2}>Portfolio ($99)</Heading>
+          <Heading level={2}>Portfolio</Heading>
           <Switch
             label="Show Portfolio on the site and sell it"
             description="On: the header link, the Portfolio tool and the checkout plan appear within a minute, and it can be bought. Off: the page says it is not available yet. Search engines index the page only after a rebuild with PRODUCTS.portfolio.live = true."

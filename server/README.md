@@ -11,7 +11,7 @@ DATA_DIR="$(mktemp -d)" LICENSE_SIGNING_SECRET="$(openssl rand -hex 32)" npm sta
 curl http://127.0.0.1:8787/api/health
 ```
 
-未配置 `STRIPE_SECRET_KEY` 时结账关闭；未配置 `RESEND_API_KEY` 时邮箱恢复关闭。两者的开关状态在 `/api/config` 中分别为 `paymentsEnabled` 和 `restoreEnabled`，并与数据库中的运行时设置叠加。已有有效 JWT 仍可核验和刷新，只要数据库与签名密钥保留。设置在首次启动时从环境变量播种，此后以数据库为准。
+未配置 `STRIPE_SECRET_KEY` 时结账关闭；未配置 `RESEND_API_KEY` 时邮箱恢复关闭。两者的开关状态在 `/api/config` 中分别为 `paymentsEnabled` 和 `restoreEnabled`，并与数据库中的运行时设置叠加。已有有效 JWT 仍可核验和刷新，只要数据库与签名密钥保留。设置在首次启动时从环境变量播种，此后以数据库为准。价格与限时优惠在后台设置；价格环境变量只提供初始值。
 
 ## 环境变量
 

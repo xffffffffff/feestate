@@ -2552,3 +2552,28 @@ table.data th {
     display: none;
   }
 }
+
+/* Promotion pricing (components/Price.tsx, checkout). */
+.price-was,
+.co-was {
+  color: var(--ink-3);
+  font-weight: 400;
+  margin-right: 0.3em;
+}
+.co-amount .co-was {
+  font-size: 0.6em;
+}
+.promo-note {
+  display: inline-block;
+  margin: 2px 0 10px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #fff4e0;
+  color: #6b3d00;
+  font-size: 0.85rem;
+}
+.co-promo {
+  margin: -14px 0 14px;
+  color: #b54708;
+  font-size: 0.85rem;
+}

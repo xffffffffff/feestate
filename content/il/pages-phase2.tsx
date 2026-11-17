@@ -454,7 +454,7 @@ export const tenantsPage: ContentPage = {
 export const packPage: ContentPage = {
   slug: 'landlord-pack',
   group: 'product',
-  title: `Illinois Landlord Pack: Fee Disclosure Templates in Word ($${PRODUCTS.pack.price})`,
+  title: 'Illinois Landlord Pack: Fee Disclosure Templates in Word',
   description:
     'Word templates for the Illinois 2027 rental fee law, filled in from your own fee list: first-page fee disclosure, lease fee addendum, listing and notice wording, Chicago and Cook County key-point cards.',
   h1: 'Landlord Pack: your fee documents, in Word',
@@ -510,7 +510,7 @@ export const packPage: ContentPage = {
 export const portfolioPage: ContentPage = {
   slug: 'portfolio',
   group: 'product',
-  title: `FeeState Portfolio: Check Rental Fees Across Many Illinois Properties ($${PRODUCTS.portfolio.price})`,
+  title: 'FeeState Portfolio: Check Rental Fees Across Many Illinois Properties',
   description:
     'For property managers: check fee lists for many Illinois properties against the 2027 rental fee law in one workspace, see repeated problems, track fixes, and export a review record.',
   h1: 'Portfolio: one fee check for every property you manage',

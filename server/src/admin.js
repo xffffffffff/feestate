@@ -56,7 +56,7 @@ export function createAdmin({ db, env, clock, send, fail, body, knownIds, mailer
     if (!admin?.email) { fail(res,'unauthorized'); return true; }
     if (req.method==='GET' && path==='/api/admin/me') send(res,200,{ email:admin.email });
     else if (path==='/api/admin/settings' && req.method==='GET') send(res,200,settingsShape());
-    else if (path==='/api/admin/settings' && req.method==='PUT') { const input=await body(req,65536); db.exec('BEGIN'); try { updateSettings(db,input,knownIds); db.exec('COMMIT'); } catch (error) { db.exec('ROLLBACK'); throw error; } writeLog('settings',admin.email); send(res,200,settingsShape()); }
+    else if (path==='/api/admin/settings' && req.method==='PUT') { const input=await body(req,65536); db.exec('BEGIN'); try { updateSettings(db,input,knownIds,clock()); db.exec('COMMIT'); } catch (error) { db.exec('ROLLBACK'); throw error; } writeLog('settings',admin.email); send(res,200,settingsShape()); }
     else if (path==='/api/admin/sales' && req.method==='GET') send(res,200,sales(url));
     else if (path==='/api/admin/orders' && req.method==='GET') send(res,200,orders(url));
     else if (req.method==='POST' && /^\/api\/admin\/orders\/[^/]+\/revoke$/.test(path)) {

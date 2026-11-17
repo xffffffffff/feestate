@@ -30,6 +30,8 @@ sent to the purchase email (Resend).
   `license_revoked`, `unauthorized`, `rate_limited`, `server_error`.
 - CORS: only origins listed in `CORS_ORIGINS` (comma separated) get CORS headers; none by default.
 - Products: `pack` (Landlord Pack, 3900 usd cents), `portfolio` (Portfolio, 9900 usd cents).
+  Since admin-api v1.1 the amounts are runtime settings with an optional time-limited promotion; the
+  amount charged is the effective price at intent time (see `docs/admin-api.md`, "Effective price").
   One-time payments. Amounts are configured on the server.
 - Products on sale (v2.1): `PRODUCTS_ON_SALE`, a comma-separated list of product ids, default
   `pack`. `portfolio` is not on sale at launch. A product that is known but not on sale cannot be

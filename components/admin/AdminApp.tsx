@@ -233,6 +233,12 @@ function Overview({ go }: { go: (s: SectionId) => void }) {
             <SwitchLine on={settings.portfolioVisible} label="Portfolio shown on the site" />
             <SwitchLine on={settings.productsOnSale.includes('portfolio')} label="Portfolio on sale" />
             <SwitchLine on={settings.banner.enabled} label={settings.banner.enabled ? `Site banner: “${settings.banner.text}”` : 'Site banner'} />
+            <Text>
+              Prices: Landlord Pack {usd(settings.prices.pack)}, Portfolio {usd(settings.prices.portfolio)}
+              {settings.promo.enabled && settings.promo.endsAt && Date.parse(settings.promo.endsAt) > Date.now()
+                ? ` · ${settings.promo.label} ${usd(settings.promo.priceCents)} until ${when(settings.promo.endsAt)}`
+                : ''}
+            </Text>
             <Text type="supporting" color="secondary">
               Last law check: {when(monitor.sources.map((s) => s.lastCheckedAt).filter(Boolean).sort().pop() ?? null)}
             </Text>

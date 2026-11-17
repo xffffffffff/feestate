@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { createHmac, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { openStore } from './storage.js';
 import { createMailer } from './mailer.js';
-import { seedSettings, readSettings } from './settings.js';
+import { seedSettings, readSettings, effectivePrice } from './settings.js';
 import { createAdmin } from './admin.js';
 
 const errors = {
@@ -68,8 +68,7 @@ export function createApp({ env = process.env, stripe, mailer, dataDir = env.DAT
   if (siteUrl.search || siteUrl.hash || siteUrl.username || siteUrl.password) throw new Error('Invalid PUBLIC_SITE_URL');
   const ttl = Number(env.TOKEN_TTL_DAYS || 90) * 86400;
   if (!Number.isSafeInteger(ttl) || ttl < 1) throw new Error('Invalid token TTL');
-  const products = [['pack', 'Landlord Pack', Number(env.PRICE_PACK_CENTS || 3900)], ['portfolio', 'Portfolio', Number(env.PRICE_PORTFOLIO_CENTS || 9900)]].map(([id, name, amount]) => ({ id, name, amount, currency: 'usd' }));
-  if (products.some(p => !Number.isSafeInteger(p.amount) || p.amount < 1)) throw new Error('Invalid price');
+  const products = [['pack', 'Landlord Pack'], ['portfolio', 'Portfolio']].map(([id, name]) => ({ id, name, currency: 'usd' }));
   const knownIds = new Set(products.map(p => p.id));
   const enabled = Boolean(env.STRIPE_SECRET_KEY), restoreEnabled = Boolean(env.RESEND_API_KEY);
   const sender = mailer || (restoreEnabled ? createMailer(env) : null);
@@ -163,7 +162,7 @@ export function createApp({ env = process.env, stripe, mailer, dataDir = env.DAT
         return;
       }
       if (req.method === 'GET' && path === '/api/health') return send(res, 200, { ok: true });
-      if (req.method === 'GET' && path === '/api/config') { const settings=readSettings(db); res.setHeader('Cache-Control','public, max-age=60'); return send(res, 200, { paymentsEnabled: enabled && settings.salesEnabled, restoreEnabled: restoreEnabled && settings.restoreEnabled, products: products.filter(product => settings.productsOnSale.includes(product.id)), site: { portfolioVisible: settings.portfolioVisible, banner: settings.banner, links: settings.links } }); }
+      if (req.method === 'GET' && path === '/api/config') { const settings=readSettings(db), now=clock(); res.setHeader('Cache-Control','public, max-age=60'); return send(res, 200, { paymentsEnabled: enabled && settings.salesEnabled, restoreEnabled: restoreEnabled && settings.restoreEnabled, products: products.filter(product => settings.productsOnSale.includes(product.id)).map(product => ({ ...product, ...effectivePrice(settings, product.id, now) })), site: { portfolioVisible: settings.portfolioVisible, banner: settings.banner, links: settings.links } }); }
       if (req.method === 'POST' && path === '/api/checkout/intent') {
         const settings=readSettings(db);
         if (!settings.salesEnabled) return fail(res, 'sales_paused');
@@ -174,15 +173,16 @@ export function createApp({ env = process.env, stripe, mailer, dataDir = env.DAT
         if (!settings.productsOnSale.includes(product.id)) return fail(res, 'product_unavailable');
         if (!validEmail(input.email)) return fail(res, 'invalid_email');
         const email = input.email.trim(), id = `ord_${randomBytes(16).toString('hex')}`;
-        db.prepare("INSERT INTO orders (id,product,email,email_norm,amount,currency,status,created_at) VALUES (?,?,?,?,?,?,'pending',?)").run(id, product.id, email, normalizeEmail(email), product.amount, product.currency, timestamp());
+        const amount = effectivePrice(settings, product.id, clock()).amount;
+        db.prepare("INSERT INTO orders (id,product,email,email_norm,amount,currency,status,created_at) VALUES (?,?,?,?,?,?,'pending',?)").run(id, product.id, email, normalizeEmail(email), amount, product.currency, timestamp());
         let pi;
-        try { pi = await stripe.paymentIntents.create({ amount: product.amount, currency: product.currency, automatic_payment_methods: { enabled: true }, receipt_email: email, metadata: { order_id: id, product: product.id } }, { idempotencyKey: id }); }
+        try { pi = await stripe.paymentIntents.create({ amount, currency: product.currency, automatic_payment_methods: { enabled: true }, receipt_email: email, metadata: { order_id: id, product: product.id } }, { idempotencyKey: id }); }
         catch (error) {
           db.prepare("UPDATE orders SET status='failed' WHERE id=? AND status='pending'").run(id);
           throw error;
         }
         db.prepare('UPDATE orders SET payment_intent_id=? WHERE id=?').run(pi.id, id);
-        return send(res, 200, { orderId: id, clientSecret: pi.client_secret, amount: product.amount, currency: product.currency });
+        return send(res, 200, { orderId: id, clientSecret: pi.client_secret, amount, currency: product.currency });
       }
       if (req.method === 'POST' && path === '/api/checkout/complete') {
         if (!enabled) return fail(res, 'payments_disabled');
@@ -274,7 +274,7 @@ export function createApp({ env = process.env, stripe, mailer, dataDir = env.DAT
       }
       return fail(res, 'not_found');
     } catch (error) {
-      if (error.code === 'bad_request') return fail(res, 'bad_request', /^Invalid [A-Za-z]+$/.test(error.message) ? error.message : undefined);
+      if (error.code === 'bad_request') return fail(res, 'bad_request', /^Invalid (?:[A-Za-z]+|prices\.(?:pack|portfolio)|promo\.(?:enabled|label|priceCents|products|startsAt|endsAt))$/.test(error.message) ? error.message : undefined);
       const safePath = /^\/api\/(?:checkout\/(?:intent|complete)|webhooks\/stripe|restore\/(?:request|confirm)|token\/refresh|entitlements|health|config)$/.test(path) ? path : '/[unknown]';
       console.error('Request failed', req.method, safePath, safeErrorMessage({ message: error?.name || 'Error' }), safeErrorMessage(error));
       return fail(res, 'server_error');

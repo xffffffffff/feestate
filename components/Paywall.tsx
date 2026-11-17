@@ -6,6 +6,7 @@ import { BuyLink } from '@/components/CheckoutHost';
 import { useEntitlement } from '@/lib/entitlements';
 import { onSale, PRODUCTS, STATES, UNLOCK_ALL, type ProductId } from '@/lib/site';
 import { useSiteConfig } from '@/lib/siteConfig';
+import { Price, PromoNote } from '@/components/Price';
 
 export function BuyBox({ product, includes }: { product: ProductId; includes: string[] }) {
   const p = PRODUCTS[product];
@@ -18,10 +19,11 @@ export function BuyBox({ product, includes }: { product: ProductId; includes: st
       <div className="buybox-head">
         <h3>{p.name}</h3>
         <span className="price">
-          ${p.price}
+          <Price product={product} />
           <small> one-time</small>
         </span>
       </div>
+      <PromoNote product={product} />
       <ul>
         {includes.map((i) => (
           <li key={i}>{i}</li>
@@ -30,7 +32,7 @@ export function BuyBox({ product, includes }: { product: ProductId; includes: st
       <div className="btn-row">
         {selling ? (
           <BuyLink className="btn" product={product}>
-            Buy for ${p.price}
+            Buy for <Price product={product} />
           </BuyLink>
         ) : (
           // Not on sale: point to what can be done now, not to a checkout that cannot take money.

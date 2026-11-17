@@ -8,10 +8,22 @@ import { saveGrant } from '@/lib/entitlements';
 import { ApiError, completeCheckout, createIntent, getConfig, NetworkError, type Paid, type ServerConfig } from '@/lib/payments';
 import { isEmail } from '@/lib/license';
 import { clearPendingOrder, readPendingOrder, rememberPendingOrder, type PendingOrder } from '@/lib/pendingOrder';
-import { PRODUCTS, SELLER_NAME, STATES, STRIPE_PUBLISHABLE_KEY, SUPPORT_EMAIL, type ProductId } from '@/lib/site';
+import { PRODUCTS, STATES, STRIPE_PUBLISHABLE_KEY, SUPPORT_EMAIL, type ProductId } from '@/lib/site';
 
 const usd = (cents: number, decimals = false) =>
-  `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: decimals ? 2 : 0, maximumFractionDigits: 2 })}`;
+  `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: decimals || cents % 100 !== 0 ? 2 : 0, maximumFractionDigits: 2 })}`;
+
+/** "Jan 1, 2027, 12:00 AM CST": when a promotion ends, in Illinois time. */
+const endsAtText = (iso: string) =>
+  new Date(iso).toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: 'America/Chicago',
+    timeZoneName: 'short',
+  });
 
 const FONT = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 
@@ -239,6 +251,10 @@ export function Checkout({ initialProduct, onClose }: { initialProduct: ProductI
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [config]);
   const info = PRODUCTS[product];
+  // Regular price and any running promotion, as the server reports them (admin console settings).
+  const serverProduct = config?.products.find((p) => p.id === product);
+  const regular = serverProduct?.regularAmount ?? amount;
+  const promo = serverProduct?.promo && amount < regular ? serverProduct.promo : null;
   const notice =
     configState === 'loading'
       ? null
@@ -302,7 +318,6 @@ export function Checkout({ initialProduct, onClose }: { initialProduct: ProductI
               disabled={phase !== 'idle' || !live}
               onChange={(e) => setEmail(e.target.value)}
             />
-            <p className="co-hint">For your receipt, and to unlock another browser or device later. Check the spelling.</p>
           </div>
 
           <h2 className="co-h">Pay with</h2>
@@ -397,24 +412,32 @@ export function Checkout({ initialProduct, onClose }: { initialProduct: ProductI
             <>
               <p className="co-product">{info.name}</p>
               <p className="co-amount">
+                {promo ? <s className="co-was">{usd(regular)}</s> : null}
                 {usd(amount)}
                 <small> one-time</small>
               </p>
+              {promo ? (
+                <p className="co-promo">
+                  <strong>{promo.label}</strong> · ends {endsAtText(promo.endsAt)}
+                </p>
+              ) : null}
               <p className="co-note">
-                {isEmail(email) ? (
-                  <>
-                    Your receipt goes to <strong>{email.trim()}</strong>. {info.name} is unlocked in this browser as soon as you pay.
-                  </>
-                ) : (
-                  <>{info.tagline}. Unlocked in this browser as soon as you pay.</>
-                )}
+                {info.tagline}. Your purchase is linked to{' '}
+                {isEmail(email) ? <strong>{email.trim()}</strong> : 'the email you enter'}, and this browser unlocks the moment
+                you pay.
               </p>
               <hr />
               <dl className="co-lines">
                 <div>
                   <dt>{info.name}, one-time purchase</dt>
-                  <dd>{usd(amount, true)}</dd>
+                  <dd>{usd(regular, true)}</dd>
                 </div>
+                {promo ? (
+                  <div>
+                    <dt>{promo.label}</dt>
+                    <dd>−{usd(regular - amount, true)}</dd>
+                  </div>
+                ) : null}
                 <div>
                   <dt>Tax</dt>
                   <dd className="co-muted">None added at checkout</dd>
@@ -424,23 +447,6 @@ export function Checkout({ initialProduct, onClose }: { initialProduct: ProductI
                   <dd>{usd(amount, true)}</dd>
                 </div>
               </dl>
-              <p className="co-sub">No subscription and no renewal. You pay once.</p>
-              {/* Who is selling, and how to reach them, before the buyer pays. */}
-              <p className="co-sub co-seller">
-                Sold by {SELLER_NAME}, a company based in the United Kingdom.{' '}
-                {SUPPORT_EMAIL ? (
-                  <>
-                    Questions before you buy: <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
-                  </>
-                ) : (
-                  <>
-                    Contact details are in the <Link href="/terms/#seller">Terms of Sale</Link>.
-                  </>
-                )}{' '}
-                Refunds are given only for a duplicate charge, or if a fault on our side stops the tools working and we cannot fix it in reasonable time; see{' '}
-                <Link href="/terms/#refunds">refunds</Link>.
-              </p>
-
               <div className="co-spacer" />
 
               {earlierOrder ? (

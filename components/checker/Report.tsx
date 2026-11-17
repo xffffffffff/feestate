@@ -21,6 +21,7 @@ import { CopyButton, StatusBadge } from '@/components/ui/bits';
 import { track } from '@/lib/analytics';
 import { onSale, PRODUCTS } from '@/lib/site';
 import { useSiteConfig } from '@/lib/siteConfig';
+import { Price } from '@/components/Price';
 import { useEntitlement } from '@/lib/entitlements';
 
 const TILE_LABEL: Record<Status, string> = {
@@ -256,7 +257,7 @@ export function Report({
                   {pack.unlocked
                     ? 'Open your Word documents'
                     : onSale()
-                      ? `Turn this list into Word documents ($${packInfo.price})`
+                      ? <>Turn this list into Word documents (<Price product="pack" />)</>
                       : 'See the Word documents built from a fee list'}
                 </strong>
                 <span>
