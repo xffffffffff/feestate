@@ -50,7 +50,9 @@ sent to the purchase email (Resend).
 ### `GET /api/config`
 `200 { "paymentsEnabled": true, "restoreEnabled": true, "products": [ { "id": "pack", "name": "Landlord Pack", "amount": 3900, "currency": "usd" }, { "id": "portfolio", "name": "Portfolio", "amount": 9900, "currency": "usd" } ] }`
 
-`products` lists only the products on sale. `paymentsEnabled` is false without a Stripe secret key. `restoreEnabled` is false without a
+`products` lists only the products on sale. Also `"paymentMethodConfiguration": "pmc_…" | null` (v2.2): the Stripe
+payment method configuration the server uses, from `STRIPE_PAYMENT_METHOD_CONFIGURATION`; the checkout page passes
+the same id to Stripe Elements so the methods shown are the ones the PaymentIntent accepts. `paymentsEnabled` is false without a Stripe secret key. `restoreEnabled` is false without a
 Resend API key.
 
 ### `POST /api/checkout/intent`
@@ -58,7 +60,8 @@ Body `{ "product": "pack", "email": "buyer@example.com" }`. The email is require
 only way the buyer can restore the purchase later.
 
 Creates a pending order and a Stripe PaymentIntent (`automatic_payment_methods.enabled = true`,
-`receipt_email`, `metadata.order_id`, `metadata.product`).
+`receipt_email`, `metadata.order_id`, `metadata.product`; plus `payment_method_configuration` when
+`STRIPE_PAYMENT_METHOD_CONFIGURATION` is set, v2.2).
 
 `200 { "orderId": "ord_…", "clientSecret": "pi_…_secret_…", "amount": 3900, "currency": "usd" }`
 

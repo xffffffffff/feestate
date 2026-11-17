@@ -87,6 +87,8 @@ export interface ServerConfig {
   }[];
   /** Absent on a backend older than admin-api v1. */
   site?: SiteRuntime;
+  /** Stripe payment method configuration id (pmc_…) the server's PaymentIntents use; payments contract v2.2. */
+  paymentMethodConfiguration?: string | null;
 }
 export interface Intent {
   orderId: string;

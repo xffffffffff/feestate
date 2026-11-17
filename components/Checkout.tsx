@@ -125,6 +125,10 @@ export function Checkout({ initialProduct, onClose }: { initialProduct: ProductI
       if (!stripe || cancelled || !expressBox.current || !paymentBox.current) return;
       elements = stripe.elements({
         locale: 'en',
+        // The Stripe payment method configuration the server's PaymentIntent uses (set in the
+        // Stripe dashboard, chosen by STRIPE_PAYMENT_METHOD_CONFIGURATION on the server), so the
+        // form offers exactly the methods the payment will accept.
+        ...(config?.paymentMethodConfiguration ? { paymentMethodConfiguration: config.paymentMethodConfiguration } : {}),
         mode: 'payment',
         amount: amountOf(product),
         currency: 'usd',

@@ -21,6 +21,7 @@ curl http://127.0.0.1:8787/api/health
 | `DATA_DIR` | SQLite 目录，默认 `/data` |
 | `STRIPE_SECRET_KEY` | Stripe 服务端密钥；空值关闭支付 |
 | `STRIPE_WEBHOOK_SECRET` | Stripe webhook 验签密钥 |
+| `STRIPE_PAYMENT_METHOD_CONFIGURATION` | 可选，Stripe 支付方式配置 ID，须为 `pmc_` 开头；设置后同时用于 `/api/config` 和创建 PaymentIntent |
 | `LICENSE_SIGNING_SECRET` | JWT 签名密钥；启用支付或恢复时必填，至少 32 字符。用 `openssl rand -hex 32` 生成并备份 |
 | `RESEND_API_KEY` | Resend 发信密钥；空值关闭恢复 |
 | `MAIL_FROM` | 已验证域名的发件人；设置 `RESEND_API_KEY` 时必填 |

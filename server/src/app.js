@@ -58,6 +58,8 @@ export function createRateLimiter(clock = () => Date.now(), cap = 10000) {
 }
 
 export function createApp({ env = process.env, stripe, mailer, dataDir = env.DATA_DIR || '/data', clock = () => Date.now(), accessVerifier, fetchJwks, http, fetchSource, monitorSources } = {}) {
+  const paymentMethodConfiguration = env.STRIPE_PAYMENT_METHOD_CONFIGURATION || null;
+  if (paymentMethodConfiguration && !/^pmc_[A-Za-z0-9]+$/.test(paymentMethodConfiguration)) throw new Error('Invalid STRIPE_PAYMENT_METHOD_CONFIGURATION');
   const secret = env.LICENSE_SIGNING_SECRET || '';
   if (secret && secret.length < 32) throw new Error('LICENSE_SIGNING_SECRET must be at least 32 characters');
   if ((env.STRIPE_SECRET_KEY || env.RESEND_API_KEY) && !secret) throw new Error('LICENSE_SIGNING_SECRET is required when payments or restore are enabled');
@@ -162,7 +164,7 @@ export function createApp({ env = process.env, stripe, mailer, dataDir = env.DAT
         return;
       }
       if (req.method === 'GET' && path === '/api/health') return send(res, 200, { ok: true });
-      if (req.method === 'GET' && path === '/api/config') { const settings=readSettings(db), now=clock(); res.setHeader('Cache-Control','public, max-age=60'); return send(res, 200, { paymentsEnabled: enabled && settings.salesEnabled, restoreEnabled: restoreEnabled && settings.restoreEnabled, products: products.filter(product => settings.productsOnSale.includes(product.id)).map(product => ({ ...product, ...effectivePrice(settings, product.id, now) })), site: { portfolioVisible: settings.portfolioVisible, banner: settings.banner, links: settings.links } }); }
+      if (req.method === 'GET' && path === '/api/config') { const settings=readSettings(db), now=clock(); res.setHeader('Cache-Control','public, max-age=60'); return send(res, 200, { paymentsEnabled: enabled && settings.salesEnabled, restoreEnabled: restoreEnabled && settings.restoreEnabled, paymentMethodConfiguration, products: products.filter(product => settings.productsOnSale.includes(product.id)).map(product => ({ ...product, ...effectivePrice(settings, product.id, now) })), site: { portfolioVisible: settings.portfolioVisible, banner: settings.banner, links: settings.links } }); }
       if (req.method === 'POST' && path === '/api/checkout/intent') {
         const settings=readSettings(db);
         if (!settings.salesEnabled) return fail(res, 'sales_paused');
@@ -176,7 +178,7 @@ export function createApp({ env = process.env, stripe, mailer, dataDir = env.DAT
         const amount = effectivePrice(settings, product.id, clock()).amount;
         db.prepare("INSERT INTO orders (id,product,email,email_norm,amount,currency,status,created_at) VALUES (?,?,?,?,?,?,'pending',?)").run(id, product.id, email, normalizeEmail(email), amount, product.currency, timestamp());
         let pi;
-        try { pi = await stripe.paymentIntents.create({ amount, currency: product.currency, automatic_payment_methods: { enabled: true }, receipt_email: email, metadata: { order_id: id, product: product.id } }, { idempotencyKey: id }); }
+        try { pi = await stripe.paymentIntents.create({ amount, currency: product.currency, automatic_payment_methods: { enabled: true }, ...(paymentMethodConfiguration && { payment_method_configuration: paymentMethodConfiguration }), receipt_email: email, metadata: { order_id: id, product: product.id } }, { idempotencyKey: id }); }
         catch (error) {
           db.prepare("UPDATE orders SET status='failed' WHERE id=? AND status='pending'").run(id);
           throw error;

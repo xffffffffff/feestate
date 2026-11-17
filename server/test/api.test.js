@@ -58,6 +58,31 @@ async function setup(options = {}) {
 async function fixture(t, options) { const f = await setup(options); t.after(f.close); return f; }
 const bearer = token => ({ Authorization: 'Bearer ' + token });
 
+test('payment method configuration is absent by default and passed to Stripe when set', async t => {
+  const unconfigured = await fixture(t);
+  assert.equal((await unconfigured.call('/api/config')).body.paymentMethodConfiguration, null);
+  await unconfigured.intent();
+  const defaultIntent = [...unconfigured.intents.values()][0];
+  assert.equal(Object.hasOwn(defaultIntent, 'payment_method_configuration'), false);
+  assert.deepEqual(defaultIntent.automatic_payment_methods, { enabled: true });
+
+  const id = 'pmc_test123';
+  const configured = await fixture(t, { env: { STRIPE_PAYMENT_METHOD_CONFIGURATION: id } });
+  assert.equal((await configured.call('/api/config')).body.paymentMethodConfiguration, id);
+  await configured.intent();
+  const configuredIntent = [...configured.intents.values()][0];
+  assert.equal(configuredIntent.payment_method_configuration, id);
+  assert.deepEqual(configuredIntent.automatic_payment_methods, { enabled: true });
+});
+test('invalid payment method configuration fails at startup without exposing its value', () => {
+  for (const value of ['invalid_secret_value', 'pmc_', 'pmc_bad value']) {
+    assert.throws(
+      () => createApp({ env: { STRIPE_PAYMENT_METHOD_CONFIGURATION: value } }),
+      error => error.message.includes('STRIPE_PAYMENT_METHOD_CONFIGURATION') && !error.message.includes(value),
+    );
+  }
+});
+
 test('default sale contains only pack in config and checkout', async t => {
   const f = await fixture(t);
   assert.deepEqual((await f.call('/api/config')).body.products.map(p => p.id), ['pack']);
