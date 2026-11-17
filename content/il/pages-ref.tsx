@@ -1,0 +1,394 @@
+import Link from 'next/link';
+import { longDate, STATUS_LABEL } from '@/engine/format';
+import { STATUS_ORDER } from '@/engine/types';
+import { ilRuleset } from '@/rules/il';
+import type { ContentPage } from '../types';
+import { CHANGELOG, REVIEW_STEPS } from './changelog';
+import { Cite } from './pages-law';
+
+const UPDATED = '2026-11-15';
+
+interface Faq {
+  id: string;
+  q: string;
+  short: string;
+  a: React.ReactNode;
+}
+
+const FAQS: Faq[] = [
+  {
+    id: 'late-fee-cap',
+    q: 'Does the 2027 law cap late fees in Illinois?',
+    short: 'No.',
+    a: (
+      <>
+        Section 35 sets no late fee cap and no grace period. An earlier draft had
+        both; they were removed. A late fee the lease imposes is a non-optional fee, so it has to be
+        disclosed on the first page of the lease and in the listing. Chicago’s RLTO and the Cook
+        County RTLO have their own late fee limits, which still apply.
+      </>
+    ),
+  },
+  {
+    id: 'move-in-fee',
+    q: 'Are move-in fees banned or capped?',
+    short: 'No.',
+    a: (
+      <>
+        Move-in fees are not on the prohibited list and this section sets no cap on them. A ban or
+        cap appeared in earlier drafts and was removed. A non-optional move-in fee must be disclosed
+        under <Cite>§35(b)</Cite>.
+      </>
+    ),
+  },
+  {
+    id: 'deposit-and-move-in',
+    q: 'Can a landlord charge both a security deposit and a move-in fee?',
+    short: 'This law does not prohibit it.',
+    a: (
+      <>
+        A bar on charging both existed only in an early draft. The enacted text does not contain
+        it. Both charges must be disclosed when they are non-optional. Deposit rules in other
+        Illinois statutes and in local ordinances continue to apply.
+      </>
+    ),
+  },
+  {
+    id: 'deposit-cap',
+    q: 'Is there a cap on security deposits?',
+    short: 'Not in this law.',
+    a: (
+      <>
+        Section 35 sets no statewide deposit cap. Deposit handling is governed by other Illinois
+        statutes and, in Chicago and Cook County, by the RLTO and RTLO.
+      </>
+    ),
+  },
+  {
+    id: 'application-fee',
+    q: 'What is the application fee cap?',
+    short: '$50, background checks included.',
+    a: (
+      <>
+        Not $20, which was the figure in an earlier version of the bill. A third-party background
+        check can cost the applicant more than $50 only if it actually costs more than $50, the
+        landlord pays up front, and the landlord bills the applicant within 14 days with the
+        provider’s receipt. See <Link href="/il/application-fee/">the application fee page</Link>.
+      </>
+    ),
+  },
+  {
+    id: 'effective-date',
+    q: 'When does the law take effect: July 1, 2026 or January 1, 2027?',
+    short: 'January 1, 2027.',
+    a: (
+      <>
+        Public Act 104-0479 still prints July 1, 2026 in its Section 99. A companion law, Public
+        Act 104-0514, moved the date to January 1, 2027, and the ILCS page for the section shows
+        that date.
+      </>
+    ),
+  },
+  {
+    id: 'existing-leases',
+    q: 'Does it apply to a lease I already signed?',
+    short: 'Not to that lease.',
+    a: (
+      <>
+        The section applies to lease agreements entered into after the effective date. It is not
+        retroactive. A new lease agreement entered into after January 1, 2027, including one entered
+        into at renewal, is covered unless the exemption applies. Section 35 does not separately
+        address automatic continuation of an existing lease, so what matters is whether a new lease
+        agreement is actually entered into.{' '}
+        <Cite>§35(e)</Cite>
+      </>
+    ),
+  },
+  {
+    id: 'renewal-fee',
+    q: 'Can I still charge a lease renewal fee?',
+    short: 'No.',
+    a: (
+      <>
+        A fee or fine for renewing or modifying a lease is prohibited for covered leases.{' '}
+        <Cite>§35(c)(3)</Cite>
+      </>
+    ),
+  },
+  {
+    id: 'admin-fee',
+    q: 'Are administrative fees banned?',
+    short: 'It depends on what the fee pays for.',
+    a: (
+      <>
+        “Administrative fee” is not one of the fees listed in (c), and the name alone settles
+        nothing. Under <Cite>§35(e)</Cite> a landlord may not rename a fee to avoid the section, so
+        the question is what the fee covers. If it pays for renewals, routine upkeep, or handling
+        tenant contact, that part is prohibited. If you cannot say what it pays for, expect it to be
+        challenged.
+      </>
+    ),
+  },
+  {
+    id: 'exempt',
+    q: 'I live in my two-flat. Am I exempt?',
+    short: 'Yes, if you live in the building and it has six or fewer units.',
+    a: (
+      <>
+        The exemption needs both conditions. A small building the owner does not live in is covered;
+        so is an owner-occupied building with more than six units. Local ordinances may still apply
+        to exempt properties.
+      </>
+    ),
+  },
+  {
+    id: 'first-page',
+    q: 'What goes on the first page of the lease?',
+    short: 'Every non-optional fee.',
+    a: (
+      <>
+        One-time and recurring. A non-optional fee that is not disclosed there is one the tenant is
+        not liable to pay. The Summary of Rights for Safer Homes goes at the very front of the
+        lease; IDHR says the summary law allows the fee page right after it, but whether that
+        page counts as the first page under the fee law is not confirmed. See{' '}
+        <Link href="/il/first-page-disclosure/">first-page disclosure</Link>.
+      </>
+    ),
+  },
+  {
+    id: 'junk-fee-act',
+    q: 'Is this the same as the Illinois Junk Fee Ban Act?',
+    short: 'No.',
+    a: (
+      <>
+        The Junk Fee Ban Act covers businesses generally, such as hotels, ticket sellers and
+        restaurants. The rental fee rules described here are a section of the Landlord and Tenant
+        Act, <Cite>765 ILCS 705/35</Cite>.
+      </>
+    ),
+  },
+  {
+    id: 'penalty',
+    q: 'What can a tenant do about a violation?',
+    short: 'Bring a civil action.',
+    a: (
+      <>
+        A court can award injunctive relief, monetary relief, attorney’s fees and costs.{' '}
+        <Cite>§35(f)</Cite>
+      </>
+    ),
+  },
+];
+
+export const faqPage: ContentPage = {
+  slug: 'faq',
+  title: 'Illinois 2027 Rental Fee Law FAQ: Late Fees, Move-In Fees, Deposits',
+  description:
+    'Illinois §35 sets no late fee cap or grace period, move-in fee ban or cap, deposit cap, or ban on combining both fees. Chicago/Cook County cap late fees.',
+  h1: 'Illinois 2027 rental fee law: questions landlords ask',
+  lede: 'Much of what is written about this law describes early drafts. These answers follow the enacted text. Each one says where an earlier draft differed.',
+  short: 'FAQ and myths',
+  updated: UPDATED,
+  Body: () => (
+    <>
+      <div className="panel info">
+        <strong>Why so many articles get this wrong</strong>
+        The bill changed a great deal before it passed. A late fee cap, a five-day grace period, a
+        move-in fee limit, a deposit limit and a $20 application fee cap were all proposed and then
+        dropped or changed. Articles written from the drafts were not always updated.
+      </div>
+      {FAQS.map((f) => (
+        <section key={f.id}>
+          <h2 id={f.id} style={{ fontSize: '1.25rem' }}>
+            {f.q}
+          </h2>
+          <p>
+            <strong>{f.short}</strong> {f.a}
+          </p>
+        </section>
+      ))}
+    </>
+  ),
+};
+
+export const methodologyPage: ContentPage = {
+  slug: 'methodology',
+  title: 'Methodology, Sources and Changelog — Illinois Fee Checker',
+  description:
+    'How the Illinois landlord fee checker reaches its results: sources, the five result states, what is not covered, the review status, and the rules changelog.',
+  h1: 'How the Illinois fee checker works',
+  lede: 'Every result traces back to a subsection of 765 ILCS 705/35. This page lists the sources, explains how results are reached, says what the tool does not cover, and logs each change to the rules.',
+  short: 'Methodology and changelog',
+  updated: UPDATED,
+  Body: () => {
+    const rs = ilRuleset;
+    return (
+      <>
+        <h2 id="sources">Sources</h2>
+        <ul>
+          {rs.meta.sources.map((s) => (
+            <li key={s.id}>
+              <a href={s.url} rel="noopener noreferrer">
+                {s.label}
+              </a>
+            </li>
+          ))}
+        </ul>
+        <p>
+          The rules are written from the enacted statute, not from bill summaries or news coverage.
+          {` ${rs.meta.statute.effectiveDateNote}`}
+        </p>
+
+        <h2 id="status">Review status</h2>
+        <p>
+          Current rules version: <strong>{rs.meta.version}</strong>, last checked against the
+          statute {longDate(rs.meta.lastVerified)}.
+        </p>
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Step</th>
+                <th style={{ width: 130 }}>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {REVIEW_STEPS.map((r) => (
+                <tr key={r.step}>
+                  <td>
+                    <strong>{r.step}</strong>
+                    <br />
+                    <span className="muted">{r.note}</span>
+                  </td>
+                  <td>
+                    {r.state === 'done' ? (
+                      <span className="badge clear">Done{r.date ? ` ${longDate(r.date)}` : ''}</span>
+                    ) : (
+                      <span className="badge unknown">Not yet done</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="results">How results are reached</h2>
+        <ol>
+          <li>
+            <strong>Applicability first.</strong> Location, the owner-occupied six-unit exemption,
+            and the lease date decide whether the section applies.
+          </li>
+          <li>
+            <strong>Purpose, not name.</strong> For each fee the tool asks what it pays for. The
+            name is matched against a word list only to suggest which question to ask. A name match
+            never produces a “prohibited” result, and the absence of a match never produces a pass.
+          </li>
+          <li>
+            <strong>One rule per result.</strong> Each purpose maps to a rule with a subsection
+            citation. Where the name points to a prohibited category and the chosen purpose does
+            not, the tool holds the result until you confirm what the fee covers.
+          </li>
+          <li>
+            <strong>Regression tests.</strong> Every rule has test cases: common fees, boundary
+            amounts, vague names, and provisions that were in drafts but not enacted. A build fails
+            if any test fails.
+          </li>
+        </ol>
+
+        <h3>The five result states</h3>
+        <ul>
+          {STATUS_ORDER.map((s) => (
+            <li key={s}>
+              <span className={`badge ${s}`}>{STATUS_LABEL[s]}</span>
+            </li>
+          ))}
+        </ul>
+        <p>
+          There is no “compliant” state. “No issue found in this check” covers only the rules the
+          tool checks and never the lease as a whole.
+        </p>
+
+        <h2 id="rules">The rules in this version</h2>
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th style={{ width: 190 }}>Source</th>
+                <th>Rule</th>
+                <th style={{ width: 110 }}>Checked</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rs.rules.map((r) => (
+                <tr key={r.id}>
+                  <td>
+                    <span className="cite">{r.source}</span>
+                  </td>
+                  <td>
+                    <strong>{r.title}</strong>
+                    <br />
+                    <span className="muted">{r.summary}</span>
+                  </td>
+                  <td className="small">{r.lastVerified}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+
+        <h2 id="limits">What the tool does not cover</h2>
+        <ul>
+          <li>Municipal ordinances other than Chicago’s RLTO and the Cook County RTLO (for example Evanston, Mount Prospect, Oak Park).</li>
+          <li>Whether the page right after the Safer Homes summary is “the first page of the lease” under (b).</li>
+          <li>Anything in a lease other than fees: the tool does not review lease terms.</li>
+          <li>Scanned documents and images. Pasted text only.</li>
+          <li>
+            Whether an application fee is disclosed in your listing. The listing rule in (b)(1) has
+            no exception for application fees; the tool reminds you but does not check it.
+          </li>
+          <li>
+            Local ordinances beyond the items listed on the Chicago and Cook County pages (late fee
+            limits, the Cook County deposit cap, deposit handling and move-in fee steps).
+          </li>
+        </ul>
+        <p>
+          Open question: IDHR has said where the Safer Homes summary goes, but does not interpret
+          (b); whether the page after the summary is the first page for (b) is not confirmed. See{' '}
+          <Link href="/il/first-page-disclosure/#conflict">the first-page page</Link>.
+        </p>
+
+        <h2 id="who">Who maintains this</h2>
+        <p>
+          The rules and pages are maintained by the FeeState team. We are not a law firm and this
+          site does not give legal advice. Attorney review status is shown in the table above and
+          will be updated there when it happens.
+        </p>
+
+        <h2 id="privacy">Your data</h2>
+        <p>
+          Your fee list and pasted text are processed in your browser by default and are not
+          uploaded. Details are on the <Link href="/privacy/">privacy page</Link>.
+        </p>
+
+        <h2 id="changelog">Changelog</h2>
+        {CHANGELOG.map((c) => (
+          <section key={c.version}>
+            <h3>
+              {longDate(c.date)} — version {c.version}
+            </h3>
+            <ul>
+              {c.changes.map((x) => (
+                <li key={x}>{x}</li>
+              ))}
+            </ul>
+          </section>
+        ))}
+        <p>
+          We watch the ILGA page for this section. When an amendment or official guidance appears,
+          the rules are updated and the change is logged here.
+        </p>
+      </>
+    );
+  },
+};

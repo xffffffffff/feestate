@@ -1,0 +1,71 @@
+# FeeState — 给接手会话的说明
+
+按州做的房东收费规则自查站，首发伊利诺伊（765 ILCS 705/35，2027-01-01 生效）。
+Next.js 静态导出 + 一个只管支付与验权的小后端。代码已写完一、二阶段，**尚未部署上线**。
+
+先读这三份，再动手：
+
+- `PLAN-v3.1.md` 顶部的「实施同步记录」和末尾的「附录 C」：做了什么、与原方案哪里不同、什么没验证。
+- `README.md`：目录、页面、命令、付费与验权的说明。
+- `docs/payments-api.md`：前后端接口契约。改支付相关的东西，先改它。
+
+## 常用命令
+
+```bash
+npm test                  # 前端与引擎测试（Vitest），含对后端的契约测试
+npx tsc --noEmit          # 类型检查
+npm run build             # 产出 out/；改完必须跑，用户的预览读的是 out/
+bash deploy/tests/run.sh  # 部署脚本桩测试
+(cd server && npm test)   # 后端测试
+```
+
+改完代码的收尾顺序：类型检查 → 测试 → 构建。三样都过了才算完。
+
+## 必须遵守
+
+- **不要在后台启动任何网站或服务**（`npm run preview`、`next dev`、后端都不行）。用户自己在终端跑 `npm run preview`，地址 `http://localhost:4173`。它直接读磁盘上的 `out/`，所以重新 `npm run build` 后刷新即可。连不上就请用户启动。
+- 用内置浏览器验证时，往 localStorage 写的测试数据用完要清掉（键名 `feestate:il:v1`、`feestate:il:portfolio:v1`、`feestate:licenses:v3`、`feestate:pending-order:v1`）。
+- 目录**还不是 git 仓库**，用户明确说过先不建。不要 `git init`、不要提交。
+- **后端（`server/`）和部署脚本（`deploy/`）由 Codex 负责**。要改就按 `~/.claude` 记忆里的命令派给它，并划清它能动的文件；它的结果要自己跑测试、看 diff 后再采纳。
+- 本机没有 Docker、nginx、shellcheck；`ilga.gov` 从这里连不上（Codex 能连）。不要假装验证过。
+
+## 法律内容的规矩
+
+这是 YMYL 内容，写错有后果。
+
+- 只写成文法里有的东西。早期草案的条款（滞纳金上限、宽限期、move-in 费禁令、押金上限、$20 申请费）一律不得写成现行规定。
+- 成文没说的，写「本条未规定」或标明是我们的解释，不要写成法定结论。
+- 改规则要同时改：`rules/il/*.json`（版本号、`lastVerified`）、`rules/il/cases.json`（回归用例）、`content/il/changelog.ts`（更新日志）。
+- 不出现「保证合规」「法律认证」这类措辞。没有「合规」状态。
+- 第一页披露与 Safer Homes 摘要的页序：IDHR 已于 2026-11-16 邮件答复——摘要必须附在租约最前面，摘要法不禁止把费用页放在紧随其后的租约正文第 1 页；IDHR 不解释 §35。注意法条：首页附摘要的规定在 765 ILCS 752/20（Summary of Rights for Safer Homes Act），每页底部要租客签名；IDHR 邮件引的 750/27（Safe Homes Act）是另一部法、另一件事，网站上不要照抄。生成器只保留这一种页序，文档一律不加 DRAFT。§35(b) 的「第一页」是否指这一页，仍待总检察长或法院。再有答复时改 `rules/il/firstPagePolicy.ts`，并同步改 `content/il/pages-disclosure.tsx` 的 conflict 一节（那段是手写的）。邮件原文和收件人姓名不得出现在网站上。
+
+## 判定引擎的不变量（有测试守着，别绕开）
+
+- 只给费用名称、没选用途 → 一律「信息不足」。名称不定罪也不放行。
+- 名称指向被禁类别而所选用途不同 → 先「信息不足」，用户确认后才放行。
+- 绿色只表示「当前检查未发现问题」，结果里带限定语。
+- 地方规则层只能把结果变严，不能放宽。
+- 被判禁止的费用不出现在任何披露文档里。
+
+## 支付与验权
+
+- 结账页显示哪些支付方式**完全由 Stripe 决定**，前端代码里不写任何支付方式的名字。
+- 卡号只能进 Stripe 的输入框。不要在本站表单里放任何能输入卡号的字段。
+- 没有账号、没有密钥。付款邮箱是唯一身份；换设备用 Resend 发的一次性链接找回。
+- 价格以后端为准，前端只传商品 id。
+- 本地预览靠 `.env.local` 的 `NEXT_PUBLIC_UNLOCK_ALL=1` 打开付费工具，线上不会有这个变量。
+- 真实 Stripe 支付和 Resend 发信**从未实测**（没有密钥）。
+
+## 界面约定
+
+- 站点文案是英文（面向伊利诺伊房东）；和用户沟通、运维文档、方案文档用中文。
+- 样式只有一个文件 `app/globals.css`，没有 CSS 框架。颜色用文件顶部的变量。
+- 页眉导航的数据在 `content/il/menu.ts`；新增指南页要加进去，否则 `tests/menu.test.ts` 会失败。
+- 新增页面要同时加进 `deploy/smoke.txt`。
+- `'use client'` 文件里导出的普通常量，服务端组件拿不到值。共享数据放非 client 模块（例：`lib/products.ts`）。
+- 生成的文档（第一页披露、附件、文案包、要点卡）共用 `engine/documents.ts` 的块模型，屏幕、打印、Word 三种输出都从它来。改内容改这里，不要分别改三处。
+- 第一页披露打印必须在一页内：`components/DocPreview.tsx` 在打印前量高并缩放，改版式后要重新量。
+
+## 还开着的事
+
+见 `PLAN-v3.1.md` 附录 C。最近的阻塞项：建仓库并上服务器跑 `deploy/install.sh --check`；拿 Stripe 与 Resend 测试密钥把支付链路走通；人工通读法条与律师审核；销售条款（`app/terms/page.tsx`）未经律师审阅。

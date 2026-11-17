@@ -1,0 +1,25 @@
+name: CI
+
+on: [push, pull_request]
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: cd server && npm ci && npm test
+      - run: npx tsc --noEmit
+      - run: npm run build
+      - run: bash deploy/tests/run.sh
+      - run: bash -n deploy/*.sh deploy/tests/*.sh
+      - name: ShellCheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+          shellcheck --severity=warning deploy/*.sh deploy/tests/run.sh

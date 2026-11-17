@@ -1,0 +1,32 @@
+{
+  "name": "feestate",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FeeState — state-by-state landlord fee rule checkers. First state: Illinois (765 ILCS 705/35).",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "preview": "node scripts/serve-out.mjs",
+    "test:deploy": "bash deploy/tests/run.sh"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@stripe/stripe-js": "^10.3.0",
+    "docx": "^9.15.4",
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "5.9.3",
+    "vitest": "^5.1.0"
+  }
+}

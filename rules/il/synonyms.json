@@ -1,0 +1,79 @@
+[
+  {
+    "id": "admin",
+    "pattern": "\\b(admin(istrati(ve|on))?|processing|paperwork|document(ation)?|convenience|service|technology|portal|misc(ellaneous)?|handling)\\b",
+    "suggestPurpose": "management",
+    "ruleHints": [],
+    "prompt": "Fees with a name like this get different results depending on what they pay for. Pick what this one actually covers."
+  },
+  {
+    "id": "application",
+    "pattern": "\\b(application|applicant|screening|background|credit\\s*(check|report)|tenant\\s*check)\\b",
+    "suggestPurpose": "application",
+    "ruleHints": ["il-705-35-c-1", "il-705-35-c-2"],
+    "prompt": "This looks like an application-stage charge. Confirm whether it is the screening fee itself or an extra charge on top of it."
+  },
+  {
+    "id": "renewal",
+    "pattern": "\\b(renew(al|ing)?|re-?sign(ing)?|lease\\s*(change|amend(ment)?|modif(y|ication))|amendment|modification|addendum|month[-\\s]to[-\\s]month\\s*(conversion|fee))\\b",
+    "suggestPurpose": "renewal",
+    "ruleHints": ["il-705-35-c-3"],
+    "prompt": "This looks like a renewal or lease-change charge. Confirm what it covers."
+  },
+  {
+    "id": "eviction",
+    "pattern": "\\b(evict(ion)?|5[-\\s]?day\\s*notice|five[-\\s]day\\s*notice|notice\\s*(fee|charge|service)|filing|legal\\s*(fee|notice)|attorney|court)\\b",
+    "suggestPurpose": "management",
+    "ruleHints": ["il-705-35-c-4"],
+    "prompt": "This looks like a notice or eviction-related charge. Confirm whether it is charged before or after a court order."
+  },
+  {
+    "id": "maintenance",
+    "pattern": "\\b(maintenance|repair|work\\s*order|service\\s*call|trip|travel|call[-\\s]?out|dispatch|after[-\\s]?hours|emergency|hotline|upkeep|filter|landscap(e|ing)|snow|lawn|hvac|gutter|drain|plumb(er|ing))\\b",
+    "suggestPurpose": "maintenance",
+    "ruleHints": ["il-705-35-c-5", "il-705-35-c-7", "il-705-35-c-8", "il-705-35-c-9"],
+    "prompt": "This looks like a maintenance-related charge. Several of those are prohibited; confirm what this one covers."
+  },
+  {
+    "id": "pest",
+    "pattern": "\\b(pest|extermina(tion|tor)|bed\\s*bugs?|roach(es)?|rodents?|mice|fumigat(e|ion))\\b",
+    "suggestPurpose": "maintenance",
+    "ruleHints": ["il-705-35-c-10"],
+    "prompt": "This looks like a pest-related charge. The answer depends on whether the tenant caused the infestation."
+  },
+  {
+    "id": "walkthrough",
+    "pattern": "\\b(walk[-\\s]?through|inspection|move[-\\s]?out\\s*(inspection|check)|check[-\\s]?(in|out))\\b",
+    "suggestPurpose": "maintenance",
+    "ruleHints": ["il-705-35-c-11"],
+    "prompt": "This looks like an inspection or walk-through charge. Confirm what it covers."
+  },
+  {
+    "id": "contact",
+    "pattern": "\\b(contact|communication|phone\\s*call|inquiry|request\\s*fee|ticket)\\b",
+    "suggestPurpose": "management",
+    "ruleHints": ["il-705-35-c-6"],
+    "prompt": "This looks like a charge for contacting the landlord or manager. Confirm what it covers."
+  },
+  {
+    "id": "deposit_movein_late",
+    "pattern": "\\b(deposit|move[-\\s]?in|late|nsf|returned\\s*(check|payment))\\b",
+    "suggestPurpose": "deposit_movein_late",
+    "ruleHints": [],
+    "prompt": "Deposits, move-in fees and late fees are not on the prohibited list, but non-optional ones must be disclosed."
+  },
+  {
+    "id": "amenities",
+    "pattern": "\\b(parking|garage|storage|pets?|gym|fitness|pool|amenit(y|ies)|package\\s*(locker|room|service|delivery)s?|lockers?|laundry|cable|internet|wi-?fi|trash\\s*valet|valet)\\b",
+    "suggestPurpose": "amenities",
+    "ruleHints": [],
+    "prompt": "This looks like an amenity or convenience charge. Confirm what it covers and whether a tenant can decline it."
+  },
+  {
+    "id": "utilities",
+    "pattern": "\\b(utilit(y|ies)|water|sewer|gas|electric(ity)?|heat(ing)?|trash|garbage|rubs|sub-?meter(ing)?)\\b",
+    "suggestPurpose": "utilities",
+    "ruleHints": [],
+    "prompt": "This looks like a utility-related charge. The lease disclosure or listing must also say whether rent includes utilities."
+  }
+]

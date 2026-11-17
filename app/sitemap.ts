@@ -1,0 +1,30 @@
+import type { MetadataRoute } from 'next';
+import { getPages } from '@/content';
+import { SITE_URL, STATES } from '@/lib/site';
+import { getRuleset } from '@/rules';
+
+export const dynamic = 'force-static';
+
+export default function sitemap(): MetadataRoute.Sitemap {
+  const entries: MetadataRoute.Sitemap = [{ url: `${SITE_URL}/`, changeFrequency: 'monthly', priority: 0.5 }];
+  for (const s of STATES.filter((x) => x.live)) {
+    const rs = getRuleset(s.slug);
+    entries.push({
+      url: `${SITE_URL}/${s.slug}/`,
+      lastModified: rs.meta.lastVerified,
+      changeFrequency: 'weekly',
+      priority: 1,
+    });
+    for (const p of getPages(s.slug)) {
+      entries.push({
+        url: `${SITE_URL}/${s.slug}/${p.slug}/`,
+        lastModified: p.updated,
+        changeFrequency: 'weekly',
+        priority: 0.8,
+      });
+    }
+  }
+  entries.push({ url: `${SITE_URL}/privacy/`, changeFrequency: 'yearly', priority: 0.2 });
+  entries.push({ url: `${SITE_URL}/terms/`, changeFrequency: 'yearly', priority: 0.2 });
+  return entries;
+}

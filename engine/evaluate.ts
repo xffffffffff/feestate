@@ -1,0 +1,529 @@
+import { frequencyLabel, longDate, money, ruleById } from './format';
+import { matchName } from './names';
+import type {
+  EvalContext,
+  FeeInput,
+  FeeResult,
+  LocalLayer,
+  Outcome,
+  Purpose,
+  ResultFlag,
+  Rule,
+  Ruleset,
+  Status,
+} from './types';
+
+const SUBSTANCE_RULE = 'il-705-35-e-substance';
+const FIRST_PAGE_RULE = 'il-705-35-b-first-page';
+const LISTING_RULE = 'il-705-35-b-listing';
+const LOCAL_RULE = 'il-705-35-d-local';
+
+export const HEADLINE: Record<Status, string> = {
+  prohibited: 'Prohibited — remove this fee',
+  conditional: 'Above the $50 cap — allowed only if all three conditions are met',
+  disclose: 'Not prohibited by this law — disclosure needed',
+  unknown: 'Not enough information to check this fee',
+  clear: 'No issue found in this check',
+};
+
+interface Draft {
+  status: Status;
+  headline?: string;
+  explanation: string;
+  ruleIds: string[];
+  actions?: string[];
+  confirm?: string[];
+  notes?: string[];
+  disclosureText?: string | null;
+  flags?: ResultFlag[];
+  localSensitive?: boolean;
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * Local fee limits for deposits, move-in fees and late fees (Chicago RLTO, Cook County RTLO).
+ * Only ever makes a result stricter: it can turn a pass into "needs action", "over a limit"
+ * or "not enough information", never the other way round.
+ */
+function applyLocal(
+  fee: FeeInput,
+  layer: LocalLayer,
+  rent: number | null,
+  current: Status,
+): {
+  status: Status;
+  headline?: string;
+  explanation?: string;
+  actions: string[];
+  confirm: string[];
+  notes: string[];
+  citations: string[];
+  flags: ResultFlag[];
+} {
+  const out = { status: current, actions: [] as string[], confirm: [] as string[], notes: [] as string[], citations: [] as string[], flags: [] as ResultFlag[] } as ReturnType<typeof applyLocal>;
+  const limit = fee.subPurpose ? layer.limits[fee.subPurpose] : undefined;
+  if (!limit) return out;
+  if (limit.source) out.citations.push(limit.source);
+  if (limit.note) out.notes.push(limit.note);
+
+  const needRent = (what: string, rule: string) => {
+    out.status = 'unknown';
+    out.headline = `Enter the monthly rent to check the ${layer.shortName} ${what}`;
+    out.explanation = `${rule} We need the monthly rent to work out the limit for this property.`;
+    out.actions.push('Add the monthly rent in the property and lease step, then look at this fee again.');
+    out.flags.push('local_rent_needed');
+  };
+
+  if (limit.kind === 'late_formula') {
+    const base = limit.base ?? 0;
+    const threshold = limit.threshold ?? 0;
+    const rate = limit.rate ?? 0;
+    const rule = `Under ${layer.name}, a late fee may not be more than ${money(base)} per month for the first ${money(threshold)} of monthly rent, plus ${rate * 100}% per month of the rent above ${money(threshold)}.`;
+    if (rent === null) needRent('late fee limit', rule);
+    else if (fee.amount === null) {
+      out.status = 'unknown';
+      out.headline = `Enter the late fee amount to check the ${layer.shortName} limit`;
+      out.explanation = rule;
+      out.flags.push('amount_missing');
+    } else {
+      const cap = round2(base + rate * Math.max(0, rent - threshold));
+      if (fee.amount > cap) {
+        out.status = 'conditional';
+        out.headline = `Above the ${layer.shortName} late fee limit`;
+        out.explanation = `${rule} At ${money(rent)} monthly rent that is ${money(cap)} per month. You charge ${money(fee.amount)}.`;
+        out.actions.push(`Reduce the late fee to ${money(cap)} per month or less.`);
+        out.flags.push('local_limit_exceeded');
+      } else {
+        out.notes.push(`Within the ${layer.shortName} late fee limit of ${money(cap)} per month at ${money(rent)} rent, as long as this is the total late charge for a month.`);
+      }
+      out.confirm.push('If the late fee accrues daily or is a percentage, the total for a month still has to stay within the local limit.');
+    }
+  } else if (limit.kind === 'months_cap') {
+    const months = limit.months ?? 0;
+    const rule = `Under ${layer.name}, a security deposit may not be more than ${months} times the monthly rent, whatever it is called.`;
+    if (rent === null) needRent('deposit limit', rule);
+    else if (fee.amount === null) {
+      out.status = 'unknown';
+      out.headline = `Enter the deposit amount to check the ${layer.shortName} limit`;
+      out.explanation = rule;
+      out.flags.push('amount_missing');
+    } else {
+      const cap = round2(months * rent);
+      if (fee.amount > cap) {
+        out.status = 'conditional';
+        out.headline = `Above the ${layer.shortName} deposit limit`;
+        out.explanation = `${rule} At ${money(rent)} monthly rent that is ${money(cap)}. You charge ${money(fee.amount)}.`;
+        out.actions.push(`Reduce the deposit to ${money(cap)} or less.`);
+        out.flags.push('local_limit_exceeded');
+      } else {
+        out.notes.push(`Within the ${layer.shortName} deposit limit of ${money(cap)} at ${money(rent)} rent.`);
+      }
+    }
+    out.confirm.push(...(limit.confirm ?? []));
+  } else if (limit.kind === 'actions') {
+    if (current === 'clear') {
+      out.status = 'disclose';
+      out.headline = `Not prohibited — ${layer.shortName} steps to confirm`;
+    }
+    out.actions.push(...(limit.actions ?? []));
+    out.confirm.push(...(limit.confirm ?? []));
+  }
+  return out;
+}
+
+export function resolveOutcome(
+  fee: FeeInput,
+  rs: Ruleset,
+): { purpose: Purpose | null; outcome: Outcome | null; missing: 'purpose' | 'sub' | null } {
+  if (!fee.purpose) return { purpose: null, outcome: null, missing: 'purpose' };
+  const purpose = rs.purposes.find((p) => p.id === fee.purpose) ?? null;
+  if (!purpose) return { purpose: null, outcome: null, missing: 'purpose' };
+  if (purpose.options.length === 0) {
+    return { purpose, outcome: purpose.outcome ?? null, missing: purpose.outcome ? null : 'purpose' };
+  }
+  const option = purpose.options.find((o) => o.id === fee.subPurpose);
+  if (!option) return { purpose, outcome: null, missing: 'sub' };
+  return { purpose, outcome: option.outcome, missing: null };
+}
+
+function prohibited(rule: Rule, rs: Ruleset): Draft {
+  const eff = longDate(rs.meta.statute.effectiveDate);
+  const actions = [
+    `Remove this fee from lease agreements entered into after ${eff}, and from your listings.`,
+    'Do not replace it with a differently named charge that pays for the same thing. Under (e), what a fee covers is what counts, not its name.',
+  ];
+  if (rule.id === 'il-705-35-c-4') {
+    actions.push('You can still recover court costs and filing fees through the eviction case.');
+  }
+  if (rule.id === 'il-705-35-c-2') {
+    actions.push(
+      `An application fee that covers the cost of screening is still allowed, subject to the $${rs.meta.applicationFeeCap} cap in (c)(1).`,
+    );
+  }
+  return {
+    status: 'prohibited',
+    explanation: rule.summary,
+    ruleIds: [rule.id, SUBSTANCE_RULE],
+    actions,
+    confirm: [
+      'The purpose you selected matches what the fee actually pays for. A different purpose can give a different result.',
+    ],
+  };
+}
+
+function applicationFee(fee: FeeInput, rule: Rule, rs: Ruleset): Draft {
+  const cap = rs.meta.applicationFeeCap;
+  const days = rs.meta.billingWindowDays;
+  const ruleIds = [rule.id];
+  const addOnConfirm =
+    'This is the only charge at application. Extra charges that duplicate the screening cost or are unrelated to screening are prohibited by (c)(2).';
+  const listingConfirm =
+    'Listing: (b)(1) makes no exception for application fees. If this fee is non-optional for applicants, disclose it in the listing too — this tool does not check that.';
+
+  if (fee.amount === null) {
+    return {
+      status: 'unknown',
+      explanation: `Enter the amount. The application fee rule in (c)(1) turns on whether the fee is more than $${cap}.`,
+      ruleIds,
+      actions: ['Add the amount you charge per application, including any background check.'],
+      flags: ['amount_missing'],
+    };
+  }
+
+  if (fee.amount <= cap) {
+    return {
+      status: 'clear',
+      explanation: `At ${money(fee.amount)}, this is within the $${cap} application fee cap in (c)(1). The cap includes background checks.`,
+      ruleIds,
+      confirm: [
+        addOnConfirm,
+        `The total an applicant pays to apply, background check included, is not more than $${cap}.`,
+        listingConfirm,
+      ],
+    };
+  }
+
+  // Above the cap: only the third-party background check exception can save it.
+  const cost = fee.thirdPartyActualCost;
+  const conditions = [
+    `(A) the third-party screening service actually cost more than $${cap}`,
+    '(B) you paid the provider up front',
+    `(C) you billed the applicant within ${days} days of the service and included the provider's receipt`,
+  ];
+  const waiverNote = `If the bill and receipt are not provided within ${days} days of the service, this background check fee is waived.`;
+  const evictionNote =
+    'Under no circumstances can this third-party background check fee be a basis for eviction during the first year of the lease — that holds even when it is billed on time.';
+
+  if (cost !== null && cost <= cap) {
+    return {
+      status: 'prohibited',
+      headline: `Prohibited — over the $${cap} cap and the exception does not apply`,
+      explanation: `You charge ${money(fee.amount)}, but the third-party service cost ${money(cost)}. The exception in (c)(1) is available only when the actual cost of the third-party service is more than $${cap}.`,
+      ruleIds,
+      actions: [`Reduce the application fee to $${cap} or less.`],
+      confirm: [addOnConfirm],
+    };
+  }
+  if (fee.landlordPaidUpfront === false) {
+    return {
+      status: 'prohibited',
+      headline: `Prohibited — over the $${cap} cap and the exception does not apply`,
+      explanation: `The exception for third-party background checks requires the landlord to pay the provider up front. You told us you do not, so the $${cap} cap applies.`,
+      ruleIds,
+      actions: [
+        `Reduce the application fee to $${cap} or less, or change your process so that you pay the screening provider first and then bill the applicant with the receipt within ${days} days.`,
+      ],
+      confirm: [addOnConfirm],
+    };
+  }
+  if (fee.billedWithin14DaysWithReceipt === false) {
+    return {
+      status: 'prohibited',
+      headline: 'Waived — the bill and receipt were not provided in time',
+      explanation: `The exception requires billing the applicant within ${days} days of the service with the provider's receipt. ${waiverNote} ${evictionNote}`,
+      ruleIds,
+      actions: [
+        'Do not collect this background check fee, and do not use non-payment of it as a ground for eviction in the first year of the lease.',
+        `For future applicants, send the bill and the provider's receipt within ${days} days.`,
+      ],
+      confirm: [addOnConfirm],
+    };
+  }
+
+  const allMet =
+    cost !== null && cost > cap && fee.landlordPaidUpfront === true && fee.billedWithin14DaysWithReceipt === true;
+
+  if (allMet && cost !== null && fee.amount > cost) {
+    return {
+      status: 'conditional',
+      headline: 'Above the actual third-party cost — check the amount',
+      explanation: `You charge ${money(fee.amount)}, but the third-party service cost ${money(cost)}. The exception in (c)(1) rests on the actual cost of the third-party service and requires the provider's receipt to go with the bill. The statute does not say in so many words that the bill may not exceed that cost, but a bill above the receipt is hard to reconcile with it.`,
+      ruleIds,
+      actions: [`The cautious course is to bill the applicant the amount on the provider's receipt (${money(cost)}).`],
+      confirm: [addOnConfirm, waiverNote, evictionNote, listingConfirm],
+    };
+  }
+
+  if (allMet) {
+    return {
+      status: 'disclose',
+      headline: 'Over $50, and you report all three exception conditions as met — keep the records',
+      explanation: `An application fee above $${cap} is allowed only for a third-party background check when ${conditions.join(', ')}. You answered yes to all three.`,
+      ruleIds,
+      actions: [
+        `Keep the provider's receipt and a dated copy of the bill you sent the applicant for every application.`,
+        'The cautious course is to bill each applicant the amount shown on that receipt.',
+      ],
+      confirm: [addOnConfirm, waiverNote, evictionNote, listingConfirm],
+    };
+  }
+
+  const unanswered: string[] = [];
+  if (cost === null) unanswered.push(conditions[0]!);
+  if (fee.landlordPaidUpfront === null) unanswered.push(conditions[1]!);
+  if (fee.billedWithin14DaysWithReceipt === null) unanswered.push(conditions[2]!);
+
+  return {
+    status: 'conditional',
+    explanation: `At ${money(fee.amount)}, this is over the $${cap} application fee cap in (c)(1). It is allowed only for a third-party background check when ${conditions.join(', ')}.`,
+    ruleIds,
+    actions: [
+      `Either reduce the fee to $${cap} or less, or make sure all three conditions are met for every applicant.`,
+    ],
+    confirm: [
+      ...unanswered.map((c) => `Not yet confirmed: ${c}.`),
+      waiverNote,
+      evictionNote,
+      addOnConfirm,
+      listingConfirm,
+    ],
+  };
+}
+
+function disclosure(fee: FeeInput, outcome: Extract<Outcome, { type: 'disclosure' }>): Draft {
+  const ruleIds = [FIRST_PAGE_RULE, LISTING_RULE];
+  if (outcome.relatedRule) ruleIds.push(outcome.relatedRule);
+  const notes = outcome.note ? [outcome.note] : [];
+  const flags: ResultFlag[] = [];
+
+  if (fee.optional === true) {
+    return {
+      status: 'clear',
+      explanation:
+        'You marked this fee as optional, and what it covers is not on the prohibited list in (c). The first-page and listing rules in (b) apply to non-optional fees.',
+      ruleIds,
+      confirm: [
+        'The fee is truly optional: a tenant can decline it and still rent the unit on the same terms.',
+      ],
+      notes,
+      localSensitive: outcome.localSensitive,
+    };
+  }
+
+  if (fee.optional === null) {
+    flags.push('optional_assumed_non_optional');
+    notes.push('You did not say whether this fee is optional, so we treated it as non-optional.');
+  }
+
+  const actions: string[] = [];
+  if (fee.onFirstPage === false) {
+    actions.push(
+      'State this fee explicitly on the first page of the lease. A tenant is not liable for a non-optional fee that is not stated there.',
+    );
+  } else if (fee.onFirstPage === null) {
+    actions.push(
+      'Check whether this fee is stated on the first page of the lease, and add it if not. A tenant is not liable for a non-optional fee that is not stated there.',
+    );
+  }
+  if (fee.inListing === false) {
+    actions.push(
+      'Add this fee to the listing, or to a web page the listing links to, clearly and conspicuously, from the time the unit is listed.',
+    );
+  } else if (fee.inListing === null) {
+    actions.push(
+      'Check whether this fee is disclosed in the listing, or on a web page the listing links to, and add it if not.',
+    );
+  }
+
+  const disclosureText = `${fee.name.trim() || '[Fee name]'}: ${money(fee.amount)}, ${frequencyLabel(fee.frequency)}. Non-optional.`;
+  const firstPageCaveat =
+    'Placement: IDHR says the Summary of Rights for Safer Homes goes at the front of the lease and that the summary law does not prohibit putting this fee on page 1 of the lease agreement right after it. Whether that page counts as the first page under (b) is not confirmed.';
+
+  if (actions.length === 0) {
+    return {
+      status: 'clear',
+      explanation:
+        'What this fee covers is not on the prohibited list in (c), and you confirmed it is disclosed on the first page of the lease and in the listing.',
+      ruleIds,
+      confirm: [
+        'The amount on the first page of the lease and in the listing matches what you actually charge.',
+        firstPageCaveat,
+      ],
+      notes,
+      flags,
+      disclosureText,
+      localSensitive: outcome.localSensitive,
+    };
+  }
+
+  return {
+    status: 'disclose',
+    explanation:
+      'What this fee covers is not on the prohibited list in (c). As a non-optional fee it must be disclosed on the first page of the lease and in the listing under (b).',
+    ruleIds,
+    actions,
+    confirm: [firstPageCaveat],
+    notes,
+    flags,
+    disclosureText,
+    localSensitive: outcome.localSensitive,
+  };
+}
+
+function localNote(ctx: EvalContext, rs: Ruleset): string {
+  const layer = ctx.location ? rs.local?.layers[ctx.location] : undefined;
+  if (layer) return layer.coverageNote;
+  return 'Your city or county may have stricter rules: (d) lets local governments regulate rental fees as long as they do not go below this section. This tool does not check local ordinances.';
+}
+
+export function evaluateFee(fee: FeeInput, ctx: EvalContext, rs: Ruleset): FeeResult {
+  const hints = matchName(fee.name, rs);
+  const { purpose, outcome, missing } = resolveOutcome(fee, rs);
+
+  let draft: Draft;
+
+  if (missing === 'purpose' || !outcome) {
+    if (missing === 'sub' && purpose) {
+      draft = {
+        status: 'unknown',
+        explanation: `Answer the follow-up question for "${purpose.label}". Charges in this group can be prohibited or allowed depending on exactly what they cover.`,
+        ruleIds: [SUBSTANCE_RULE],
+        actions: ['Pick what the fee actually pays for.'],
+      };
+    } else {
+      draft = {
+        status: 'unknown',
+        explanation:
+          'Choose what this fee pays for. The law looks at what a fee actually covers, not at its name, so a name alone is never enough to say a fee is fine or prohibited.',
+        ruleIds: [SUBSTANCE_RULE],
+        actions: ['Pick the purpose that matches what the fee actually pays for.'],
+        notes: hints.slice(0, 2).map((h) => h.prompt),
+      };
+    }
+  } else {
+    switch (outcome.type) {
+      case 'prohibited':
+        draft = prohibited(ruleById(rs, outcome.rule), rs);
+        break;
+      case 'application_fee_cap':
+        draft = applicationFee(fee, ruleById(rs, outcome.rule), rs);
+        break;
+      case 'disclosure':
+        draft = disclosure(fee, outcome);
+        break;
+      case 'unknown':
+        draft = {
+          status: 'unknown',
+          explanation: outcome.reason,
+          ruleIds: [SUBSTANCE_RULE],
+          actions: [
+            'Work out exactly what the fee pays for, split it into parts if it covers several things, and check each part.',
+          ],
+          confirm: [
+            'If the purpose stays unclear, have an Illinois landlord-tenant attorney look at this fee before you keep charging it.',
+          ],
+        };
+        break;
+    }
+  }
+
+  const flags: ResultFlag[] = [...(draft.flags ?? [])];
+  const notes: string[] = [...(draft.notes ?? [])];
+  const confirm: string[] = [...(draft.confirm ?? [])];
+  let status = draft.status;
+  let headline = draft.headline ?? HEADLINE[status];
+  let explanation = draft.explanation;
+
+  // Name vs. purpose: the name points at a prohibited category, the chosen purpose does not.
+  // The name never decides the status on its own, but it does block a pass until confirmed.
+  if (status === 'clear' || status === 'disclose') {
+    const hinted = [...new Set(hints.flatMap((h) => h.ruleHints))];
+    const covered = hinted.some((id) => draft.ruleIds.includes(id));
+    if (hinted.length > 0 && !covered) {
+      const titles = hinted.map((id) => ruleById(rs, id).title.toLowerCase());
+      const shown = titles.slice(0, 3).join('; ');
+      if (fee.confirmedNotWhatNameSuggests) {
+        notes.push(
+          `The name suggests a prohibited category (${shown}). You confirmed the fee does not cover that. Consider renaming it so the name matches what it pays for.`,
+        );
+      } else {
+        flags.push('name_suggests_other_purpose');
+        status = 'unknown';
+        headline = 'The name and the purpose you chose do not match — confirm what it covers';
+        explanation = `The name "${fee.name.trim()}" suggests a category on the prohibited list (${shown}), but the purpose you chose is different. Under (e), what a fee actually covers decides the result, not its name. Confirm that it does not cover that, or change the purpose.`;
+        draft.actions = [
+          'Confirm below that the fee does not pay for what its name suggests, or pick the purpose that matches.',
+        ];
+        draft.disclosureText = null;
+      }
+    }
+  }
+
+  // Local layer: the main fee limits of the Chicago RLTO and the Cook County RTLO.
+  const local = ctx.location === 'chicago' || ctx.location === 'cook';
+  const layer = ctx.location ? rs.local?.layers[ctx.location] : undefined;
+  const ruleIds = [...draft.ruleIds];
+  const localCitations: string[] = [];
+  const actions: string[] = [...(draft.actions ?? [])];
+  if (status === 'clear' || status === 'disclose' || status === 'conditional') {
+    if (local) flags.push('local_rules_not_checked');
+    if (local && draft.localSensitive && status !== 'conditional') {
+      if (layer) {
+        const l = applyLocal(fee, layer, ctx.monthlyRent ?? null, status);
+        status = l.status;
+        if (l.headline) headline = l.headline;
+        if (l.explanation) explanation = l.explanation;
+        actions.unshift(...l.actions);
+        confirm.unshift(...l.confirm);
+        notes.push(...l.notes);
+        flags.push(...l.flags);
+        localCitations.push(...l.citations);
+      } else if (status === 'clear') {
+        status = 'unknown';
+        headline = 'No issue found under the state law — local rules not checked';
+        explanation = `${explanation} Deposits, move-in fees and late fees are the charges local ordinances regulate most, so we cannot give this one a pass here.`;
+      }
+    }
+    notes.push(localNote(ctx, rs));
+    if (local && !ruleIds.includes(LOCAL_RULE)) ruleIds.push(LOCAL_RULE);
+  }
+  // No copy-ready disclosure line for a fee that is over a local limit or could not be checked.
+  if (status === 'unknown' || flags.includes('local_limit_exceeded')) draft.disclosureText = null;
+
+  if (status === 'clear') {
+    notes.push(
+      'This result covers only the rules this tool checks. It does not mean the lease as a whole complies with the law.',
+    );
+  }
+
+  const uniqueRuleIds = [...new Set(ruleIds)];
+  return {
+    feeId: fee.id,
+    status,
+    headline,
+    explanation,
+    ruleIds: uniqueRuleIds,
+    citations: [...new Set([...uniqueRuleIds.map((id) => ruleById(rs, id).source), ...localCitations])],
+    actions,
+    confirm,
+    notes,
+    disclosureText: draft.disclosureText ?? null,
+    flags: [...new Set(flags)],
+    ruleVersion: rs.meta.version,
+  };
+}
+
+export function evaluateFees(fees: FeeInput[], ctx: EvalContext, rs: Ruleset): FeeResult[] {
+  return fees.map((f) => evaluateFee(f, ctx, rs));
+}

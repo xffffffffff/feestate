@@ -1,0 +1,288 @@
+import { createServer } from 'node:http';
+import { createHmac, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { openStore } from './storage.js';
+import { createMailer } from './mailer.js';
+
+const errors = {
+  bad_request: [400, 'Invalid request'], not_found: [404, 'Not found'],
+  unknown_product: [400, 'Unknown product'], product_unavailable: [400, 'This product is not on sale right now.'], invalid_email: [400, 'Invalid email'],
+  payments_disabled: [503, 'Payments are disabled'], restore_disabled: [503, 'Restore is disabled'],
+  order_not_found: [404, 'Order not found'], payment_not_complete: [402, 'Payment is not complete'],
+  invalid_restore_token: [404, 'Invalid restore token'], license_revoked: [403, 'Purchase revoked'],
+  unauthorized: [401, 'Unauthorized'], rate_limited: [429, 'Too many requests'],
+  server_error: [500, 'Server error'],
+};
+const b64 = value => Buffer.from(value).toString('base64url');
+const sha = value => createHash('sha256').update(value).digest('hex');
+const normalizeEmail = value => value.trim().toLowerCase();
+const validEmail = value => typeof value === 'string' && value.trim().length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+const escapeHtml = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+function equal(a, b) {
+  const x = Buffer.from(String(a)); const y = Buffer.from(String(b));
+  return x.length === y.length && timingSafeEqual(x, y);
+}
+function safeErrorMessage(error) {
+  return String(error?.message || '')
+    .replace(/https?:\/\/\S+/g, '[url]')
+    .replace(/pi_[A-Za-z0-9_]+_secret_[A-Za-z0-9_]+/g, '[client-secret]')
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[email]')
+    .replace(/[A-Za-z0-9_-]{32,}/g, '[secret]');
+}
+
+export function createRateLimiter(clock = () => Date.now(), cap = 10000) {
+  const buckets = new Map();
+  let calls = 0;
+  function sweep(time) {
+    for (const [key, bucket] of buckets) {
+      const live = bucket.hits.filter(t => time - t < bucket.window);
+      if (live.length) bucket.hits = live;
+      else buckets.delete(key);
+    }
+  }
+  function limited(key, count, window) {
+    const time = clock();
+    if (++calls % 256 === 0 || buckets.size >= cap) sweep(time);
+    let bucket = buckets.get(key);
+    if (!bucket) {
+      if (buckets.size >= cap) return true;
+      bucket = { hits: [], window };
+      buckets.set(key, bucket);
+    }
+    bucket.hits = bucket.hits.filter(t => time - t < window);
+    if (bucket.hits.length <= count) bucket.hits.push(time);
+    return bucket.hits.length > count;
+  }
+  return { limited, sweep, buckets };
+}
+
+export function createApp({ env = process.env, stripe, mailer, dataDir = env.DATA_DIR || '/data', clock = () => Date.now() } = {}) {
+  const secret = env.LICENSE_SIGNING_SECRET || '';
+  if (secret && secret.length < 32) throw new Error('LICENSE_SIGNING_SECRET must be at least 32 characters');
+  if ((env.STRIPE_SECRET_KEY || env.RESEND_API_KEY) && !secret) throw new Error('LICENSE_SIGNING_SECRET is required when payments or restore are enabled');
+  if (env.RESEND_API_KEY && !env.MAIL_FROM) throw new Error('MAIL_FROM is required when RESEND_API_KEY is set');
+  const site = env.PUBLIC_SITE_URL || 'https://feestate.com';
+  if (!/^https:\/\//.test(site) && !/^http:\/\/localhost(?::\d+)?(?:\/|$)/.test(site)) throw new Error('PUBLIC_SITE_URL must use HTTPS or localhost HTTP');
+  const siteUrl = new URL(site);
+  if (siteUrl.search || siteUrl.hash || siteUrl.username || siteUrl.password) throw new Error('Invalid PUBLIC_SITE_URL');
+  const ttl = Number(env.TOKEN_TTL_DAYS || 90) * 86400;
+  if (!Number.isSafeInteger(ttl) || ttl < 1) throw new Error('Invalid token TTL');
+  const products = [['pack', 'Landlord Pack', Number(env.PRICE_PACK_CENTS || 3900)], ['portfolio', 'Portfolio', Number(env.PRICE_PORTFOLIO_CENTS || 9900)]].map(([id, name, amount]) => ({ id, name, amount, currency: 'usd' }));
+  if (products.some(p => !Number.isSafeInteger(p.amount) || p.amount < 1)) throw new Error('Invalid price');
+  const knownIds = new Set(products.map(p => p.id));
+  const configuredIds = new Set((env.PRODUCTS_ON_SALE ?? 'pack').split(',').map(id => id.trim()).filter(Boolean));
+  const unknownIds = [...configuredIds].filter(id => !knownIds.has(id));
+  if (unknownIds.length) console.warn(`Ignored ${unknownIds.length} unknown product id(s) in PRODUCTS_ON_SALE`);
+  const onSale = new Set([...configuredIds].filter(id => knownIds.has(id)));
+  const saleProducts = products.filter(product => onSale.has(product.id));
+  const enabled = Boolean(env.STRIPE_SECRET_KEY), restoreEnabled = Boolean(env.RESEND_API_KEY);
+  const sender = mailer || (restoreEnabled ? createMailer(env) : null);
+  const db = openStore(dataDir);
+  const origins = new Set((env.CORS_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean));
+  const limiter = createRateLimiter(clock);
+  const pendingEmails = new Set();
+  const timestamp = () => new Date(clock()).toISOString();
+  function signed(order) {
+    const iat = Math.floor(clock() / 1000), exp = iat + ttl;
+    const header = b64(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+    const payload = b64(JSON.stringify({ sub: order.id, ent: [order.product], iat, exp }));
+    const body = `${header}.${payload}`;
+    return { token: `${body}.${createHmac('sha256', secret).update(body).digest('base64url')}`, expiresAt: new Date(exp * 1000).toISOString() };
+  }
+  function verifyToken(value) {
+    if (!secret || typeof value !== 'string') return null;
+    const parts = value.split('.'); if (parts.length !== 3) return null;
+    const body = `${parts[0]}.${parts[1]}`;
+    if (!equal(parts[2], createHmac('sha256', secret).update(body).digest('base64url'))) return null;
+    try {
+      const h = JSON.parse(Buffer.from(parts[0], 'base64url'));
+      const p = JSON.parse(Buffer.from(parts[1], 'base64url'));
+      const time = Math.floor(clock() / 1000);
+      if (h.alg !== 'HS256' || h.typ !== 'JWT' || typeof p.sub !== 'string' || !Array.isArray(p.ent) || !Number.isInteger(p.iat) || !Number.isInteger(p.exp) || p.exp <= time || p.iat > time) return null;
+      return p;
+    } catch { return null; }
+  }
+  function send(res, status, payload) { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(payload)); }
+  function fail(res, code) { const [status, message] = errors[code]; send(res, status, { error: code, message }); }
+  async function body(req, limit, raw = false) {
+    const chunks = []; let size = 0;
+    for await (const chunk of req) {
+      size += chunk.length;
+      if (size > limit) { const e = new Error('too large'); e.code = 'bad_request'; throw e; }
+      chunks.push(chunk);
+    }
+    const bytes = Buffer.concat(chunks);
+    if (raw) return bytes;
+    if (!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(req.headers['content-type'] || '')) { const e = new Error('content type'); e.code = 'bad_request'; throw e; }
+    try { const parsed = JSON.parse(bytes.toString('utf8')); if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed; } catch {}
+    const e = new Error('json'); e.code = 'bad_request'; throw e;
+  }
+  function transaction(work) {
+    db.exec('BEGIN');
+    try { const result = work(); db.exec('COMMIT'); return result; }
+    catch (error) {
+      try { db.exec('ROLLBACK'); } catch {}
+      throw error;
+    }
+  }
+  function markPaid(order) {
+    transaction(() => {
+      db.prepare("UPDATE orders SET status='paid', paid_at=COALESCE(paid_at, ?) WHERE id=? AND status IN ('pending','failed')").run(timestamp(), order.id);
+    });
+  }
+  function revoke(paymentIntentId) {
+    const order = db.prepare('SELECT id FROM orders WHERE payment_intent_id=?').get(paymentIntentId);
+    if (order) transaction(() => db.prepare("UPDATE orders SET status='refunded' WHERE id=?").run(order.id));
+  }
+  const activeOrders = emailNorm => db.prepare("SELECT id, product FROM orders WHERE email_norm=? AND status='paid' ORDER BY created_at, id").all(emailNorm);
+  function grant(order) { return { product: order.product, ...signed(order), entitlements: [order.product] }; }
+  function authenticate(req, res) {
+    const match = /^Bearer (\S+)$/.exec(req.headers.authorization || '');
+    const claims = verifyToken(match?.[1]);
+    if (!claims) { fail(res, 'unauthorized'); return null; }
+    const order = db.prepare('SELECT id,product,status FROM orders WHERE id=?').get(claims.sub);
+    if (!order || !equal(JSON.stringify(claims.ent), JSON.stringify([order.product]))) { fail(res, 'unauthorized'); return null; }
+    if (order.status !== 'paid') { fail(res, 'license_revoked'); return null; }
+    return { claims, order };
+  }
+  const server = createServer(async (req, res) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Cache-Control', 'no-store');
+    const origin = req.headers.origin;
+    if (origins.has(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin); res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+    }
+    if (Buffer.byteLength(req.url || '') > 2048) return fail(res, 'bad_request');
+    if (req.method === 'OPTIONS') {
+      if (origins.has(origin)) { res.writeHead(204); res.end(); } else fail(res, 'bad_request');
+      return;
+    }
+    const ip = env.TRUST_PROXY === '1' && req.headers['x-forwarded-for'] ? req.headers['x-forwarded-for'].split(',').at(-1).trim() : req.socket.remoteAddress;
+    let path = '/[unknown]';
+    try {
+      path = new URL(req.url, 'http://localhost').pathname;
+      if (req.method === 'GET' && path === '/api/health') return send(res, 200, { ok: true });
+      if (req.method === 'GET' && path === '/api/config') return send(res, 200, { paymentsEnabled: enabled, restoreEnabled, products: saleProducts });
+      if (req.method === 'POST' && path === '/api/checkout/intent') {
+        if (!enabled) return fail(res, 'payments_disabled');
+        if (limiter.limited(`intent:${ip}`, 20, 3600000)) return fail(res, 'rate_limited');
+        const input = await body(req, 65536);
+        const product = products.find(p => p.id === input.product); if (!product) return fail(res, 'unknown_product');
+        if (!onSale.has(product.id)) return fail(res, 'product_unavailable');
+        if (!validEmail(input.email)) return fail(res, 'invalid_email');
+        const email = input.email.trim(), id = `ord_${randomBytes(16).toString('hex')}`;
+        db.prepare("INSERT INTO orders (id,product,email,email_norm,amount,currency,status,created_at) VALUES (?,?,?,?,?,?,'pending',?)").run(id, product.id, email, normalizeEmail(email), product.amount, product.currency, timestamp());
+        let pi;
+        try { pi = await stripe.paymentIntents.create({ amount: product.amount, currency: product.currency, automatic_payment_methods: { enabled: true }, receipt_email: email, metadata: { order_id: id, product: product.id } }, { idempotencyKey: id }); }
+        catch (error) {
+          db.prepare("UPDATE orders SET status='failed' WHERE id=? AND status='pending'").run(id);
+          throw error;
+        }
+        db.prepare('UPDATE orders SET payment_intent_id=? WHERE id=?').run(pi.id, id);
+        return send(res, 200, { orderId: id, clientSecret: pi.client_secret, amount: product.amount, currency: product.currency });
+      }
+      if (req.method === 'POST' && path === '/api/checkout/complete') {
+        if (!enabled) return fail(res, 'payments_disabled');
+        const input = await body(req, 65536);
+        if (typeof input.orderId !== 'string' || typeof input.paymentIntentId !== 'string') return fail(res, 'bad_request');
+        const order = db.prepare('SELECT * FROM orders WHERE id=?').get(input.orderId);
+        if (!order || order.payment_intent_id !== input.paymentIntentId) return fail(res, 'order_not_found');
+        let pi; try { pi = await stripe.paymentIntents.retrieve(input.paymentIntentId); } catch { return fail(res, 'order_not_found'); }
+        if (pi.id !== order.payment_intent_id || pi.metadata?.order_id !== order.id || pi.metadata?.product !== order.product) return fail(res, 'order_not_found');
+        if (pi.amount !== order.amount || pi.currency !== order.currency) return fail(res, 'payment_not_complete');
+        if (pi.status === 'processing') return send(res, 202, { status: 'processing' });
+        if (pi.status !== 'succeeded') return fail(res, 'payment_not_complete');
+        if (order.status === 'refunded') return fail(res, 'license_revoked');
+        markPaid(order);
+        return send(res, 200, { status: 'paid', ...grant(order) });
+      }
+      if (req.method === 'POST' && path === '/api/webhooks/stripe') {
+        if (!enabled) return fail(res, 'payments_disabled');
+        const raw = await body(req, 262144, true);
+        let event;
+        try { event = stripe.webhooks.constructEvent(raw, req.headers['stripe-signature'], env.STRIPE_WEBHOOK_SECRET); } catch { return fail(res, 'bad_request'); }
+        if (db.prepare('SELECT id FROM webhook_events WHERE id=?').get(event.id)) return send(res, 200, { ok: true });
+        const obj = event.data?.object || {};
+        if (event.type === 'payment_intent.succeeded') {
+          const order = db.prepare('SELECT * FROM orders WHERE id=?').get(obj.metadata?.order_id);
+          if (order && (order.payment_intent_id === obj.id || order.payment_intent_id === null) && order.amount === obj.amount && order.currency === obj.currency && order.product === obj.metadata?.product && order.status !== 'refunded') {
+            if (!order.payment_intent_id) db.prepare('UPDATE orders SET payment_intent_id=? WHERE id=?').run(obj.id, order.id);
+            markPaid(order);
+          }
+        } else if (event.type === 'charge.refunded' || event.type === 'charge.dispute.created') {
+          let pi = obj.payment_intent;
+          if (!pi && obj.charge && stripe.charges?.retrieve) { const charge = await stripe.charges.retrieve(obj.charge); pi = charge.payment_intent; }
+          if (typeof pi === 'object') pi = pi?.id;
+          if (pi) revoke(pi);
+        }
+        db.prepare('INSERT INTO webhook_events (id,created_at) VALUES (?,?)').run(event.id, timestamp());
+        return send(res, 200, { ok: true });
+      }
+      if (req.method === 'POST' && path === '/api/restore/request') {
+        if (!restoreEnabled) return fail(res, 'restore_disabled');
+        if (limiter.limited(`restore-ip:${ip}`, 10, 3600000)) return fail(res, 'rate_limited');
+        const input = await body(req, 65536);
+        if (!validEmail(input.email)) return fail(res, 'invalid_email');
+        const emailNorm = normalizeEmail(input.email);
+        const emailLimited = limiter.limited(`restore-email:${emailNorm}`, 3, 3600000);
+        const value = randomBytes(32).toString('base64url');
+        const orders = activeOrders(emailNorm);
+        db.prepare('DELETE FROM restore_tokens WHERE expires_at<=? OR used_at IS NOT NULL').run(timestamp());
+        if (!emailLimited && orders.length) {
+          db.prepare('INSERT INTO restore_tokens (token_hash,email_norm,created_at,expires_at,used_at) VALUES (?,?,?,?,NULL)').run(sha(value), emailNorm, timestamp(), new Date(clock() + 1800000).toISOString());
+          const link = `${siteUrl.toString().replace(/\/$/, '')}/unlock/#restore=${value}`;
+          const text = `Your FeeState access link: ${link}\n\nThis link expires in 30 minutes and can be used once.\nIf you did not ask for it, you can ignore this email.`;
+          const html = `<p>Your FeeState access link: <a href="${escapeHtml(link)}">${escapeHtml(link)}</a></p><p>This link expires in 30 minutes and can be used once.</p><p>If you did not ask for it, you can ignore this email.</p>`;
+          try {
+            const sending = Promise.resolve(sender.send({ to: input.email.trim(), subject: 'Your FeeState access link', text, html }))
+              .catch(error => console.error('restore email failed', Number.isInteger(error?.status) ? error.status : 'unknown'));
+            pendingEmails.add(sending);
+            sending.finally(() => pendingEmails.delete(sending));
+          } catch (error) {
+            console.error('restore email failed', Number.isInteger(error?.status) ? error.status : 'unknown');
+          }
+        }
+        return send(res, 200, { ok: true });
+      }
+      if (req.method === 'POST' && path === '/api/restore/confirm') {
+        if (limiter.limited(`confirm:${ip}`, 20, 3600000)) return fail(res, 'rate_limited');
+        const input = await body(req, 65536);
+        if (typeof input.token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(input.token)) return fail(res, 'invalid_restore_token');
+        const hash = sha(input.token);
+        const row = transaction(() => {
+          const found = db.prepare('SELECT email_norm FROM restore_tokens WHERE token_hash=?').get(hash);
+          const changed = db.prepare('UPDATE restore_tokens SET used_at=? WHERE token_hash=? AND used_at IS NULL AND expires_at>?').run(timestamp(), hash, timestamp()).changes;
+          return changed === 1 ? found : null;
+        });
+        db.prepare('DELETE FROM restore_tokens WHERE expires_at<=? OR (used_at IS NOT NULL AND token_hash<>?)').run(timestamp(), hash);
+        if (!row) return fail(res, 'invalid_restore_token');
+        const orders = activeOrders(row.email_norm);
+        if (!orders.length) return fail(res, 'license_revoked');
+        return send(res, 200, { grants: orders.map(grant) });
+      }
+      if (req.method === 'POST' && path === '/api/token/refresh') {
+        const auth = authenticate(req, res); if (!auth) return;
+        return send(res, 200, grant(auth.order));
+      }
+      if (req.method === 'GET' && path === '/api/entitlements') {
+        if (limiter.limited(`ent:${ip}`, 120, 60000)) return fail(res, 'rate_limited');
+        const auth = authenticate(req, res); if (!auth) return;
+        return send(res, 200, { entitlements: [auth.order.product], expiresAt: new Date(auth.claims.exp * 1000).toISOString() });
+      }
+      return fail(res, 'not_found');
+    } catch (error) {
+      if (error.code === 'bad_request') return fail(res, 'bad_request');
+      const safePath = /^\/api\/(?:checkout\/(?:intent|complete)|webhooks\/stripe|restore\/(?:request|confirm)|token\/refresh|entitlements|health|config)$/.test(path) ? path : '/[unknown]';
+      console.error('Request failed', req.method, safePath, safeErrorMessage({ message: error?.name || 'Error' }), safeErrorMessage(error));
+      return fail(res, 'server_error');
+    }
+  });
+  server.requestTimeout = 15000;
+  server.headersTimeout = 10000;
+  server.keepAliveTimeout = 5000;
+  return { server, db, limiter, close: () => new Promise(resolve => server.close(async () => {
+    await Promise.allSettled([...pendingEmails]);
+    db.close();
+    resolve();
+  })) };
+}

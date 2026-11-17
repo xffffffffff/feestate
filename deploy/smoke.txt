@@ -1,0 +1,29 @@
+# Post-deploy smoke checks, read by deploy/update.sh.
+# One per line: <path> <expected HTTP status>. Requested from http://127.0.0.1:<port>.
+# Any mismatch rolls the release back.
+/healthz 200
+/ 200
+/il/ 200
+/il 301
+/il/hb-3564/ 200
+/il/banned-fees/ 200
+/il/application-fee/ 200
+/il/first-page-disclosure/ 200
+/il/listing-disclosure/ 200
+/il/faq/ 200
+/il/methodology/ 200
+/il/chicago-rlto/ 200
+/il/cook-county-rtlo/ 200
+/il/compliance-checklist/ 200
+/il/tenants/ 200
+/il/landlord-pack/ 200
+/il/lease-renewal-fee/ 200
+/il/pest-control-fee/ 200
+/unlock/ 200
+/checkout/ 200
+/privacy/ 200
+/terms/ 200
+/robots.txt 200
+/sitemap.xml 200
+/__nope__ 404
+/404/ 404

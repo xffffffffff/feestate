@@ -1,0 +1,110 @@
+# FeeState
+
+按州做的房东收费规则自查工具。首发州：伊利诺伊（HB 3564 / 765 ILCS 705/35，2027-01-01 生效）。方案见 `PLAN-v3.1.md`。
+
+Next.js 静态导出（`output: 'export'`），没有后端：检查器、Listing 检查、第一页草稿全部在浏览器里运行，费用清单只存在浏览器 localStorage。
+
+## 本地开发
+
+```bash
+npm install
+npm run dev        # http://localhost:3000
+npm test           # 规则、文档、物业版、Word 导出的测试（Vitest）
+npm run build      # 产出 out/
+npm run preview    # 用接近线上 nginx 的行为预览 out/（补斜杠 301、真 404），端口 4173
+./deploy/tests/run.sh   # 部署脚本的桩测试，不需要 Docker 和 nginx
+```
+
+Node 版本见 `.nvmrc`（26）。
+
+## 目录
+
+| 路径 | 内容 |
+|---|---|
+| `rules/il/*.json` | 规则数据：`meta`（法条、生效日、来源）、`rules`（每条带 `source`、版本、`lastVerified`、关联测试）、`purposes`（用途 → 判定）、`synonyms`（名称词表，只触发追问）、`cases`（回归用例） |
+| `engine/` | 不依赖 UI 的纯 TypeScript：适用性、五态判定、汇总与报告文本、文本提取、Listing 检查 |
+| `components/` | 检查器三步流程、整改报告、Listing 检查、第一页草稿预览 |
+| `content/il/` | 内容页（TSX）与 `changelog.ts`（更新日志、复核状态） |
+| `app/` | 路由：`/`、`/[state]/`、`/[state]/[slug]/`、`/privacy/`、`sitemap.xml`、`robots.txt`、404 |
+| `deploy/` | Docker Compose + 宿主机 nginx 反代 + Cloudflare 的安装、发布、卸载脚本，见 `deploy/README.md` |
+
+## 页面（首发 8 页 + 2）
+
+| URL | 页面 |
+|---|---|
+| `/il/` | 费用检查器（工具即落地页） |
+| `/il/hb-3564/` | 法律总览 |
+| `/il/banned-fees/` | 被禁费用总表（可搜索）+ 非禁项 |
+| `/il/application-fee/` | $50 申请费专题 |
+| `/il/first-page-disclosure/` | 第一页披露要求 + 草稿预览 |
+| `/il/listing-disclosure/` | Listing 披露要求 + 检查工具 |
+| `/il/faq/` | FAQ / 辟谣 |
+| `/il/methodology/` | 方法说明、复核状态、更新日志 |
+| `/`、`/privacy/` | 品牌首页（各州索引）、隐私页 |
+
+## 二阶段新增（2026-11-16）
+
+| URL | 内容 |
+|---|---|
+| `/il/first-page-disclosure/` | 第一页披露**正式版生成器**：当事人与房屋信息、费用分组与合计、公用事业声明、可选费用单列、签收栏、页序选择。免费可打印；Word 版在个人包里 |
+| `/il/landlord-pack/` | $39 个人包：第一页披露 Word 版、租约费用附件、披露文案包、芝加哥与 Cook County 要点卡，全部按用户的费用清单填好 |
+| `/il/portfolio/` | $99 物业版：多物业工作台、跨物业问题汇总、一份费用清单套用到多处、待办追踪、CSV 审查记录、项目文件导出导入 |
+| `/il/chicago-rlto/`、`/il/cook-county-rtlo/` | 地方叠加页，由 `rules/il/local.json` 生成 |
+| `/il/<逐项 slug>/` | (c)(2)–(11) 十个逐项页，由规则 JSON 加 `content/il/items-data.ts` 生成 |
+| `/il/compliance-checklist/`、`/il/tenants/` | 可打印清单、租客页 |
+| `/checkout/` | 结账页（Stripe） |
+| `/unlock/` | 邮箱找回购买（Restore a purchase）；也负责收尾未完成的订单 |
+
+**地方规则已进判定**（`rules/il/local.json`）：芝加哥滞纳金公式 § 5-12-140(h)、押金存放与退还 § 5-12-080/081；Cook County 滞纳金 § 42-804(F)(9)、押金 1.5 倍上限 § 42-811、move-in 费逐项清单。入口新增「月租金」，只用于算地方上限。地方层只会把结果变严，不会放宽（有不变量测试）。
+
+**第一页页序**：IDHR 答复前是开放问题。答复来了改 `rules/il/firstPagePolicy.ts` 一个文件（`status`、`note`、各选项的 `official`），生成器、页面文案、文档页脚都从这里读。
+
+**付费与验权（后端验权 + 邮箱找回）**
+
+- 契约在 `docs/payments-api.md`（v2），前后端都以它为准。后端在 `server/`（Node、SQLite、Stripe、Resend，由 Codex 实现），前端是 `components/Checkout.tsx`、`lib/payments.ts`、`lib/entitlements.ts`。`tests/contract.test.ts` 让前端客户端直接对着后端跑（Stripe 和发信用替身），两边对契约的理解不一致时这里会红。
+- 结账页 `/checkout/?product=pack|portfolio`：左栏选方案、填邮箱、选支付方式，右栏是金额明细、条款和支付按钮。版式参照 X 订阅结账页，文案和品牌是我们自己的。
+- **展示哪些支付方式完全由 Stripe 决定**：钱包按钮按买家设备是否支持显示，其余方式按 Stripe 后台为该金额、币种、国家启用的显示。前端代码里不出现任何支付方式的名字；要增减支付方式，在 Stripe 后台开关，不用改代码、不用重新发布。卡号只进 Stripe 的输入框，不经过本站表单和服务器。
+- **付款后本浏览器立即解锁**，买家不需要输入或保管任何东西。没有账号、没有密码、没有密钥。
+- **换浏览器或设备**：在 `/unlock/`（Restore a purchase）输入付款邮箱，服务器经 Resend 发一封带一次性链接的邮件（30 分钟有效、只能用一次），点开即解锁。无论邮箱下有没有购买，接口回答都一样，不泄露谁买过。
+- 浏览器里存的是服务器签名的令牌（默认 90 天，临期自动续）。每次打开付费工具都向 `/api/entitlements` 确认；退款或拒付后服务器吊销，工具随即锁回。后端连不上时，最近 7 天内验证过的继续可用。
+- 价格以服务器为准，前端只传商品 id。
+- **仍然存在的局限**：付费工具的代码在浏览器里运行，改页面脚本的人仍能绕过。买家结账时把邮箱打错，就没法在别的设备找回，只能靠 Stripe 的支付流水人工查。
+
+上架步骤：
+
+1. Stripe 后台拿到 publishable key、secret key，建 webhook（地址和事件见 `server/README.md`），拿到 webhook secret。
+2. Resend：验证发信域名（SPF、DKIM 记录加到 Cloudflare DNS），建一个只有发信权限的 API key。
+3. 填服务器 `/opt/feestate/.env`（权限 600）：`NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`、`STRIPE_SECRET_KEY`、`STRIPE_WEBHOOK_SECRET`、`LICENSE_SIGNING_SECRET`（`openssl rand -hex 32`）、`RESEND_API_KEY`、`MAIL_FROM`、`FEESTATE_REAL_IP=1`（不开的话，限流会把同一个 Cloudflare 节点后面的所有买家算成一个人）。
+4. 重新发布。没填 publishable key 时，购买按钮显示「Not on sale yet」，结账页的支付区是空白占位。
+
+本地预览用 `.env.local` 里的 `NEXT_PUBLIC_UNLOCK_ALL=1` 打开全部付费工具；这个变量不会进 Docker 构建。
+
+**尚未验证**：没有 Stripe 和 Resend 的密钥，真实的 Stripe 输入框、钱包按钮、3D 验证、跳转类支付、webhook 签名，以及 Resend 的真实投递都没跑过。已验证的是：无密钥时的结账页版式、令牌与找回链接逻辑的单元测试、后端自己的 35 项测试，以及前端客户端对后端的 8 项契约测试。
+
+**安全与部署**：页面带 CSP（`app/layout.tsx` 生成 `<meta>`，按环境变量里的分析脚本域名放行）；容器加 `X-Frame-Options`；宿主机可选开启真实客户端 IP 与 Authenticated Origin Pulls（见 `deploy/README.md`）；`.github/workflows/ci.yml` 跑测试、类型检查、构建、部署脚本测试和 shellcheck。
+
+**法条二次核对**：2026-11-15 由 Codex 对照 ILGA 已颁布 PDF 复核，改正了 5 处（见 `content/il/changelog.ts` 的 2026-11-15.2）。这不等于人工通读和律师审核，那两项仍未完成。
+
+## 改规则时
+
+1. 改 `rules/il/*.json`，同步提高 `meta.json` 的 `version` 与 `lastVerified`，以及被改规则自己的 `version` / `lastVerified`。
+2. 在 `rules/il/cases.json` 增改用例，并把用例 id 写进对应规则的 `tests`。测试会校验每条规则都有用例、每个 id 都存在。
+3. 在 `content/il/changelog.ts` 记一条更新日志。
+4. `npm test`。构建镜像时测试不过则构建失败，线上不受影响。
+
+判定原则（测试里有不变量守着）：
+
+- 名称不定罪也不放行：只给名称、没选用途，一律是「信息不足」。
+- 名称指向被禁类别而所选用途不同，先判「信息不足」，用户确认后才放行。
+- 没有「合规」状态；绿色只代表「当前检查未发现问题」，并带限定语。
+- 芝加哥 / Cook County 的押金、move-in 费、late fee 不给绿色（地方规则未覆盖）。
+
+## 环境变量
+
+构建期变量见 `.env.example`。`NEXT_PUBLIC_*` 会进入客户端包，只放公开值。分析脚本、反馈表单、候补名单的地址留空时，对应脚本和按钮不会出现，隐私页文案也会随之变化。
+
+## 上线前必须由人完成（代码替代不了）
+
+- 通读 ILGA 成文 PDF 全文，逐条核对 `rules/il/rules.json` 与内容页；完成后把 `content/il/changelog.ts` 里对应步骤改为 `done`。
+- 律师审核（规则库、结果文案、第一页冲突）。
+- 隐私页与实际数据流核对（接入分析或表单之后）。

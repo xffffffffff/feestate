@@ -1,0 +1,237 @@
+// Pure TypeScript — no UI imports. Everything here must run in Node (tests) and in the browser.
+
+/** Five-state result. There is deliberately no "compliant" state. */
+export type Status = 'prohibited' | 'conditional' | 'disclose' | 'unknown' | 'clear';
+
+export const STATUS_ORDER: Status[] = ['prohibited', 'conditional', 'disclose', 'unknown', 'clear'];
+
+export type Location = 'chicago' | 'cook' | 'other_il';
+
+/** yes / no / not answered */
+export type Tri = boolean | null;
+
+export type LeaseTiming = 'on_or_after' | 'before' | 'unsure';
+
+export type Frequency = 'one_time' | 'monthly' | 'annual' | 'per_occurrence';
+
+export interface Intake {
+  location: Location | null;
+  ownerOccupied: Tri;
+  sixOrFewerUnits: Tri;
+  leaseTiming: LeaseTiming | null;
+  /** Monthly rent. Only used for local late-fee and deposit limits (Chicago, Cook County). */
+  monthlyRent: number | null;
+}
+
+export interface FeeInput {
+  id: string;
+  name: string;
+  amount: number | null;
+  frequency: Frequency | null;
+  /** id from purposes.json */
+  purpose: string | null;
+  /** id of the follow-up option under that purpose */
+  subPurpose: string | null;
+  optional: Tri;
+  onFirstPage: Tri;
+  inListing: Tri;
+  // Application fee exception evidence — (c)(1)(A)-(C)
+  thirdPartyActualCost: number | null;
+  landlordPaidUpfront: Tri;
+  billedWithin14DaysWithReceipt: Tri;
+  /** User confirmed the fee does not cover what its name suggests. */
+  confirmedNotWhatNameSuggests: boolean;
+}
+
+export interface EvalContext {
+  location: Location | null;
+  monthlyRent?: number | null;
+}
+
+export interface FeeResult {
+  feeId: string;
+  status: Status;
+  headline: string;
+  explanation: string;
+  /** Statute citations backing this result, e.g. "765 ILCS 705/35(c)(3)". */
+  citations: string[];
+  ruleIds: string[];
+  /** What to do. */
+  actions: string[];
+  /** Conditions a person has to confirm — the tool cannot verify them. */
+  confirm: string[];
+  notes: string[];
+  /** Copy-ready disclosure line, when the fee needs to be disclosed. */
+  disclosureText: string | null;
+  flags: ResultFlag[];
+  ruleVersion: string;
+}
+
+export type ResultFlag =
+  | 'name_suggests_other_purpose'
+  | 'local_rules_not_checked'
+  | 'local_limit_exceeded'
+  | 'local_rent_needed'
+  | 'optional_assumed_non_optional'
+  | 'amount_missing';
+
+export type ApplicabilityOutcome = 'exempt' | 'not_yet_covered' | 'covered' | 'unsure';
+
+export interface Applicability {
+  outcome: ApplicabilityOutcome;
+  headline: string;
+  body: string[];
+  notes: string[];
+  ruleIds: string[];
+  citations: string[];
+}
+
+// ---------- Ruleset (shape of rules/<state>/*.json) ----------
+
+export interface RuleMeta {
+  state: string;
+  slug: string;
+  stateName: string;
+  version: string;
+  lastVerified: string;
+  statute: {
+    citation: string;
+    shortCitation: string;
+    title: string;
+    act: string;
+    bill: string;
+    publicAct: string;
+    effectiveDate: string;
+    effectiveDateNote: string;
+  };
+  applicationFeeCap: number;
+  billingWindowDays: number;
+  sources: { id: string; label: string; url: string }[];
+  notCoveredLayers: { id: string; label: string }[];
+}
+
+export type RuleKind =
+  | 'disclosure'
+  | 'cap_with_exception'
+  | 'prohibited'
+  | 'local_floor'
+  | 'anti_evasion'
+  | 'applicability'
+  | 'exemption'
+  | 'remedies'
+  | 'not_prohibited';
+
+export interface Rule {
+  id: string;
+  version: string;
+  source: string;
+  kind: RuleKind;
+  title: string;
+  summary: string;
+  appliesWhen: { state: string; leaseSignedOnOrAfter?: string; exempt?: boolean };
+  inputs: string[];
+  notCovered: string[];
+  lastVerified: string;
+  tests: string[];
+}
+
+export type Outcome =
+  | { type: 'prohibited'; rule: string }
+  | { type: 'application_fee_cap'; rule: string }
+  | { type: 'disclosure'; relatedRule?: string; note?: string; localSensitive?: boolean }
+  | { type: 'unknown'; reason: string };
+
+export interface PurposeOption {
+  id: string;
+  label: string;
+  outcome: Outcome;
+}
+
+export interface Purpose {
+  id: string;
+  label: string;
+  question: string | null;
+  options: PurposeOption[];
+  /** Used when the purpose has no follow-up options. */
+  outcome?: Outcome;
+}
+
+export interface Synonym {
+  id: string;
+  pattern: string;
+  suggestPurpose: string;
+  ruleHints: string[];
+  prompt: string;
+}
+
+/** One local fee rule, keyed by the sub-purpose it applies to (late, deposit, move_in). */
+export interface LocalLimit {
+  kind: 'late_formula' | 'months_cap' | 'actions' | 'note';
+  source: string | null;
+  /** late_formula: base + rate x (rent above threshold), per month */
+  base?: number;
+  threshold?: number;
+  rate?: number;
+  /** months_cap: at most this many months of rent */
+  months?: number;
+  actions?: string[];
+  confirm?: string[];
+  note?: string;
+}
+
+export interface LocalLayer {
+  id: string;
+  name: string;
+  shortName: string;
+  citation: string;
+  exclusion: string;
+  coverageNote: string;
+  limits: Record<string, LocalLimit>;
+  sources: { label: string; url: string }[];
+}
+
+export interface LocalRules {
+  version: string;
+  lastVerified: string;
+  layers: Partial<Record<Location, LocalLayer>>;
+}
+
+export interface Ruleset {
+  meta: RuleMeta;
+  rules: Rule[];
+  purposes: Purpose[];
+  synonyms: Synonym[];
+  local?: LocalRules;
+}
+
+export function emptyFee(id: string): FeeInput {
+  return {
+    id,
+    name: '',
+    amount: null,
+    frequency: null,
+    purpose: null,
+    subPurpose: null,
+    optional: null,
+    onFirstPage: null,
+    inListing: null,
+    thirdPartyActualCost: null,
+    landlordPaidUpfront: null,
+    billedWithin14DaysWithReceipt: null,
+    confirmedNotWhatNameSuggests: false,
+  };
+}
+
+const normName = (n: string) => n.trim().toLowerCase().replace(/\s+/g, ' ');
+
+/**
+ * Patch for renaming a fee. The "does not cover what its name suggests" confirmation was
+ * given for the old name, so a real change of name withdraws it (case and spacing do not count).
+ */
+export function renamePatch(fee: FeeInput, name: string): Partial<FeeInput> {
+  return normName(name) === normName(fee.name) ? { name } : { name, confirmedNotWhatNameSuggests: false };
+}
+
+export function emptyIntake(): Intake {
+  return { location: null, ownerOccupied: null, sixOrFewerUnits: null, leaseTiming: null, monthlyRent: null };
+}

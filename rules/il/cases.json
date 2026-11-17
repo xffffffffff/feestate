@@ -1,0 +1,1123 @@
+{
+ "fees": [
+  {
+   "id": "app-fee-45",
+   "group": "application",
+   "location": "other_il",
+   "fee": {
+    "name": "Application fee",
+    "amount": 45,
+    "purpose": "application",
+    "subPurpose": "app_fee"
+   },
+   "expect": {
+    "status": "clear",
+    "rules": [
+     "il-705-35-c-1"
+    ]
+   }
+  },
+  {
+   "id": "app-fee-50-boundary",
+   "group": "boundary",
+   "location": "other_il",
+   "fee": {
+    "name": "Application fee",
+    "amount": 50,
+    "purpose": "application",
+    "subPurpose": "app_fee"
+   },
+   "expect": {
+    "status": "clear",
+    "rules": [
+     "il-705-35-c-1"
+    ]
+   }
+  },
+  {
+   "id": "app-fee-75-no-evidence",
+   "group": "application",
+   "location": "other_il",
+   "fee": {
+    "name": "Application fee",
+    "amount": 75,
+    "purpose": "application",
+    "subPurpose": "app_fee"
+   },
+   "expect": {
+    "status": "conditional",
+    "rules": [
+     "il-705-35-c-1"
+    ]
+   }
+  },
+  {
+   "id": "app-fee-75-exception-met",
+   "group": "application",
+   "location": "other_il",
+   "fee": {
+    "name": "Background check",
+    "amount": 75,
+    "purpose": "application",
+    "subPurpose": "app_fee",
+    "thirdPartyActualCost": 75,
+    "landlordPaidUpfront": true,
+    "billedWithin14DaysWithReceipt": true
+   },
+   "expect": {
+    "status": "disclose",
+    "rules": [
+     "il-705-35-c-1"
+    ]
+   }
+  },
+  {
+   "id": "app-fee-75-billed-late",
+   "group": "application",
+   "location": "other_il",
+   "fee": {
+    "name": "Background check",
+    "amount": 75,
+    "purpose": "application",
+    "subPurpose": "app_fee",
+    "thirdPartyActualCost": 75,
+    "landlordPaidUpfront": true,
+    "billedWithin14DaysWithReceipt": false
+   },
+   "expect": {
+    "status": "prohibited",
+    "rules": [
+     "il-705-35-c-1"
+    ],
+    "headlineIncludes": "Waived"
+   }
+  },
+  {
+   "id": "app-fee-75-cost-under-50",
+   "group": "application",
+   "location": "other_il",
+   "fee": {
+    "name": "Application fee",
+    "amount": 75,
+    "purpose": "application",
+    "subPurpose": "app_fee",
+    "thirdPartyActualCost": 38,
+    "landlordPaidUpfront": true,
+    "billedWithin14DaysWithReceipt": true
+   },
+   "expect": {
+    "status": "prohibited",
+    "rules": [
+     "il-705-35-c-1"
+    ]
+   }
+  },
+  {
+   "id": "app-fee-75-not-paid-upfront",
+   "group": "application",
+   "location": "other_il",
+   "fee": {
+    "name": "Application fee",
+    "amount": 75,
+    "purpose": "application",
+    "subPurpose": "app_fee",
+    "thirdPartyActualCost": 75,
+    "landlordPaidUpfront": false
+   },
+   "expect": {
+    "status": "prohibited",
+    "rules": [
+     "il-705-35-c-1"
+    ]
+   }
+  },
+  {
+   "id": "app-fee-120-above-actual-cost",
+   "group": "boundary",
+   "location": "other_il",
+   "fee": {
+    "name": "Background check",
+    "amount": 120,
+    "purpose": "application",
+    "subPurpose": "app_fee",
+    "thirdPartyActualCost": 80,
+    "landlordPaidUpfront": true,
+    "billedWithin14DaysWithReceipt": true
+   },
+   "expect": {
+    "status": "conditional",
+    "rules": [
+     "il-705-35-c-1"
+    ]
+   }
+  },
+  {
+   "id": "app-fee-no-amount",
+   "group": "boundary",
+   "location": "other_il",
+   "fee": {
+    "name": "Application fee",
+    "purpose": "application",
+    "subPurpose": "app_fee"
+   },
+   "expect": {
+    "status": "unknown",
+    "flags": [
+     "amount_missing"
+    ]
+   }
+  },
+  {
+   "id": "app-addon-processing",
+   "group": "application",
+   "location": "other_il",
+   "fee": {
+    "name": "Application processing fee",
+    "amount": 25,
+    "purpose": "application",
+    "subPurpose": "app_addon"
+   },
+   "expect": {
+    "status": "prohibited",
+    "rules": [
+     "il-705-35-c-2"
+    ]
+   }
+  },
+  {
+   "id": "renewal-fee",
+   "group": "common",
+   "location": "other_il",
+   "fee": {
+    "name": "Lease renewal fee",
+    "amount": 100,
+    "purpose": "renewal",
+    "subPurpose": "renewal"
+   },
+   "expect": {
+    "status": "prohibited",
+    "rules": [
+     "il-705-35-c-3"
+    ]
+   }
+  },
+  {
+   "id": "modification-fee",
+   "group": "common",
+   "location": "other_il",
+   "fee": {
+    "name": "Lease amendment fee",
+    "amount": 75,
+    "purpose": "renewal",
+    "subPurpose": "modification"
+   },
+   "expect": {
+    "status": "prohibited",
+    "rules": [
+     "il-705-35-c-3"
+    ]
+   }
+  },
+  {
+   "id": "eviction-notice-fee",
+   "group": "common",
+   "location": "other_il",
+   "fee": {
+    "name": "5-day notice fee",
+    "amount": 50,
+    "purpose": "management",
+    "subPurpose": "eviction_pre"
+   },
+   "expect": {
+    "status": "prohibited",
+    "rules": [
+     "il-705-35-c-4"
+    ]
+   }
+  },
+  {
+   "id": "court-costs-after-order",
+   "group": "boundary",
+   "location": "other_il",
+   "fee": {
+    "name": "Court filing fee",
+    "amount": 300,
+    "frequency": "per_occurrence",
+    "purpose": "management",
+    "subPurpose": "eviction_post"
+   },
+   "expect": {
+    "status": "disclose",
+    "rules": [
+     "il-705-35-c-4"
+    ],
+    "notStatus": [
+     "prohibited",
+     "clear"
+    ]
+   }
+  },
+  {
+   "id": "after-hours-maintenance",
+   "group": "common",
+   "location": "other_il",
+   "fee": {
+    "name": "After-hours maintenance fee",
+    "amount": 75,
+    "purpose": "maintenance",
+    "subPurpose": "after_hours"
+   },
+   "expect": {
+    "status": "prohibited",
+    "rules": [
+     "il-705-35-c-5"
+    ]
+   }
+  },
+  {
+   "id": "contact-fee",
+   "group": "common",
+   "location": "other_il",
+   "fee": {
+    "name": "Office contact fee",
+    "amount": 10,
+    "purpose": "management",
+    "subPurpose": "contact"
+   },
+   "expect": {
+    "status": "prohibited",
+    "rules": [
+     "il-705-35-c-6"
+    ]
+   }
+  },
+  {
+   "id": "trip-charge",
+   "group": "common",
+   "location": "other_il",
+   "fee": {
+    "name": "Trip charge",
+    "amount": 60,
+    "purpose": "maintenance",
+    "subPurpose": "travel"
+   },
+   "expect": {
+    "status": "prohibited",
+    "rules": [
+     "il-705-35-c-7"
+    ]
+   }
+  },
+  {
+   "id": "hotline-fee",
+   "group": "common",
+   "location": "other_il",
+   "fee": {
+    "name": "Maintenance hotline fee",
+    "amount": 5,
+    "purpose": "maintenance",
+    "subPurpose": "hotline"
+   },
+   "expect": {
+    "status": "prohibited",
+    "rules": [
+     "il-705-35-c-8"
+    ]
+   }
+  },
+  {
+   "id": "routine-maintenance",
+   "group": "common",
+   "location": "other_il",
+   "fee": {
+    "name": "Monthly maintenance fee",
+    "amount": 30,
+    "frequency": "monthly",
+    "purpose": "maintenance",
+    "subPurpose": "routine"
+   },
+   "expect": {
+    "status": "prohibited",
+    "rules": [
+     "il-705-35-c-9"
+    ]
+   }
+  },
+  {
+   "id": "pest-not-tenant",
+   "group": "common",
+   "location": "other_il",
+   "fee": {
+    "name": "Pest control fee",
+    "amount": 20,
+    "frequency": "monthly",
+    "purpose": "maintenance",
+    "subPurpose": "pest_not_tenant"
+   },
+   "expect": {
+    "status": "prohibited",
+    "rules": [
+     "il-705-35-c-10"
+    ]
+   }
+  },
+  {
+   "id": "pest-tenant-caused",
+   "group": "boundary",
+   "location": "other_il",
+   "fee": {
+    "name": "Pest treatment charge",
+    "amount": 250,
+    "frequency": "per_occurrence",
+    "purpose": "maintenance",
+    "subPurpose": "pest_tenant",
+    "optional": false,
+    "onFirstPage": true,
+    "inListing": true
+   },
+   "expect": {
+    "status": "clear",
+    "rules": [
+     "il-705-35-c-10"
+    ],
+    "notStatus": [
+     "prohibited"
+    ]
+   }
+  },
+  {
+   "id": "walkthrough-fee",
+   "group": "common",
+   "location": "other_il",
+   "fee": {
+    "name": "Move-out inspection fee",
+    "amount": 85,
+    "purpose": "maintenance",
+    "subPurpose": "walkthrough"
+   },
+   "expect": {
+    "status": "prohibited",
+    "rules": [
+     "il-705-35-c-11"
+    ]
+   }
+  },
+  {
+   "id": "deposit-and-movein-disclosed",
+   "group": "draft-residue",
+   "location": "other_il",
+   "note": "An early draft barred charging a deposit and a move-in fee together. The enacted text does not.",
+   "fee": {
+    "name": "Move-in fee",
+    "amount": 400,
+    "frequency": "one_time",
+    "purpose": "deposit_movein_late",
+    "subPurpose": "move_in",
+    "optional": false,
+    "onFirstPage": true,
+    "inListing": true
+   },
+   "expect": {
+    "status": "clear",
+    "notStatus": [
+     "prohibited",
+     "conditional"
+    ]
+   }
+  },
+  {
+   "id": "movein-undisclosed",
+   "group": "draft-residue",
+   "location": "other_il",
+   "fee": {
+    "name": "Move-in fee",
+    "amount": 400,
+    "frequency": "one_time",
+    "purpose": "deposit_movein_late",
+    "subPurpose": "move_in",
+    "optional": false,
+    "onFirstPage": false,
+    "inListing": false
+   },
+   "expect": {
+    "status": "disclose",
+    "rules": [
+     "il-705-35-b-first-page",
+     "il-705-35-b-listing"
+    ],
+    "notStatus": [
+     "prohibited"
+    ],
+    "hasDisclosureText": true
+   }
+  },
+  {
+   "id": "late-fee-undisclosed",
+   "group": "draft-residue",
+   "location": "other_il",
+   "note": "An early draft capped late fees and added a grace period. The enacted text does neither.",
+   "fee": {
+    "name": "Late fee",
+    "amount": 75,
+    "frequency": "per_occurrence",
+    "purpose": "deposit_movein_late",
+    "subPurpose": "late"
+   },
+   "expect": {
+    "status": "disclose",
+    "notStatus": [
+     "prohibited",
+     "conditional"
+    ],
+    "flags": [
+     "optional_assumed_non_optional"
+    ]
+   }
+  },
+  {
+   "id": "late-fee-disclosed",
+   "group": "draft-residue",
+   "location": "other_il",
+   "fee": {
+    "name": "Late fee",
+    "amount": 500,
+    "frequency": "per_occurrence",
+    "purpose": "deposit_movein_late",
+    "subPurpose": "late",
+    "optional": false,
+    "onFirstPage": true,
+    "inListing": true
+   },
+   "expect": {
+    "status": "clear",
+    "notStatus": [
+     "prohibited",
+     "conditional"
+    ]
+   }
+  },
+  {
+   "id": "late-fee-chicago",
+   "group": "local",
+   "location": "chicago",
+   "fee": {
+    "name": "Late fee",
+    "amount": 75,
+    "frequency": "per_occurrence",
+    "purpose": "deposit_movein_late",
+    "subPurpose": "late",
+    "optional": false,
+    "onFirstPage": true,
+    "inListing": true
+   },
+   "expect": {
+    "status": "unknown",
+    "notStatus": [
+     "clear"
+    ],
+    "flags": [
+     "local_rules_not_checked",
+     "local_rent_needed"
+    ],
+    "rules": [
+     "il-705-35-d-local"
+    ]
+   }
+  },
+  {
+   "id": "deposit-cook",
+   "group": "local",
+   "location": "cook",
+   "fee": {
+    "name": "Security deposit",
+    "amount": 1500,
+    "frequency": "one_time",
+    "purpose": "deposit_movein_late",
+    "subPurpose": "deposit",
+    "optional": false,
+    "onFirstPage": true,
+    "inListing": true
+   },
+   "expect": {
+    "status": "unknown",
+    "notStatus": [
+     "clear"
+    ],
+    "flags": [
+     "local_rules_not_checked",
+     "local_rent_needed"
+    ]
+   }
+  },
+  {
+   "id": "parking-chicago",
+   "group": "local",
+   "location": "chicago",
+   "fee": {
+    "name": "Parking",
+    "amount": 150,
+    "frequency": "monthly",
+    "purpose": "amenities",
+    "optional": true
+   },
+   "expect": {
+    "status": "clear",
+    "flags": [
+     "local_rules_not_checked"
+    ]
+   }
+  },
+  {
+   "id": "optional-parking",
+   "group": "common",
+   "location": "other_il",
+   "fee": {
+    "name": "Garage parking",
+    "amount": 150,
+    "frequency": "monthly",
+    "purpose": "amenities",
+    "optional": true
+   },
+   "expect": {
+    "status": "clear"
+   }
+  },
+  {
+   "id": "listing-missing-only",
+   "group": "common",
+   "location": "other_il",
+   "fee": {
+    "name": "Pet fee",
+    "amount": 35,
+    "frequency": "monthly",
+    "purpose": "amenities",
+    "optional": false,
+    "onFirstPage": true,
+    "inListing": false
+   },
+   "expect": {
+    "status": "disclose",
+    "rules": [
+     "il-705-35-b-listing"
+    ],
+    "hasDisclosureText": true
+   }
+  },
+  {
+   "id": "utility-fee-undisclosed",
+   "group": "common",
+   "location": "other_il",
+   "fee": {
+    "name": "Water and sewer charge",
+    "amount": 45,
+    "frequency": "monthly",
+    "purpose": "utilities",
+    "optional": false,
+    "onFirstPage": false,
+    "inListing": null
+   },
+   "expect": {
+    "status": "disclose",
+    "rules": [
+     "il-705-35-b-utilities"
+    ]
+   }
+  },
+  {
+   "id": "admin-fee-no-purpose",
+   "group": "ambiguous-name",
+   "location": "other_il",
+   "fee": {
+    "name": "Administrative Fee",
+    "amount": 150
+   },
+   "expect": {
+    "status": "unknown",
+    "notStatus": [
+     "clear",
+     "prohibited"
+    ],
+    "rules": [
+     "il-705-35-e-substance"
+    ]
+   }
+  },
+  {
+   "id": "admin-fee-general-overhead",
+   "group": "ambiguous-name",
+   "location": "other_il",
+   "fee": {
+    "name": "Administrative Fee",
+    "amount": 150,
+    "purpose": "management",
+    "subPurpose": "admin_general"
+   },
+   "expect": {
+    "status": "unknown",
+    "notStatus": [
+     "clear",
+     "prohibited"
+    ]
+   }
+  },
+  {
+   "id": "processing-fee-purpose-only",
+   "group": "ambiguous-name",
+   "location": "other_il",
+   "fee": {
+    "name": "Processing fee",
+    "amount": 40,
+    "purpose": "management"
+   },
+   "expect": {
+    "status": "unknown",
+    "notStatus": [
+     "clear",
+     "prohibited"
+    ]
+   }
+  },
+  {
+   "id": "unmatched-name-no-purpose",
+   "group": "ambiguous-name",
+   "location": "other_il",
+   "note": "No prohibited word in the name must never mean a pass.",
+   "fee": {
+    "name": "Resident benefit package",
+    "amount": 45,
+    "frequency": "monthly"
+   },
+   "expect": {
+    "status": "unknown",
+    "notStatus": [
+     "clear"
+    ]
+   }
+  },
+  {
+   "id": "other-purpose",
+   "group": "ambiguous-name",
+   "location": "other_il",
+   "fee": {
+    "name": "Resident benefit package",
+    "amount": 45,
+    "frequency": "monthly",
+    "purpose": "other"
+   },
+   "expect": {
+    "status": "unknown",
+    "notStatus": [
+     "clear"
+    ]
+   }
+  },
+  {
+   "id": "renewal-name-amenity-purpose",
+   "group": "ambiguous-name",
+   "location": "other_il",
+   "note": "Name points at (c)(3); the chosen purpose does not. No pass until confirmed.",
+   "fee": {
+    "name": "Lease renewal fee",
+    "amount": 100,
+    "purpose": "amenities",
+    "optional": false,
+    "onFirstPage": true,
+    "inListing": true
+   },
+   "expect": {
+    "status": "unknown",
+    "notStatus": [
+     "clear",
+     "prohibited"
+    ],
+    "flags": [
+     "name_suggests_other_purpose"
+    ]
+   }
+  },
+  {
+   "id": "renewal-name-amenity-purpose-confirmed",
+   "group": "ambiguous-name",
+   "location": "other_il",
+   "fee": {
+    "name": "Lease renewal fee",
+    "amount": 100,
+    "purpose": "amenities",
+    "optional": false,
+    "onFirstPage": true,
+    "inListing": true,
+    "confirmedNotWhatNameSuggests": true
+   },
+   "expect": {
+    "status": "clear"
+   }
+  },
+  {
+   "id": "same-name-different-purpose",
+   "group": "ambiguous-name",
+   "location": "other_il",
+   "note": "Same name as admin-fee-general-overhead, different purpose, different result.",
+   "fee": {
+    "name": "Administrative Fee",
+    "amount": 150,
+    "purpose": "renewal",
+    "subPurpose": "renewal"
+   },
+   "expect": {
+    "status": "prohibited",
+    "rules": [
+     "il-705-35-c-3"
+    ]
+   }
+  },
+  {
+   "id": "late-fee-chicago-over",
+   "group": "local",
+   "location": "chicago",
+   "rent": 1500,
+   "note": "RLTO 5-12-140(h): $10 + 5% x (1500-500) = $60",
+   "fee": {
+    "name": "Late fee",
+    "amount": 75,
+    "frequency": "per_occurrence",
+    "purpose": "deposit_movein_late",
+    "subPurpose": "late",
+    "optional": false,
+    "onFirstPage": true,
+    "inListing": true
+   },
+   "expect": {
+    "status": "conditional",
+    "flags": [
+     "local_limit_exceeded"
+    ],
+    "citations": [
+     "Chicago Municipal Code § 5-12-140(h)"
+    ],
+    "explanationIncludes": "$60 per month"
+   }
+  },
+  {
+   "id": "late-fee-chicago-within",
+   "group": "local",
+   "location": "chicago",
+   "rent": 1500,
+   "fee": {
+    "name": "Late fee",
+    "amount": 60,
+    "frequency": "per_occurrence",
+    "purpose": "deposit_movein_late",
+    "subPurpose": "late",
+    "optional": false,
+    "onFirstPage": true,
+    "inListing": true
+   },
+   "expect": {
+    "status": "clear",
+    "citations": [
+     "Chicago Municipal Code § 5-12-140(h)"
+    ]
+   }
+  },
+  {
+   "id": "late-fee-chicago-low-rent",
+   "group": "local",
+   "location": "chicago",
+   "rent": 450,
+   "note": "rent under the threshold: limit is the $10 base",
+   "fee": {
+    "name": "Late fee",
+    "amount": 15,
+    "frequency": "per_occurrence",
+    "purpose": "deposit_movein_late",
+    "subPurpose": "late",
+    "optional": false,
+    "onFirstPage": true,
+    "inListing": true
+   },
+   "expect": {
+    "status": "conditional",
+    "explanationIncludes": "$10 per month"
+   }
+  },
+  {
+   "id": "late-fee-cook-over",
+   "group": "local",
+   "location": "cook",
+   "rent": 1500,
+   "note": "RTLO 42-804(F)(9): $10 + 5% x (1500-1000) = $35",
+   "fee": {
+    "name": "Late fee",
+    "amount": 50,
+    "frequency": "per_occurrence",
+    "purpose": "deposit_movein_late",
+    "subPurpose": "late",
+    "optional": false,
+    "onFirstPage": true,
+    "inListing": true
+   },
+   "expect": {
+    "status": "conditional",
+    "flags": [
+     "local_limit_exceeded"
+    ],
+    "citations": [
+     "Cook County Code § 42-804(F)(9)"
+    ],
+    "explanationIncludes": "$35 per month"
+   }
+  },
+  {
+   "id": "deposit-cook-over",
+   "group": "local",
+   "location": "cook",
+   "rent": 1000,
+   "fee": {
+    "name": "Security deposit",
+    "amount": 2000,
+    "frequency": "one_time",
+    "purpose": "deposit_movein_late",
+    "subPurpose": "deposit",
+    "optional": false,
+    "onFirstPage": true,
+    "inListing": true
+   },
+   "expect": {
+    "status": "conditional",
+    "flags": [
+     "local_limit_exceeded"
+    ],
+    "citations": [
+     "Cook County Code § 42-811"
+    ],
+    "explanationIncludes": "$1,500"
+   }
+  },
+  {
+   "id": "deposit-cook-within",
+   "group": "local",
+   "location": "cook",
+   "rent": 1000,
+   "fee": {
+    "name": "Security deposit",
+    "amount": 1500,
+    "frequency": "one_time",
+    "purpose": "deposit_movein_late",
+    "subPurpose": "deposit",
+    "optional": false,
+    "onFirstPage": true,
+    "inListing": true
+   },
+   "expect": {
+    "status": "clear",
+    "citations": [
+     "Cook County Code § 42-811"
+    ]
+   }
+  },
+  {
+   "id": "deposit-chicago",
+   "group": "local",
+   "location": "chicago",
+   "note": "no amount cap in the RLTO; handling rules become to-dos",
+   "fee": {
+    "name": "Security deposit",
+    "amount": 3000,
+    "frequency": "one_time",
+    "purpose": "deposit_movein_late",
+    "subPurpose": "deposit",
+    "optional": false,
+    "onFirstPage": true,
+    "inListing": true
+   },
+   "expect": {
+    "status": "disclose",
+    "notStatus": [
+     "clear",
+     "conditional"
+    ],
+    "citations": [
+     "Chicago Municipal Code § 5-12-080, § 5-12-081"
+    ]
+   }
+  },
+  {
+   "id": "movein-cook",
+   "group": "local",
+   "location": "cook",
+   "fee": {
+    "name": "Move-in fee",
+    "amount": 400,
+    "frequency": "one_time",
+    "purpose": "deposit_movein_late",
+    "subPurpose": "move_in",
+    "optional": false,
+    "onFirstPage": true,
+    "inListing": true
+   },
+   "expect": {
+    "status": "disclose",
+    "notStatus": [
+     "clear"
+    ]
+   }
+  },
+  {
+   "id": "movein-chicago",
+   "group": "local",
+   "location": "chicago",
+   "fee": {
+    "name": "Move-in fee",
+    "amount": 400,
+    "frequency": "one_time",
+    "purpose": "deposit_movein_late",
+    "subPurpose": "move_in",
+    "optional": false,
+    "onFirstPage": true,
+    "inListing": true
+   },
+   "expect": {
+    "status": "clear"
+   }
+  },
+  {
+   "id": "late-fee-elsewhere-no-local-cap",
+   "group": "local",
+   "location": "other_il",
+   "rent": 1500,
+   "note": "no local layer outside Chicago / Cook: state law only",
+   "fee": {
+    "name": "Late fee",
+    "amount": 500,
+    "frequency": "per_occurrence",
+    "purpose": "deposit_movein_late",
+    "subPurpose": "late",
+    "optional": false,
+    "onFirstPage": true,
+    "inListing": true
+   },
+   "expect": {
+    "status": "clear"
+   }
+  },
+  {
+   "id": "app-fee-75-exception-met-eviction-bar",
+   "group": "application",
+   "location": "other_il",
+   "note": "the first-year eviction bar does not depend on missing the 14 days",
+   "fee": {
+    "name": "Background check",
+    "amount": 75,
+    "purpose": "application",
+    "subPurpose": "app_fee",
+    "thirdPartyActualCost": 75,
+    "landlordPaidUpfront": true,
+    "billedWithin14DaysWithReceipt": true
+   },
+   "expect": {
+    "status": "disclose",
+    "confirmIncludes": "Under no circumstances"
+   }
+  }
+ ],
+ "applicability": [
+  {
+   "id": "applicability-exempt",
+   "intake": {
+    "location": "other_il",
+    "ownerOccupied": true,
+    "sixOrFewerUnits": true,
+    "leaseTiming": "on_or_after"
+   },
+   "expect": {
+    "outcome": "exempt"
+   }
+  },
+  {
+   "id": "applicability-owner-occupied-large",
+   "intake": {
+    "location": "chicago",
+    "ownerOccupied": true,
+    "sixOrFewerUnits": false,
+    "leaseTiming": "on_or_after"
+   },
+   "expect": {
+    "outcome": "covered"
+   }
+  },
+  {
+   "id": "applicability-small-not-owner-occupied",
+   "intake": {
+    "location": "other_il",
+    "ownerOccupied": false,
+    "sixOrFewerUnits": true,
+    "leaseTiming": "on_or_after"
+   },
+   "expect": {
+    "outcome": "covered"
+   }
+  },
+  {
+   "id": "applicability-existing-lease",
+   "intake": {
+    "location": "other_il",
+    "ownerOccupied": false,
+    "sixOrFewerUnits": false,
+    "leaseTiming": "before"
+   },
+   "expect": {
+    "outcome": "not_yet_covered"
+   }
+  },
+  {
+   "id": "applicability-new-lease",
+   "intake": {
+    "location": "cook",
+    "ownerOccupied": false,
+    "sixOrFewerUnits": false,
+    "leaseTiming": "on_or_after"
+   },
+   "expect": {
+    "outcome": "covered"
+   }
+  },
+  {
+   "id": "applicability-unsure",
+   "intake": {
+    "location": "other_il",
+    "ownerOccupied": null,
+    "sixOrFewerUnits": true,
+    "leaseTiming": "unsure"
+   },
+   "expect": {
+    "outcome": "unsure"
+   }
+  }
+ ],
+ "dates": [
+  {
+   "id": "applicability-boundary-date",
+   "date": "2027-01-01",
+   "expect": {
+    "timing": "on_or_after",
+    "boundary": true
+   }
+  },
+  {
+   "id": "date-day-before",
+   "date": "2026-12-31",
+   "expect": {
+    "timing": "before",
+    "boundary": false
+   }
+  },
+  {
+   "id": "date-after",
+   "date": "2027-03-15",
+   "expect": {
+    "timing": "on_or_after",
+    "boundary": false
+   }
+  }
+ ]
+}

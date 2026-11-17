@@ -1,0 +1,222 @@
+[
+  {
+    "id": "application",
+    "label": "Application or screening",
+    "question": "What does this charge cover?",
+    "options": [
+      {
+        "id": "app_fee",
+        "label": "The application fee itself — it covers screening (background or credit check)",
+        "outcome": { "type": "application_fee_cap", "rule": "il-705-35-c-1" }
+      },
+      {
+        "id": "app_addon",
+        "label": "An extra charge on top of the application fee that duplicates screening costs or covers something other than screening",
+        "outcome": { "type": "prohibited", "rule": "il-705-35-c-2" }
+      },
+      {
+        "id": "app_unsure",
+        "label": "Not sure",
+        "outcome": {
+          "type": "unknown",
+          "reason": "We need to know whether this charge pays for screening or is an extra charge on top of it. Fees at application are treated very differently depending on that."
+        }
+      }
+    ]
+  },
+  {
+    "id": "maintenance",
+    "label": "Maintenance or repairs",
+    "question": "What does this charge cover?",
+    "options": [
+      {
+        "id": "after_hours",
+        "label": "A maintenance request made after business hours",
+        "outcome": { "type": "prohibited", "rule": "il-705-35-c-5" }
+      },
+      {
+        "id": "travel",
+        "label": "Travel or trip charge for maintenance or a necessary safety repair",
+        "outcome": { "type": "prohibited", "rule": "il-705-35-c-7" }
+      },
+      {
+        "id": "hotline",
+        "label": "Using or calling a maintenance hotline (maintenance or service requests, lease questions)",
+        "outcome": { "type": "prohibited", "rule": "il-705-35-c-8" }
+      },
+      {
+        "id": "routine",
+        "label": "Routine maintenance and upkeep",
+        "outcome": { "type": "prohibited", "rule": "il-705-35-c-9" }
+      },
+      {
+        "id": "pest_not_tenant",
+        "label": "Pest treatment — the tenant in no way contributed to the infestation",
+        "outcome": { "type": "prohibited", "rule": "il-705-35-c-10" }
+      },
+      {
+        "id": "pest_tenant",
+        "label": "Pest treatment — the tenant contributed to the infestation",
+        "outcome": {
+          "type": "disclosure",
+          "relatedRule": "il-705-35-c-10",
+          "note": "The prohibition in (c)(10) applies where the tenant in no way contributed to the infestation. Be ready to show how the tenant contributed to this one; if you cannot, treat the fee as prohibited."
+        }
+      },
+      {
+        "id": "walkthrough",
+        "label": "In-person move-in or move-out walk-through",
+        "outcome": { "type": "prohibited", "rule": "il-705-35-c-11" }
+      },
+      {
+        "id": "tenant_damage",
+        "label": "Repair of damage the tenant caused (beyond routine upkeep)",
+        "outcome": {
+          "type": "disclosure",
+          "relatedRule": "il-705-35-c-9",
+          "note": "Charges for tenant-caused damage are not among the fees listed in (c)(2)–(11) as we read them, but routine maintenance and upkeep is ((c)(9)). If any part of this charge pays for ordinary upkeep, that part is prohibited."
+        }
+      },
+      {
+        "id": "maintenance_other",
+        "label": "Something else, or not sure",
+        "outcome": {
+          "type": "unknown",
+          "reason": "Several maintenance-related charges are prohibited ((c)(5), (7), (8), (9), (10), (11)). We cannot tell whether this one falls into any of them without knowing exactly what it pays for."
+        }
+      }
+    ]
+  },
+  {
+    "id": "renewal",
+    "label": "Lease renewal or changes to the lease",
+    "question": "What does this charge cover?",
+    "options": [
+      {
+        "id": "renewal",
+        "label": "Renewing the lease",
+        "outcome": { "type": "prohibited", "rule": "il-705-35-c-3" }
+      },
+      {
+        "id": "modification",
+        "label": "Modifying or amending the lease",
+        "outcome": { "type": "prohibited", "rule": "il-705-35-c-3" }
+      },
+      {
+        "id": "renewal_other",
+        "label": "Something else, or not sure",
+        "outcome": {
+          "type": "unknown",
+          "reason": "Fees for modifying or renewing a lease are prohibited under (c)(3). Whether this charge counts as a modification or renewal fee depends on what it actually covers, which we cannot determine here."
+        }
+      }
+    ]
+  },
+  {
+    "id": "management",
+    "label": "Property management or administration",
+    "question": "What does this charge cover?",
+    "options": [
+      {
+        "id": "contact",
+        "label": "Contacting the landlord or manager (maintenance request, service request, lease question)",
+        "outcome": { "type": "prohibited", "rule": "il-705-35-c-6" }
+      },
+      {
+        "id": "eviction_pre",
+        "label": "An eviction notice or eviction filing, charged before a court grants an eviction order",
+        "outcome": { "type": "prohibited", "rule": "il-705-35-c-4" }
+      },
+      {
+        "id": "eviction_post",
+        "label": "Court costs or filing fees recovered through the eviction case",
+        "outcome": {
+          "type": "disclosure",
+          "relatedRule": "il-705-35-c-4",
+          "note": "(c)(4) prohibits charging for an eviction notice or filing before a court grants an eviction order, and it preserves the landlord's ability to recover court costs and filing fees. Do not bill these to the tenant ahead of a court order."
+        }
+      },
+      {
+        "id": "admin_general",
+        "label": "General administration or processing — no single specific service",
+        "outcome": {
+          "type": "unknown",
+          "reason": "A general administrative or processing charge cannot be classified by its name. Under (e), what matters is what the fee actually covers. If it pays for anything on the prohibited list — renewals, routine upkeep, handling tenant contact — that part is prohibited. Break the charge down into what it pays for and check each part."
+        }
+      },
+      {
+        "id": "management_other",
+        "label": "Something else, or not sure",
+        "outcome": {
+          "type": "unknown",
+          "reason": "We cannot classify this charge without knowing the specific service it pays for."
+        }
+      }
+    ]
+  },
+  {
+    "id": "amenities",
+    "label": "Amenities or conveniences (parking, storage, pets, gym, packages)",
+    "question": null,
+    "options": [],
+    "outcome": { "type": "disclosure" }
+  },
+  {
+    "id": "utilities",
+    "label": "Utilities and utility-related charges",
+    "question": null,
+    "options": [],
+    "outcome": {
+      "type": "disclosure",
+      "relatedRule": "il-705-35-b-utilities",
+      "note": "Separately from this fee, the lease disclosure or the listing must state whether utilities are included in the rent."
+    }
+  },
+  {
+    "id": "deposit_movein_late",
+    "label": "Security deposit, move-in fee, or late fee",
+    "question": "Which one is it?",
+    "options": [
+      {
+        "id": "deposit",
+        "label": "Security deposit",
+        "outcome": {
+          "type": "disclosure",
+          "relatedRule": "il-not-prohibited-disclose",
+          "localSensitive": true,
+          "note": "This law sets no statewide cap on security deposits and does not prohibit charging a deposit together with a move-in fee. Those limits appeared in earlier drafts and were removed. Deposit rules in local ordinances and in other Illinois statutes still apply."
+        }
+      },
+      {
+        "id": "move_in",
+        "label": "Move-in fee",
+        "outcome": {
+          "type": "disclosure",
+          "relatedRule": "il-not-prohibited-disclose",
+          "localSensitive": true,
+          "note": "This law does not ban or cap move-in fees, and it does not prohibit charging a move-in fee together with a security deposit. Those limits appeared in earlier drafts and were removed."
+        }
+      },
+      {
+        "id": "late",
+        "label": "Late fee",
+        "outcome": {
+          "type": "disclosure",
+          "relatedRule": "il-not-prohibited-disclose",
+          "localSensitive": true,
+          "note": "This law sets no statewide late fee cap and no grace period. Both appeared in earlier drafts and were removed. Local ordinances may limit late fees."
+        }
+      }
+    ]
+  },
+  {
+    "id": "other",
+    "label": "Other, or not sure",
+    "question": null,
+    "options": [],
+    "outcome": {
+      "type": "unknown",
+      "reason": "We cannot check a fee without knowing what it pays for. The law looks at what a fee actually covers, not at its name."
+    }
+  }
+]

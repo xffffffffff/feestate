@@ -1,0 +1,63 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { SiteFooter, SiteHeader } from '@/components/SiteChrome';
+import { BRAND, STATES } from '@/lib/site';
+
+export const metadata: Metadata = {
+  title: { absolute: `${BRAND} — landlord fee rules, state by state` },
+  alternates: { canonical: '/' },
+};
+
+export default function Home() {
+  return (
+    <>
+      <SiteHeader />
+      <main className="wrap">
+        <section className="hero">
+          <span className="eyebrow">Landlord fee rules, state by state</span>
+          <h1>Check your rental fees against the law that applies to them.</h1>
+          <p className="lede">
+            States are rewriting what landlords may charge and how fees must be disclosed. {BRAND}{' '}
+            turns each statute into a fee-by-fee check with the citation behind every result. Free,
+            and your fee list stays in your browser.
+          </p>
+        </section>
+
+        <h2 style={{ marginTop: 8 }}>Choose a state</h2>
+        <ul className="link-cards">
+          {STATES.filter((s) => s.live).map((s) => (
+            <li key={s.slug}>
+              <Link href={`/${s.slug}/`}>
+                <strong>{s.name}</strong>
+                <span>{s.description}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <p className="muted small" style={{ marginTop: 16 }}>
+          Illinois is the first state covered. More are added as fee laws are enacted and we can
+          check the rules against the enacted text.
+        </p>
+
+        <h2>How a check works</h2>
+        <ol className="flow">
+          <li>
+            <strong>Tell us about the property and the lease</strong>
+            Location, exemption, and when the lease is signed decide whether the law applies at all.
+          </li>
+          <li>
+            <strong>List each fee and what it pays for</strong>
+            A fee’s name never decides the result. The same name can be fine or prohibited depending
+            on what the fee covers.
+          </li>
+          <li>
+            <strong>Get a fix-it report</strong>
+            Each fee gets one of five results, the statute section behind it, and what to change.
+            There is no “compliant” stamp, because a fee list is not a whole lease.
+          </li>
+        </ol>
+      </main>
+      <SiteFooter />
+    </>
+  );
+}

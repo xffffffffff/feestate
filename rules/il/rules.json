@@ -1,0 +1,480 @@
+[
+  {
+    "id": "il-705-35-b-first-page",
+    "version": "2026-11-15.2",
+    "source": "765 ILCS 705/35(b)",
+    "kind": "disclosure",
+    "title": "Non-optional fees on the first page of the lease",
+    "summary": "Every non-optional fee, one-time or recurring, must be explicitly stated on the first page of the lease. A tenant is not liable for a non-optional fee that is not stated there. The statute does not define “non-optional”.",
+    "appliesWhen": {
+      "state": "IL",
+      "leaseSignedOnOrAfter": "2027-01-01",
+      "exempt": false
+    },
+    "inputs": [
+      "optional",
+      "onFirstPage",
+      "frequency",
+      "amount"
+    ],
+    "notCovered": [
+      "safer-homes",
+      "chicago-rlto",
+      "cook-rtlo"
+    ],
+    "lastVerified": "2026-11-15",
+    "tests": [
+      "movein-undisclosed",
+      "deposit-and-movein-disclosed",
+      "late-fee-undisclosed",
+      "optional-parking"
+    ]
+  },
+  {
+    "id": "il-705-35-b-listing",
+    "version": "2026-11-15.2",
+    "source": "765 ILCS 705/35(b)(1)",
+    "kind": "disclosure",
+    "title": "Non-optional fees in the rental listing",
+    "summary": "Non-optional fees must be disclosed clearly and conspicuously in the listing for the unit, or on a web page the listing links to, at the time the unit is listed. The subsection makes no exception for application fees.",
+    "appliesWhen": {
+      "state": "IL",
+      "leaseSignedOnOrAfter": "2027-01-01",
+      "exempt": false
+    },
+    "inputs": [
+      "optional",
+      "inListing"
+    ],
+    "notCovered": [
+      "chicago-rlto",
+      "cook-rtlo"
+    ],
+    "lastVerified": "2026-11-15",
+    "tests": [
+      "movein-undisclosed",
+      "listing-missing-only"
+    ]
+  },
+  {
+    "id": "il-705-35-b-utilities",
+    "version": "2026-11-15.2",
+    "source": "765 ILCS 705/35(b)(2)",
+    "kind": "disclosure",
+    "title": "Whether rent includes utilities",
+    "summary": "The lease disclosure or the listing must state whether utilities are included in the rent.",
+    "appliesWhen": {
+      "state": "IL",
+      "leaseSignedOnOrAfter": "2027-01-01",
+      "exempt": false
+    },
+    "inputs": [],
+    "notCovered": [],
+    "lastVerified": "2026-11-15",
+    "tests": [
+      "utility-fee-undisclosed"
+    ]
+  },
+  {
+    "id": "il-705-35-c-1",
+    "version": "2026-11-15.2",
+    "source": "765 ILCS 705/35(c)(1)",
+    "kind": "cap_with_exception",
+    "title": "Application fee above $50",
+    "summary": "An application fee, including background checks, may not exceed $50. A third-party background check may exceed $50 only if (A) the actual cost of the third-party service is more than $50, (B) the landlord pays it up front, and (C) the landlord bills the applicant within 14 days of the service with the provider's receipt. If the bill and receipt are not provided within 14 days, that fee is waived. Under no circumstances may that background check fee be a basis for eviction during the first year of the lease.",
+    "appliesWhen": {
+      "state": "IL",
+      "leaseSignedOnOrAfter": "2027-01-01",
+      "exempt": false
+    },
+    "inputs": [
+      "amount",
+      "thirdPartyActualCost",
+      "landlordPaidUpfront",
+      "billedWithin14DaysWithReceipt"
+    ],
+    "notCovered": [
+      "chicago-rlto",
+      "cook-rtlo"
+    ],
+    "lastVerified": "2026-11-15",
+    "tests": [
+      "app-fee-45",
+      "app-fee-50-boundary",
+      "app-fee-75-no-evidence",
+      "app-fee-75-exception-met",
+      "app-fee-75-billed-late",
+      "app-fee-75-cost-under-50",
+      "app-fee-75-not-paid-upfront",
+      "app-fee-120-above-actual-cost",
+      "app-fee-no-amount",
+      "app-fee-75-exception-met-eviction-bar"
+    ]
+  },
+  {
+    "id": "il-705-35-c-2",
+    "version": "2026-11-15.2",
+    "source": "765 ILCS 705/35(c)(2)",
+    "kind": "prohibited",
+    "title": "Add-on fees at application",
+    "summary": "A landlord may not charge a fee ancillary to the application fee that is intended to duplicate screening costs or to include costs unrelated to screening. This does not limit an application fee that covers the cost of screening.",
+    "appliesWhen": {
+      "state": "IL",
+      "leaseSignedOnOrAfter": "2027-01-01",
+      "exempt": false
+    },
+    "inputs": [
+      "subPurpose"
+    ],
+    "notCovered": [],
+    "lastVerified": "2026-11-15",
+    "tests": [
+      "app-addon-processing"
+    ]
+  },
+  {
+    "id": "il-705-35-c-3",
+    "version": "2026-11-15.2",
+    "source": "765 ILCS 705/35(c)(3)",
+    "kind": "prohibited",
+    "title": "Lease modification or renewal fee",
+    "summary": "A fee or fine for modifying or renewing a lease is prohibited.",
+    "appliesWhen": {
+      "state": "IL",
+      "leaseSignedOnOrAfter": "2027-01-01",
+      "exempt": false
+    },
+    "inputs": [
+      "subPurpose"
+    ],
+    "notCovered": [],
+    "lastVerified": "2026-11-15",
+    "tests": [
+      "renewal-fee",
+      "modification-fee"
+    ]
+  },
+  {
+    "id": "il-705-35-c-4",
+    "version": "2026-11-15.2",
+    "source": "765 ILCS 705/35(c)(4)",
+    "kind": "prohibited",
+    "title": "Eviction notice or filing fee before a court order",
+    "summary": "A fee or fine for an eviction notice, or for filing an eviction action, is prohibited before a court grants an eviction order. The landlord can still recover court costs and filing fees.",
+    "appliesWhen": {
+      "state": "IL",
+      "leaseSignedOnOrAfter": "2027-01-01",
+      "exempt": false
+    },
+    "inputs": [
+      "subPurpose"
+    ],
+    "notCovered": [],
+    "lastVerified": "2026-11-15",
+    "tests": [
+      "eviction-notice-fee",
+      "court-costs-after-order"
+    ]
+  },
+  {
+    "id": "il-705-35-c-5",
+    "version": "2026-11-15.2",
+    "source": "765 ILCS 705/35(c)(5)",
+    "kind": "prohibited",
+    "title": "After-hours maintenance request fee",
+    "summary": "A fee or fine for a maintenance request made outside business hours is prohibited.",
+    "appliesWhen": {
+      "state": "IL",
+      "leaseSignedOnOrAfter": "2027-01-01",
+      "exempt": false
+    },
+    "inputs": [
+      "subPurpose"
+    ],
+    "notCovered": [],
+    "lastVerified": "2026-11-15",
+    "tests": [
+      "after-hours-maintenance"
+    ]
+  },
+  {
+    "id": "il-705-35-c-6",
+    "version": "2026-11-15.2",
+    "source": "765 ILCS 705/35(c)(6)",
+    "kind": "prohibited",
+    "title": "Fee for contacting the landlord or property manager",
+    "summary": "A fee or fine for contacting the landlord or property manager about matters directly related to the tenancy — maintenance requests, service requests, lease questions — is prohibited.",
+    "appliesWhen": {
+      "state": "IL",
+      "leaseSignedOnOrAfter": "2027-01-01",
+      "exempt": false
+    },
+    "inputs": [
+      "subPurpose"
+    ],
+    "notCovered": [],
+    "lastVerified": "2026-11-15",
+    "tests": [
+      "contact-fee"
+    ]
+  },
+  {
+    "id": "il-705-35-c-7",
+    "version": "2026-11-15.2",
+    "source": "765 ILCS 705/35(c)(7)",
+    "kind": "prohibited",
+    "title": "Travel fee for maintenance or safety repairs",
+    "summary": "A travel or trip fee for maintenance, or for necessary safety repairs, is prohibited.",
+    "appliesWhen": {
+      "state": "IL",
+      "leaseSignedOnOrAfter": "2027-01-01",
+      "exempt": false
+    },
+    "inputs": [
+      "subPurpose"
+    ],
+    "notCovered": [],
+    "lastVerified": "2026-11-15",
+    "tests": [
+      "trip-charge"
+    ]
+  },
+  {
+    "id": "il-705-35-c-8",
+    "version": "2026-11-15.2",
+    "source": "765 ILCS 705/35(c)(8)",
+    "kind": "prohibited",
+    "title": "Maintenance hotline fee",
+    "summary": "A fee or fine for a maintenance hotline, or for calls to it about maintenance or service requests, lease questions, or other matters directly related to the tenancy, is prohibited.",
+    "appliesWhen": {
+      "state": "IL",
+      "leaseSignedOnOrAfter": "2027-01-01",
+      "exempt": false
+    },
+    "inputs": [
+      "subPurpose"
+    ],
+    "notCovered": [],
+    "lastVerified": "2026-11-15",
+    "tests": [
+      "hotline-fee"
+    ]
+  },
+  {
+    "id": "il-705-35-c-9",
+    "version": "2026-11-15.2",
+    "source": "765 ILCS 705/35(c)(9)",
+    "kind": "prohibited",
+    "title": "Routine maintenance and upkeep fee",
+    "summary": "A fee or fine for routine, ordinary maintenance and upkeep is prohibited.",
+    "appliesWhen": {
+      "state": "IL",
+      "leaseSignedOnOrAfter": "2027-01-01",
+      "exempt": false
+    },
+    "inputs": [
+      "subPurpose"
+    ],
+    "notCovered": [],
+    "lastVerified": "2026-11-15",
+    "tests": [
+      "routine-maintenance"
+    ]
+  },
+  {
+    "id": "il-705-35-c-10",
+    "version": "2026-11-15.2",
+    "source": "765 ILCS 705/35(c)(10)",
+    "kind": "prohibited",
+    "title": "Pest abatement where the tenant in no way contributed",
+    "summary": "A fee or fine for pest abatement is prohibited when the tenant in no way contributed to the infestation.",
+    "appliesWhen": {
+      "state": "IL",
+      "leaseSignedOnOrAfter": "2027-01-01",
+      "exempt": false
+    },
+    "inputs": [
+      "subPurpose"
+    ],
+    "notCovered": [],
+    "lastVerified": "2026-11-15",
+    "tests": [
+      "pest-not-tenant",
+      "pest-tenant-caused"
+    ]
+  },
+  {
+    "id": "il-705-35-c-11",
+    "version": "2026-11-15.2",
+    "source": "765 ILCS 705/35(c)(11)",
+    "kind": "prohibited",
+    "title": "In-person move-in or move-out walk-through fee",
+    "summary": "A fee or fine for an in-person move-in or move-out walk-through is prohibited.",
+    "appliesWhen": {
+      "state": "IL",
+      "leaseSignedOnOrAfter": "2027-01-01",
+      "exempt": false
+    },
+    "inputs": [
+      "subPurpose"
+    ],
+    "notCovered": [],
+    "lastVerified": "2026-11-15",
+    "tests": [
+      "walkthrough-fee"
+    ]
+  },
+  {
+    "id": "il-705-35-d-local",
+    "version": "2026-11-15.2",
+    "source": "765 ILCS 705/35(d)",
+    "kind": "local_floor",
+    "title": "Local rules can be stricter",
+    "summary": "Local governments may regulate rental fees, but not below the standard this section sets. Local ordinances add to the state rule; they do not replace it.",
+    "appliesWhen": {
+      "state": "IL"
+    },
+    "inputs": [
+      "location"
+    ],
+    "notCovered": [
+      "chicago-rlto",
+      "cook-rtlo",
+      "other-local"
+    ],
+    "lastVerified": "2026-11-15",
+    "tests": [
+      "late-fee-chicago",
+      "deposit-cook",
+      "parking-chicago",
+      "late-fee-chicago-over",
+      "late-fee-chicago-within",
+      "late-fee-cook-over",
+      "deposit-cook-over",
+      "deposit-cook-within",
+      "deposit-chicago",
+      "movein-cook",
+      "movein-chicago"
+    ]
+  },
+  {
+    "id": "il-705-35-e-substance",
+    "version": "2026-11-15.2",
+    "source": "765 ILCS 705/35(e)",
+    "kind": "anti_evasion",
+    "title": "Renaming a fee does not avoid the rule",
+    "summary": "A landlord may not rename a fee to avoid this section. What matters is what the fee actually covers, not what it is called.",
+    "appliesWhen": {
+      "state": "IL",
+      "leaseSignedOnOrAfter": "2027-01-01",
+      "exempt": false
+    },
+    "inputs": [
+      "name",
+      "purpose",
+      "subPurpose"
+    ],
+    "notCovered": [],
+    "lastVerified": "2026-11-15",
+    "tests": [
+      "admin-fee-no-purpose",
+      "admin-fee-general-overhead",
+      "renewal-name-amenity-purpose",
+      "unmatched-name-no-purpose"
+    ]
+  },
+  {
+    "id": "il-705-35-e-applicability",
+    "version": "2026-11-15.2",
+    "source": "765 ILCS 705/35(e)",
+    "kind": "applicability",
+    "title": "Leases entered into after the effective date",
+    "summary": "The section applies to residential leases entered into after the effective date (January 1, 2027). Existing leases are not reached retroactively; an agreement newly signed at renewal is covered.",
+    "appliesWhen": {
+      "state": "IL"
+    },
+    "inputs": [
+      "leaseTiming"
+    ],
+    "notCovered": [],
+    "lastVerified": "2026-11-15",
+    "tests": [
+      "applicability-existing-lease",
+      "applicability-new-lease",
+      "applicability-boundary-date",
+      "applicability-unsure"
+    ]
+  },
+  {
+    "id": "il-705-35-exemption",
+    "version": "2026-11-15.2",
+    "source": "765 ILCS 705/35(e)",
+    "kind": "exemption",
+    "title": "Owner-occupied buildings with six or fewer units",
+    "summary": "A property is exempt only when both conditions are met: the owner lives in the building, and the building has six or fewer units.",
+    "appliesWhen": {
+      "state": "IL"
+    },
+    "inputs": [
+      "ownerOccupied",
+      "sixOrFewerUnits"
+    ],
+    "notCovered": [
+      "chicago-rlto",
+      "cook-rtlo"
+    ],
+    "lastVerified": "2026-11-15",
+    "tests": [
+      "applicability-exempt",
+      "applicability-owner-occupied-large",
+      "applicability-small-not-owner-occupied"
+    ]
+  },
+  {
+    "id": "il-705-35-f-remedies",
+    "version": "2026-11-15.2",
+    "source": "765 ILCS 705/35(f)",
+    "kind": "remedies",
+    "title": "Civil action and remedies",
+    "summary": "A person who claims a violation may bring a civil action in a court of competent jurisdiction and may be awarded injunctive relief, monetary relief, attorney's fees, and costs.",
+    "appliesWhen": {
+      "state": "IL",
+      "leaseSignedOnOrAfter": "2027-01-01",
+      "exempt": false
+    },
+    "inputs": [],
+    "notCovered": [],
+    "lastVerified": "2026-11-15",
+    "tests": []
+  },
+  {
+    "id": "il-not-prohibited-disclose",
+    "version": "2026-11-16.2",
+    "source": "765 ILCS 705/35(b), (c)",
+    "kind": "not_prohibited",
+    "title": "Deposits, move-in fees and late fees are not on the prohibited list",
+    "summary": "Security deposits, move-in fees and late fees are not among the prohibited fees in (c)(2)–(11). This section sets no cap on them and does not prohibit charging a deposit and a move-in fee together. When non-optional, they must be disclosed under (b). Local ordinances may add limits.",
+    "appliesWhen": {
+      "state": "IL",
+      "leaseSignedOnOrAfter": "2027-01-01",
+      "exempt": false
+    },
+    "inputs": [
+      "optional",
+      "onFirstPage",
+      "inListing"
+    ],
+    "notCovered": [
+      "chicago-rlto",
+      "cook-rtlo",
+      "other-local"
+    ],
+    "lastVerified": "2026-11-16",
+    "tests": [
+      "deposit-and-movein-disclosed",
+      "movein-undisclosed",
+      "late-fee-undisclosed",
+      "late-fee-disclosed"
+    ]
+  }
+]

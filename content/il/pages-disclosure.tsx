@@ -1,0 +1,191 @@
+import Link from 'next/link';
+import { FirstPageGenerator } from '@/components/FirstPageGenerator';
+import { IL_FIRST_PAGE_POLICY } from '@/rules/il/firstPagePolicy';
+import { ListingChecker } from '@/components/ListingChecker';
+import type { ContentPage } from '../types';
+import { Cite } from './pages-law';
+
+const UPDATED = '2026-11-15';
+
+export const firstPagePage: ContentPage = {
+  slug: 'first-page-disclosure',
+  title: 'Illinois Lease First-Page Fee Disclosure (2027): Requirement and Generator',
+  description:
+    'Illinois requires non-optional fees on the first page of the lease from January 1, 2027. What must be listed, where the page goes next to the Safer Homes summary, and a free generator.',
+  h1: 'Fees on the first page of the lease',
+  lede: 'From January 1, 2027, every non-optional fee has to be stated on the first page of an Illinois residential lease. A fee left off that page is one the tenant does not have to pay. The Safer Homes summary also goes at the front of the lease; how the two fit is only partly settled.',
+  short: 'First-page fee disclosure',
+  updated: UPDATED,
+  printToolOnly: true,
+  Tool: () => <FirstPageGenerator slug="il" policy={IL_FIRST_PAGE_POLICY} />,
+  Body: () => (
+    <>
+      <h2 id="rule">What the statute requires</h2>
+      <p>
+        All non-optional fees, one-time and recurring, must be explicitly stated on the first page
+        of the lease. If a non-optional fee is not stated there, the tenant is not liable for it.{' '}
+        <Cite>§35(b)</Cite>
+      </p>
+      <ul>
+        <li>
+          <strong>Non-optional</strong> is not defined in the statute. This site reads it as a fee
+          the tenant cannot decline while still renting the unit on the same terms: a monthly
+          “technology package” every tenant must pay is non-optional; a garage space a tenant may
+          take or leave is optional.
+        </li>
+        <li>
+          <strong>One-time and recurring</strong> fees are both covered: a move-in fee, a monthly pet
+          fee, a late fee the lease imposes.
+        </li>
+        <li>
+          <strong>Utilities.</strong> The lease disclosure or the listing must say whether utilities
+          are included in the rent.
+        </li>
+      </ul>
+      <p>
+        The statute does not require the total rent to appear next to the fees. Showing them
+        together is a sensible layout, but it is not what (b) says.
+      </p>
+
+      <h2 id="conflict">The fee page and the Safer Homes summary</h2>
+      <div className="panel warn">
+        <strong>Two Illinois rules speak about the front of the lease</strong>
+        The Summary of Rights for Safer Homes Act requires the landlord to attach the Summary of
+        Rights for Safer Homes, a four-page notice published by the Illinois Department of Human
+        Rights (IDHR), as the first page of every new or renewed written residential lease, with
+        each tenant’s signature at the bottom of each page{' '}
+        <Cite>765 ILCS 752/20</Cite>. Section 35(b) says non-optional fees must be on the first
+        page of the lease. We asked IDHR how the two fit together.
+      </div>
+      <p>What IDHR told us (by email, November 2026):</p>
+      <ul>
+        <li>
+          The summary has to be attached at the very front of the lease. Putting it at the back
+          of the lease as an exhibit does not meet the requirement.
+        </li>
+        <li>
+          Nothing in the summary law prohibits putting the fee and utility disclosures under
+          §35(b) on page 1 of the lease agreement, immediately after the summary.
+        </li>
+        <li>
+          IDHR does not plan to add landlord fee schedules to the summary itself.
+        </li>
+        <li>
+          IDHR does not interpret the fee law: §35 is outside its jurisdiction. It pointed to
+          private counsel, industry associations and the Office of the Illinois Attorney General.
+        </li>
+      </ul>
+      <p>
+        For a landlord who does not provide the summary, the law sets a remedy of the tenant’s
+        actual damages up to $2,000, or $100, whichever is greater, plus court costs and
+        reasonable attorney’s fees <Cite>765 ILCS 752/30</Cite>.
+      </p>
+      <p>What is still open:</p>
+      <ul>
+        <li>
+          Whether the page right after the summary counts as “the first page of the lease” under
+          §35(b). That follows from IDHR’s answer as a reading, but no court and not the Attorney
+          General has confirmed it. It is the kind of question to put to an Illinois
+          landlord-tenant attorney.
+        </li>
+      </ul>
+      <p>
+        The generator above builds the fee page for that position, after the summary, and prints
+        the placement on the page, so the document says how it was meant to be used. Anything
+        still open, such as a fee the checker could not classify, is listed above the preview:
+        settle it before you use the page. Changes are logged on the{' '}
+        <Link href="/il/methodology/">methodology page</Link>.
+      </p>
+
+      <h2 id="what-not">What does not belong on the disclosure</h2>
+      <ul>
+        <li>
+          <strong>Prohibited fees.</strong> Disclosing a fee on the first page does not make it
+          lawful. Run the <Link href="/il/#checker">fee checker</Link> first; the generator leaves
+          out anything it marked as prohibited.
+        </li>
+        <li>
+          <strong>Optional fees</strong> are not required by (b). Many landlords list them in a
+          separate, clearly labelled section so tenants see the full picture.
+        </li>
+      </ul>
+
+      <h2 id="listing">The listing has its own rule</h2>
+      <p>
+        Non-optional fees must also be disclosed in the listing or on a page it links to. See{' '}
+        <Link href="/il/listing-disclosure/">listing disclosure</Link>.
+      </p>
+    </>
+  ),
+};
+
+export const listingPage: ContentPage = {
+  slug: 'listing-disclosure',
+  title: 'Illinois Rental Listing Fee Disclosure (2027): Rule and Free Checker',
+  description:
+    'From January 1, 2027 Illinois rental listings must disclose non-optional fees and say whether rent includes utilities. Paste your ad into the free checker to see what is missing.',
+  h1: 'Fee disclosure in Illinois rental listings',
+  lede: 'From January 1, 2027, a rental listing has to disclose the non-optional fees for the unit, and the listing or lease disclosure has to say whether rent includes utilities. Paste your ad below to see what is missing.',
+  short: 'Listing disclosure check',
+  updated: UPDATED,
+  Tool: () => <ListingChecker slug="il" />,
+  Body: () => (
+    <>
+      <h2 id="rule">What the statute requires</h2>
+      <ul>
+        <li>
+          <strong>Non-optional fees in the listing.</strong> They must be disclosed clearly and
+          conspicuously in the listing for the unit, or on a web page the listing links to.{' '}
+          <Cite>§35(b)(1)</Cite>
+        </li>
+        <li>
+          <strong>From the start.</strong> The disclosure is required at the time the unit is
+          listed, not later in the process.
+        </li>
+        <li>
+          <strong>Utilities.</strong> The lease disclosure or the listing must say whether utilities
+          are included in the rent. <Cite>§35(b)(2)</Cite>
+        </li>
+        <li>
+          <strong>Application fees.</strong> (b)(1) makes no exception for them. If your
+          application fee is non-optional for applicants, put it in the listing too.
+        </li>
+      </ul>
+
+      <h2 id="how">How to write it</h2>
+      <p>A short block near the rent is enough. For example:</p>
+      <div className="copyline" style={{ marginBottom: '1em' }}>
+        <span>
+          Non-optional fees: move-in fee $400 (one-time); pet fee $35/month per pet. Rent includes
+          water and trash; tenant pays electric and gas.
+        </span>
+      </div>
+      <ul>
+        <li>Name each fee and give its amount and how often it is charged.</li>
+        <li>
+          Keep it with the main listing text. “Clearly and conspicuously” is the statute’s standard;
+          a line buried at the bottom of a long description is harder to defend.
+        </li>
+        <li>
+          If a listing site limits your text, link to a page that shows the full fee list, and make
+          sure the link works from every place the ad appears.
+        </li>
+      </ul>
+
+      <h2 id="limits">What the checker can and cannot tell you</h2>
+      <p>
+        The checker looks for a utilities statement and for each non-optional fee from your fee
+        list. It reads text only. It cannot see how the ad is laid out on Zillow or Apartments.com,
+        cannot open linked pages, and cannot read images. So it reports what it found and what it
+        did not find. It does not tell you a listing complies.
+      </p>
+
+      <h2 id="syndication">Syndicated listings</h2>
+      <p>
+        If your listing is pushed to several sites, check the text as it appears on each one. Feeds
+        often drop or truncate fields, and a fee line that shows on your own site may not survive
+        syndication.
+      </p>
+    </>
+  ),
+};

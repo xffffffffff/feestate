@@ -1,0 +1,86 @@
+{
+  "version": "2026-11-16.1",
+  "lastVerified": "2026-11-16",
+  "layers": {
+    "chicago": {
+      "id": "chicago-rlto",
+      "name": "the Chicago Residential Landlord and Tenant Ordinance (RLTO)",
+      "shortName": "Chicago RLTO",
+      "citation": "Chicago Municipal Code ch. 5-12",
+      "exclusion": "Owner-occupied buildings with six or fewer units are excluded by § 5-12-020(a), except that §§ 5-12-130(j) and 5-12-160 still apply to them.",
+      "coverageNote": "For Chicago this tool checks the RLTO late fee limit and lists the deposit handling rules. Other parts of the ordinance are not checked.",
+      "limits": {
+        "late": {
+          "kind": "late_formula",
+          "source": "Chicago Municipal Code § 5-12-140(h)",
+          "base": 10,
+          "threshold": 500,
+          "rate": 0.05
+        },
+        "deposit": {
+          "kind": "actions",
+          "source": "Chicago Municipal Code § 5-12-080, § 5-12-081",
+          "note": "The RLTO sets no cap on the amount of a security deposit. It regulates how a deposit is held and returned.",
+          "actions": [
+            "Give a receipt for the deposit when you receive it, and hold it in a federally insured, interest-bearing account in Illinois, separate from your own funds (§ 5-12-080(a)-(b))."
+          ],
+          "confirm": [
+            "Interest is paid on a deposit held more than six months, within 30 days after each 12-month rental period, at the rate the City publishes each year (§ 5-12-080(c), § 5-12-081).",
+            "The deposit is returned within 45 days after the tenant moves out (or within 7 days after a termination under § 5-12-110(g)), and an itemized statement of any damage deductions, with receipts, is delivered within 30 days (§ 5-12-080(d))."
+          ]
+        },
+        "move_in": {
+          "kind": "note",
+          "source": null,
+          "note": "Chapter 5-12 has no express rule on the amount of a move-in fee that we found. That is a statement about the ordinance text only, not a finding that any move-in fee is enforceable."
+        }
+      },
+      "sources": [
+        { "label": "Chicago Municipal Code ch. 5-12 (American Legal Publishing)", "url": "https://codelibrary.amlegal.com/codes/chicago/latest/chicago_il/0-0-0-2639066" },
+        { "label": "§ 5-12-140 Rental agreement (late fees)", "url": "https://codelibrary.amlegal.com/codes/chicago/latest/chicago_il/0-0-0-2639257" },
+        { "label": "§ 5-12-080 Security deposits", "url": "https://codelibrary.amlegal.com/codes/chicago/latest/chicago_il/0-0-0-2639124" }
+      ]
+    },
+    "cook": {
+      "id": "cook-rtlo",
+      "name": "the Cook County Residential Tenant and Landlord Ordinance (RTLO)",
+      "shortName": "Cook County RTLO",
+      "citation": "Cook County RTLO §§ 42-801 to 42-816 (section numbers as enacted; the codified County Code may number them differently)",
+      "exclusion": "Owner-occupied buildings with six or fewer units are excluded by § 42-802(A)(6); single-family homes and single condo units are excluded only on the conditions in § 42-802(A)(7). An excluded landlord must tell applicants so before taking any fee (§ 42-802(B)), and the lockout rules still apply (§ 42-802(C)).",
+      "coverageNote": "For suburban Cook County this tool checks the RTLO late fee limit and deposit cap and lists the move-in fee steps. Other parts of the ordinance are not checked. The RTLO does not apply in a municipality that has its own qualifying ordinance (§ 42-801(D)) — Chicago, Evanston, Mount Prospect and Oak Park are known examples; check yours.",
+      "limits": {
+        "late": {
+          "kind": "late_formula",
+          "source": "Cook County Code § 42-804(F)(9)",
+          "base": 10,
+          "threshold": 1000,
+          "rate": 0.05
+        },
+        "deposit": {
+          "kind": "months_cap",
+          "source": "Cook County Code § 42-811",
+          "months": 1.5,
+          "confirm": [
+            "The part of a deposit above one month's rent can be paid, at the tenant's choice, in up to six equal installments (§ 42-811(B)).",
+            "The deposit is returned within 30 days after the tenant moves out, with an itemized statement and receipts for any damage deductions (§ 42-811(C))."
+          ]
+        },
+        "move_in": {
+          "kind": "actions",
+          "source": "Cook County Code § 42-803(A)(4), § 42-804(F)(12), § 42-805(B)(4)",
+          "actions": [
+            "Give the tenant an itemized list of the reasonable estimate of the costs that make up the move-in fee (§ 42-805(B)(4))."
+          ],
+          "confirm": [
+            "The move-in fee is not more than the reasonable cost of the move-in expenses it covers, and does not include routine maintenance or upkeep (§ 42-804(F)(12), § 42-805(B)(4)).",
+            "The fee is not a security deposit under another name: the 1.5-month deposit cap cannot be avoided by relabelling (§ 42-811(A))."
+          ]
+        }
+      },
+      "sources": [
+        { "label": "Cook County — Residential Tenant Landlord Ordinance", "url": "https://www.cookcountyil.gov/rtlo" },
+        { "label": "Cook County RTLO, full text as published by the County (PDF)", "url": "https://www.cookcountyil.gov/sites/g/files/ywwepo161/files/documents/2021-09/final_version_of_20-3562_landlord_tenant_ordinance%20(2).pdf" }
+      ]
+    }
+  }
+}

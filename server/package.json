@@ -1,0 +1,1 @@
+{"name":"feestate-api","version":"1.0.0","private":true,"type":"module","engines":{"node":">=26"},"scripts":{"start":"node src/index.js","test":"node --test test/*.test.js"},"dependencies":{"stripe":"^20.0.0"}}

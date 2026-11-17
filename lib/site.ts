@@ -1,0 +1,114 @@
+// Build-time configuration. NEXT_PUBLIC_* values are inlined into the client bundle,
+// so only public values belong here.
+
+export const BRAND = 'FeeState';
+
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://feestate.com').replace(/\/+$/, '');
+
+export const ANALYTICS_SRC = process.env.NEXT_PUBLIC_ANALYTICS_SRC || '';
+export const ANALYTICS_DOMAIN = process.env.NEXT_PUBLIC_ANALYTICS_DOMAIN || '';
+
+/** Hosted third-party forms. Empty string hides the button. */
+export const FEEDBACK_URL = process.env.NEXT_PUBLIC_FEEDBACK_URL || '';
+export const WAITLIST_URL = process.env.NEXT_PUBLIC_WAITLIST_URL || '';
+
+export interface StateInfo {
+  slug: string;
+  name: string;
+  /** Short label for navigation and cards. */
+  label: string;
+  title: string;
+  description: string;
+  live: boolean;
+}
+
+export const STATES: StateInfo[] = [
+  {
+    slug: 'il',
+    name: 'Illinois',
+    label: 'Illinois',
+    title: 'Illinois Landlord Fee Checker — HB 3564 (2027)',
+    description:
+      'Check every fee you charge against the Illinois rental fee law that takes effect January 1, 2027 (765 ILCS 705/35). Free. Your fee list stays in your browser.',
+    live: true,
+  },
+];
+
+export function getState(slug: string): StateInfo {
+  const s = STATES.find((x) => x.slug === slug);
+  if (!s) throw new Error(`Unknown state "${slug}"`);
+  return s;
+}
+
+// ---------- phase 2: email alerts and paid products ----------
+
+/** Hosted sign-up form for "tell me when the rules change". Empty string hides it. */
+export const ALERTS_URL = process.env.NEXT_PUBLIC_ALERTS_URL || '';
+
+export type ProductId = 'pack' | 'portfolio';
+
+export interface ProductInfo {
+  id: ProductId;
+  name: string;
+  /** Display price in dollars. The amount actually charged is decided by the server. */
+  price: number;
+  tagline: string;
+  /** Path under /<state>/ where the product lives. */
+  path: string;
+  /**
+   * Shown and sold on the site. false: its page is not built, and it is left out of the
+   * header, the checkout, the terms and the privacy page. The code stays for later.
+   */
+  live: boolean;
+}
+
+export const PRODUCTS: Record<ProductId, ProductInfo> = {
+  pack: {
+    id: 'pack',
+    name: 'Landlord Pack',
+    price: 39,
+    tagline: 'Word templates filled in from your fee list',
+    path: 'landlord-pack',
+    live: true,
+  },
+  portfolio: {
+    id: 'portfolio',
+    name: 'Portfolio',
+    price: 99,
+    tagline: 'One fee check for every property you manage',
+    path: 'portfolio',
+    // Held back at launch (owner's decision, 2026-11-16).
+    live: false,
+  },
+};
+
+/** Every product the backend knows. Used to read stored purchases. */
+export const PRODUCT_IDS = Object.keys(PRODUCTS) as ProductId[];
+/** Products on sale on the site. */
+export const LIVE_PRODUCT_IDS = PRODUCT_IDS.filter((id) => PRODUCTS[id].live);
+/** "Landlord Pack" or "Landlord Pack or Portfolio", for running text. */
+export const LIVE_PRODUCT_NAMES = LIVE_PRODUCT_IDS.map((id) => PRODUCTS[id].name).join(' or ');
+
+/** Stripe publishable key (pk_...). Public by design. Empty = payments not connected. */
+export const STRIPE_PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || '';
+
+/** Where the payments/entitlement backend lives. Same origin in production. */
+export const API_BASE = (process.env.NEXT_PUBLIC_API_BASE || '/api').replace(/\/+$/, '');
+
+/** The site can only sell when it has a publishable key; the server confirms the rest. */
+export function onSale(): boolean {
+  return Boolean(STRIPE_PUBLISHABLE_KEY);
+}
+
+/** Optional address shown for purchase questions. Empty hides it. */
+export const SUPPORT_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || '';
+
+/** Preview builds only (local review, staging). Never set it for the public site. */
+export const UNLOCK_ALL = process.env.NEXT_PUBLIC_UNLOCK_ALL === '1';
+
+// ---------- seller (terms of sale) ----------
+
+/** Legal name of the seller. Set the full registered name when it is fixed. */
+export const SELLER_NAME = process.env.NEXT_PUBLIC_SELLER_NAME || 'Windx';
+/** Optional line with registration details, e.g. "Company no. 01234567, registered in England and Wales, <address>". */
+export const SELLER_DETAILS = process.env.NEXT_PUBLIC_SELLER_DETAILS || '';

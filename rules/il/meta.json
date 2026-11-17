@@ -1,0 +1,64 @@
+{
+  "state": "IL",
+  "slug": "il",
+  "stateName": "Illinois",
+  "version": "2026-11-16.2",
+  "lastVerified": "2026-11-16",
+  "statute": {
+    "citation": "765 ILCS 705/35",
+    "shortCitation": "§35",
+    "title": "Rental fee transparency and limitations",
+    "act": "Landlord and Tenant Act",
+    "bill": "HB 3564",
+    "publicAct": "Public Act 104-0479",
+    "effectiveDate": "2027-01-01",
+    "effectiveDateNote": "Section 99 of P.A. 104-0479 still prints July 1, 2026. Public Act 104-0514 (HB 5234) moved the effective date to January 1, 2027. The ILCS page lists the source as P.A. 104-479, eff. 1-1-27."
+  },
+  "applicationFeeCap": 50,
+  "billingWindowDays": 14,
+  "sources": [
+    {
+      "id": "ilcs",
+      "label": "765 ILCS 705/35 — Illinois General Assembly (ILCS)",
+      "url": "https://www.ilga.gov/Documents/legislation/ilcs/documents/076507050K35.htm"
+    },
+    {
+      "id": "pa-104-0479-pdf",
+      "label": "Public Act 104-0479, enrolled text (PDF)",
+      "url": "https://ilga.gov/Documents/Legislation/PublicActs/104/PDF/104-0479.pdf"
+    },
+    {
+      "id": "pa-104-0479",
+      "label": "Public Act 104-0479 (HB 3564), full text",
+      "url": "https://ilga.gov/Legislation/PublicActs/View/104-0479"
+    },
+    {
+      "id": "pa-104-0514",
+      "label": "Public Act 104-0514 (HB 5234), which moved the effective date to January 1, 2027",
+      "url": "https://ilga.gov/Legislation/PublicActs/View/104-0514"
+    },
+    {
+      "id": "pa-104-0514-pdf",
+      "label": "Public Act 104-0514, enrolled text (PDF)",
+      "url": "https://www.ilga.gov/Documents/Legislation/PublicActs/104/PDF/104-0514.pdf"
+    }
+  ],
+  "notCoveredLayers": [
+    {
+      "id": "chicago-rlto",
+      "label": "Chicago Residential Landlord and Tenant Ordinance (RLTO)"
+    },
+    {
+      "id": "cook-rtlo",
+      "label": "Cook County Residential Tenant and Landlord Ordinance (RTLO)"
+    },
+    {
+      "id": "other-local",
+      "label": "Other municipal or county ordinances"
+    },
+    {
+      "id": "safer-homes",
+      "label": "Summary of Rights for Safer Homes (765 ILCS 752): placement at the front of the lease and tenant signatures"
+    }
+  ]
+}

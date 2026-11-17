@@ -1,0 +1,309 @@
+import { describe, expect, it } from 'vitest';
+import {
+  applyFeeTemplate,
+  addendumIssues,
+  buildAddendum,
+  checkListing,
+  buildFirstPage,
+  buildWordingPack,
+  docToText,
+  emptyFee,
+  emptyFirstPageOptions,
+  emptyIntake,
+  emptyParty,
+  emptyProperty,
+  evaluateFees,
+  exportProject,
+  firstPageIssues,
+  groupFees,
+  parseProject,
+  portfolioCsv,
+  summarizePortfolio,
+  updatePropertyFee,
+  updatePropertyIntake,
+  type FeeInput,
+  type PropertyRecord,
+  type UtilitiesInfo,
+} from '@/engine';
+import { buildDocxBlob } from '@/lib/docx';
+import { ilRuleset as rs } from '@/rules/il';
+import { getFirstPagePolicy } from '@/rules';
+import { buildLocalCard } from '@/engine';
+import { writeFileSync } from 'node:fs';
+
+const fees: FeeInput[] = [
+  { ...emptyFee('renew'), name: 'Lease renewal fee', amount: 100, frequency: 'one_time', purpose: 'renewal', subPurpose: 'renewal' },
+  { ...emptyFee('movein'), name: 'Move-in fee', amount: 400, frequency: 'one_time', purpose: 'deposit_movein_late', subPurpose: 'move_in', optional: false, onFirstPage: true, inListing: true },
+  { ...emptyFee('pet'), name: 'Pet fee', amount: 35, frequency: 'monthly', purpose: 'amenities', optional: false },
+  { ...emptyFee('trash'), name: 'Trash valet', amount: 25, frequency: 'monthly', purpose: 'amenities', optional: false },
+  { ...emptyFee('park'), name: 'Garage parking', amount: 150, frequency: 'monthly', purpose: 'amenities', optional: true },
+  { ...emptyFee('app'), name: 'Application fee', amount: 45, frequency: 'one_time', purpose: 'application', subPurpose: 'app_fee' },
+  { ...emptyFee('admin'), name: 'Administrative fee', amount: 150, frequency: 'one_time' },
+];
+const results = evaluateFees(fees, { location: 'other_il' }, rs);
+const groups = groupFees(fees, results);
+const utilities: UtilitiesInfo = { mode: 'some', included: 'water, trash', tenantPays: 'electric, gas' };
+const party = { ...emptyParty(), landlord: 'Oak Park Rentals LLC', tenants: 'Jordan Smith', address: '123 Main St, Oak Park, IL', unit: '2B', monthlyRent: 1850 };
+
+describe('groupFees', () => {
+  it('sorts fees into the groups the documents need', () => {
+    expect(groups.prohibited.map((f) => f.id)).toEqual(['renew']);
+    expect(groups.optional.map((f) => f.id)).toEqual(['park']);
+    expect(groups.application.map((f) => f.id)).toEqual(['app']);
+    expect(groups.nonOptional.map((f) => f.id)).toEqual(['movein', 'pet', 'trash', 'admin']);
+    expect(groups.unclear.map((f) => f.id)).toEqual(['admin']);
+  });
+});
+
+describe('first-page disclosure', () => {
+  const options = { ...emptyFirstPageOptions(), pageOrder: 'summary_first' as const, includeOptional: true };
+  const doc = buildFirstPage({ party, groups, utilities, options, rs });
+  const text = docToText(doc);
+
+  it('keeps the DRAFT mark when copied as text', () => {
+    const draft = buildFirstPage({ party, groups, utilities, options: { ...options, pageOrder: 'undecided' }, rs });
+    expect(draft.watermark).toBe('DRAFT');
+    expect(docToText(draft).startsWith('[DRAFT]')).toBe(true);
+  });
+
+  it('never discloses a prohibited fee or an application fee', () => {
+    expect(text).not.toContain('Lease renewal fee');
+    expect(text).not.toContain('Application fee');
+  });
+  it('lists non-optional fees with amounts and totals', () => {
+    expect(text).toContain('Move-in fee | $400 | one-time');
+    expect(text).toContain('Pet fee | $35 | per month');
+    expect(text).toContain('Total recurring non-optional fees per month: $60');
+  });
+  it('keeps optional fees in a separate, labelled section', () => {
+    const optionalAt = text.indexOf('Optional fees — not required to rent the unit');
+    expect(optionalAt).toBeGreaterThan(text.indexOf('Utilities'));
+    expect(text.indexOf('Garage parking')).toBeGreaterThan(optionalAt);
+  });
+  it('states utilities and the chosen placement', () => {
+    expect(text).toContain('Rent includes: water, trash. Tenant pays: electric, gas.');
+    expect(text).toContain('first page of the lease');
+  });
+  it('stays a DRAFT while a fee is unclassified, and says why', () => {
+    expect(doc.watermark).toBe('DRAFT');
+    const issues = firstPageIssues({ groups, utilities, options });
+    expect(issues.join(' ')).toContain('Administrative fee');
+  });
+  it('drops the DRAFT mark only when nothing is open', () => {
+    const cleanFees = fees.filter((f) => f.id !== 'admin');
+    const g = groupFees(cleanFees, evaluateFees(cleanFees, { location: 'other_il' }, rs));
+    expect(buildFirstPage({ party, groups: g, utilities, options, rs }).watermark).toBeNull();
+    expect(buildFirstPage({ party, groups: g, utilities, options: emptyFirstPageOptions(), rs }).watermark).toBe('DRAFT');
+    expect(buildFirstPage({ party, groups: g, utilities: { mode: null, included: '', tenantPays: '' }, options, rs }).watermark).toBe('DRAFT');
+  });
+  it('in Illinois the fee page always follows the Safer Homes summary (IDHR, 2026-11-16)', () => {
+    const policy = getFirstPagePolicy('il');
+    expect(policy.options.map((o) => o.id)).toEqual(['summary_first']);
+    const doc = buildFirstPage({ party, groups, utilities, options: { ...options, pageOrder: 'summary_first' }, rs });
+    expect(docToText(doc)).toContain('follows the Summary of Rights for Safer Homes');
+  });
+  it('in Illinois the first page is never marked DRAFT, even with open items', () => {
+    const policy = getFirstPagePolicy('il');
+    expect(policy.markDraft).toBe(false);
+    // `groups` still has an unclassified fee, and the page order is not chosen
+    const opts = { ...options, pageOrder: 'undecided' as const };
+    expect(firstPageIssues({ groups, utilities, options: opts }).length).toBeGreaterThan(0);
+    const doc = buildFirstPage({ party, groups, utilities, options: opts, rs, markDraft: policy.markDraft });
+    expect(doc.watermark).toBeNull();
+    expect(docToText(doc)).not.toContain('DRAFT');
+  });
+  it('stays a DRAFT when a fee is over a local limit', () => {
+    const late = [{ ...emptyFee('late'), name: 'Late fee', amount: 75, frequency: 'per_occurrence' as const, purpose: 'deposit_movein_late', subPurpose: 'late', optional: false, onFirstPage: true, inListing: true }];
+    const g = groupFees(late, evaluateFees(late, { location: 'chicago', monthlyRent: 1500 }, rs));
+    expect(g.overLimit.map((f) => f.id)).toEqual(['late']);
+    expect(firstPageIssues({ groups: g, utilities, options }).join(' ')).toContain('Over a limit');
+    expect(buildFirstPage({ party, groups: g, utilities, options, rs }).watermark).toBe('DRAFT');
+  });
+
+  it('never claims compliance', () => {
+    expect(text).not.toMatch(/\b(compliant|complies|guarantee|certified)\b/i);
+  });
+});
+
+describe('addendum section 5 is stated from the fee list, never assumed', () => {
+  const s5 = (list: FeeInput[]) => {
+    const g = groupFees(list, evaluateFees(list, { location: 'other_il' }, rs));
+    const doc = docToText(buildAddendum({ party, groups: g, utilities, rs }));
+    return { line: doc.split('5. APPLICATION AND SCREENING').pop() ?? doc, issues: addendumIssues({ groups: g, utilities, rs }) };
+  };
+  const app = { ...emptyFee('a'), name: 'Application fee', frequency: 'one_time' as const, purpose: 'application', subPurpose: 'app_fee' };
+
+  it('states the amount when it is within the cap', () => {
+    const r = s5([{ ...app, amount: 45 }]);
+    expect(docToText(buildAddendum({ party, groups, utilities, rs }))).toContain('including background checks, was $45');
+    expect(r.issues.join(' ')).not.toContain('Section 5');
+  });
+  it('leaves a placeholder and an open item when over the cap without the exception', () => {
+    const r = s5([{ ...app, amount: 80 }]);
+    expect(docToText(buildAddendum({ party, groups: groupFees([{ ...app, amount: 80 }], evaluateFees([{ ...app, amount: 80 }], { location: 'other_il' }, rs)), utilities, rs }))).toContain('[State the rental application fee charged');
+    expect(r.issues.join(' ')).toContain('Section 5');
+  });
+  it('leaves a placeholder when there is no application fee in the list', () => {
+    expect(s5([]).issues.join(' ')).toContain('no application fee in your fee list');
+  });
+});
+
+describe('listing check and application fees', () => {
+  it('lists a non-optional application fee as not checked', () => {
+    const list: FeeInput[] = [{ ...emptyFee('a'), name: 'Application fee', amount: 45, frequency: 'one_time', purpose: 'application', subPurpose: 'app_fee' }];
+    const item = checkListing('Utilities included.', list, evaluateFees(list, { location: 'other_il' }, rs), rs).items.find((i) => i.id === 'application');
+    expect(item?.status).toBe('unknown');
+    expect(item?.detail).toContain('no application-fee exception');
+  });
+});
+
+describe('pack documents', () => {
+  it('addendum lists every prohibited category from the ruleset and no prohibited fee', () => {
+    const text = docToText(buildAddendum({ party, groups, utilities, rs }));
+    for (const r of rs.rules.filter((x) => x.kind === 'prohibited')) expect(text).toContain(r.title);
+    expect(text).not.toContain('Lease renewal fee: $100');
+    expect(text).toContain('Garage parking | $150 | per month');
+    expect(text).toContain('not legal advice');
+  });
+  it('wording pack fills in the fee list and the 14-day notice', () => {
+    const text = docToText(buildWordingPack({ groups, utilities, rs }));
+    expect(text).toContain('Move-in fee $400 (one-time)');
+    expect(text).toContain('within 14 days');
+    expect(text).not.toContain('Lease renewal fee $100');
+  });
+  it('wording pack works with an empty fee list', () => {
+    const empty = groupFees([], []);
+    const text = docToText(buildWordingPack({ groups: empty, utilities: { mode: null, included: '', tenantPays: '' }, rs }));
+    expect(text).toContain('[fee name] $[amount]');
+  });
+});
+
+describe('portfolio', () => {
+  let n = 0;
+  const newId = () => `id${(n += 1)}`;
+  const a: PropertyRecord = { ...emptyProperty('a', '2026-11-15T00:00:00Z'), name: 'Maple Court', intake: { ...emptyIntake(), location: 'other_il' }, fees, todos: { renew: 'done' } };
+  const b: PropertyRecord = { ...emptyProperty('b', '2026-11-15T00:00:00Z'), name: 'Elm Flats', intake: { ...emptyIntake(), location: 'chicago' }, fees: [{ ...fees[0]!, id: 'renew2' }] };
+  const c: PropertyRecord = { ...emptyProperty('c', '2026-11-15T00:00:00Z'), name: '=Evil, "quoted"' };
+
+  it('summarises counts, open items and repeated issues', () => {
+    const s = summarizePortfolio([a, b, c], rs);
+    expect(s.totalFees).toBe(8);
+    expect(s.counts.prohibited).toBe(2);
+    const renewal = s.issues[0]!;
+    expect(renewal.name).toBe('Lease renewal fee');
+    expect(renewal.properties).toEqual(['Maple Court', 'Elm Flats']);
+    expect(renewal.open).toBe(1); // one of the two is marked done
+    expect(s.done).toBe(1);
+  });
+
+  it('applies one fee list to other properties with fresh ids', () => {
+    const out = applyFeeTemplate([a, b, c], 'a', ['c'], newId, '2026-11-16T00:00:00Z');
+    expect(out[2]!.fees.map((f) => f.name)).toEqual(fees.map((f) => f.name));
+    expect(out[2]!.fees.some((f) => fees.some((x) => x.id === f.id))).toBe(false);
+    expect(out[1]).toBe(b); // untouched
+  });
+
+  it('does not copy one property’s paperwork answers to another', () => {
+    const src: PropertyRecord = {
+      ...a,
+      fees: [{ ...emptyFee('f'), name: 'Pet fee', amount: 35, purpose: 'amenities', optional: false, onFirstPage: true, inListing: true, thirdPartyActualCost: 60, landlordPaidUpfront: true, billedWithin14DaysWithReceipt: true, confirmedNotWhatNameSuggests: true }],
+    };
+    const copied = applyFeeTemplate([src, c], 'a', ['c'], newId, '2026-11-16T00:00:00Z')[1]!.fees[0]!;
+    expect(copied).toMatchObject({ name: 'Pet fee', amount: 35, purpose: 'amenities', optional: false, confirmedNotWhatNameSuggests: true });
+    expect(copied).toMatchObject({ onFirstPage: null, inListing: null, thirdPartyActualCost: null, landlordPaidUpfront: null, billedWithin14DaysWithReceipt: null });
+  });
+
+  it('keeps properties §35 does not reach out of the counts, but says why', () => {
+    const exempt: PropertyRecord = { ...b, id: 'x', name: 'Owner duplex', intake: { ...b.intake, ownerOccupied: true, sixOrFewerUnits: true } };
+    const before: PropertyRecord = { ...b, id: 'y', name: 'Old lease', intake: { ...b.intake, leaseTiming: 'before' } };
+    const s = summarizePortfolio([a, exempt, before], rs);
+    expect(s.outOfScope).toBe(2);
+    expect(s.properties.find((p) => p.id === 'x')!.applicability.outcome).toBe('exempt');
+    expect(s.properties.find((p) => p.id === 'x')!.open).toBe(0);
+    expect(s.issues.flatMap((g) => g.properties)).not.toContain('Owner duplex');
+    expect(s.issues.flatMap((g) => g.properties)).not.toContain('Old lease');
+    const csv = portfolioCsv([exempt], rs, '2026-11-16');
+    expect(csv.split('\r\n')[0]).toContain('§35 applies');
+    expect(csv).toContain('Does not apply');
+  });
+
+  it('reopens a to-do when the fee or the property answers change', () => {
+    const edited = updatePropertyFee(a, 'renew', { amount: 150 }, '2026-11-16T00:00:00Z');
+    expect(edited.todos['renew']).toBeUndefined();
+    expect(summarizePortfolio([edited], rs).done).toBe(0);
+    const moved = updatePropertyIntake(a, { location: 'chicago' }, '2026-11-16T00:00:00Z');
+    expect(moved.todos).toEqual({});
+    expect(moved.intake.location).toBe('chicago');
+  });
+
+  it('exports a CSV that spreadsheet apps cannot execute', () => {
+    const evil: PropertyRecord = { ...c, fees: [{ ...emptyFee('x'), name: '=HYPERLINK("http://x")', amount: 5 }] };
+    const csv = portfolioCsv([a, evil], rs, '2026-11-15');
+    expect(csv.split('\r\n')[0]).toContain('Property,Address');
+    expect(csv).toContain(`"'=Evil, ""quoted"""`);
+    expect(csv).toContain(`"'=HYPERLINK(""http://x"")"`);
+    expect(csv).toContain('765 ILCS 705/35(c)(3)');
+  });
+
+  it('round-trips a project file and rejects foreign or malformed ones', () => {
+    const file = JSON.stringify(exportProject([a, b], rs, '2026-11-15T00:00:00Z'));
+    const back = parseProject(file, 'il', newId);
+    expect(back.ok).toBe(true);
+    if (back.ok) {
+      expect(back.properties).toHaveLength(2);
+      expect(back.properties[0]!.todos).toEqual({ renew: 'done' });
+      expect(summarizePortfolio(back.properties, rs).counts).toEqual(summarizePortfolio([a, b], rs).counts);
+    }
+    expect(parseProject('not json', 'il', newId).ok).toBe(false);
+    expect(parseProject('{"format":"other"}', 'il', newId).ok).toBe(false);
+    expect(parseProject(file, 'nc', newId).ok).toBe(false);
+  });
+
+  it('rebuilds imported data from known shapes only', () => {
+    const hostile = JSON.stringify({
+      format: 'feestate-portfolio', version: 1, state: 'il',
+      properties: [{ id: 5, name: { evil: true }, fees: [{ name: 'x'.repeat(5000), amount: -3, frequency: 'weekly', optional: 'yes', __proto__: { polluted: 1 } }], todos: { ghost: 'done' }, extra: 'dropped' }],
+    });
+    const back = parseProject(hostile, 'il', newId);
+    expect(back.ok).toBe(true);
+    if (back.ok) {
+      const p = back.properties[0]!;
+      expect(p.name).toBe('');
+      expect(p.fees[0]!.name.length).toBe(200);
+      expect(p.fees[0]!.amount).toBeNull();
+      expect(p.fees[0]!.frequency).toBeNull();
+      expect(p.fees[0]!.optional).toBeNull();
+      expect(p.todos).toEqual({});
+      expect((p as unknown as Record<string, unknown>).extra).toBeUndefined();
+    }
+  });
+});
+
+describe('Word export', () => {
+  it('produces a real .docx for every pack document', async () => {
+    const options = { ...emptyFirstPageOptions(), pageOrder: 'summary_first' as const, includeOptional: true };
+    const docs = [
+      buildFirstPage({ party, groups, utilities, options, rs }),
+      buildAddendum({ party, groups, utilities, rs }),
+      buildWordingPack({ groups, utilities, rs }),
+      buildLocalCard({ rs, location: 'chicago', monthlyRent: 1500 })!,
+      buildLocalCard({ rs, location: 'cook', monthlyRent: 1500 })!,
+    ];
+    for (const doc of docs) {
+      const blob = await buildDocxBlob(doc);
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      expect(bytes.length, doc.id).toBeGreaterThan(3000);
+      expect(String.fromCharCode(bytes[0]!, bytes[1]!), doc.id).toBe('PK'); // a zip container
+      if (process.env.DOCX_OUT) writeFileSync(`${process.env.DOCX_OUT}/${doc.filename}.docx`, bytes);
+    }
+  });
+
+  it('local cards quote the ordinance sections and the worked limit', () => {
+    const chi = docToText(buildLocalCard({ rs, location: 'chicago', monthlyRent: 1500 })!);
+    expect(chi).toContain('§ 5-12-140(h)');
+    expect(chi).toContain('At $1,500 rent: $60 per month.');
+    const cook = docToText(buildLocalCard({ rs, location: 'cook', monthlyRent: 1000 })!);
+    expect(cook).toContain('§ 42-811');
+    expect(cook).toContain('At $1,000 rent: $1,500.');
+  });
+});

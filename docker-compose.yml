@@ -1,0 +1,84 @@
+name: feestate
+
+services:
+  web:
+    image: feestate-web:${FEESTATE_TAG:-latest}
+    build:
+      context: .
+      args:
+        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://feestate.com}
+        NEXT_PUBLIC_ANALYTICS_SRC: ${NEXT_PUBLIC_ANALYTICS_SRC:-}
+        NEXT_PUBLIC_ANALYTICS_DOMAIN: ${NEXT_PUBLIC_ANALYTICS_DOMAIN:-}
+        NEXT_PUBLIC_FEEDBACK_URL: ${NEXT_PUBLIC_FEEDBACK_URL:-}
+        NEXT_PUBLIC_WAITLIST_URL: ${NEXT_PUBLIC_WAITLIST_URL:-}
+        NEXT_PUBLIC_ALERTS_URL: ${NEXT_PUBLIC_ALERTS_URL:-}
+        NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:-}
+        NEXT_PUBLIC_API_BASE: ${NEXT_PUBLIC_API_BASE:-/api}
+        NEXT_PUBLIC_SUPPORT_EMAIL: ${NEXT_PUBLIC_SUPPORT_EMAIL:-}
+        NEXT_PUBLIC_SELLER_NAME: ${NEXT_PUBLIC_SELLER_NAME:-}
+        NEXT_PUBLIC_SELLER_DETAILS: ${NEXT_PUBLIC_SELLER_DETAILS:-}
+    container_name: feestate-web
+    restart: unless-stopped
+    ports:
+      # Loopback only: never reachable from outside, and not exposed past the firewall by Docker.
+      - "127.0.0.1:${FEESTATE_PORT:-18080}:8080"
+    labels:
+      com.feestate.managed: "true"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 100
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+  api:
+    image: feestate-api:${FEESTATE_TAG:-latest}
+    build:
+      context: ./server
+    container_name: feestate-api
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${FEESTATE_API_PORT:-18081}:8787"
+    labels:
+      com.feestate.managed: "true"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 160m
+    cpus: 0.5
+    pids_limit: 100
+    volumes:
+      - feestate-data:/data
+    environment:
+      PORT: "8787"
+      DATA_DIR: /data
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      LICENSE_SIGNING_SECRET: ${LICENSE_SIGNING_SECRET:-}
+      PRICE_PACK_CENTS: ${PRICE_PACK_CENTS:-3900}
+      PRICE_PORTFOLIO_CENTS: ${PRICE_PORTFOLIO_CENTS:-9900}
+      PRODUCTS_ON_SALE: ${PRODUCTS_ON_SALE:-pack}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      TRUST_PROXY: "1"
+      TOKEN_TTL_DAYS: ${TOKEN_TTL_DAYS:-90}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-https://feestate.com}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+volumes:
+  feestate-data:
+    name: feestate-data
