@@ -119,9 +119,12 @@ export function Checkout({ initialProduct, onClose }: { initialProduct: ProductI
       // The "pure" entry loads nothing from Stripe until loadStripe() is called, so pages
       // (and builds) without payments never contact js.stripe.com.
       const { loadStripe } = await import('@stripe/stripe-js/pure');
-      const stripe = await loadStripe(STRIPE_PUBLISHABLE_KEY);
+      // English everywhere, like the rest of the site: Stripe would otherwise follow the
+      // visitor's browser language for its fields, the Link button and error messages.
+      const stripe = await loadStripe(STRIPE_PUBLISHABLE_KEY, { locale: 'en' });
       if (!stripe || cancelled || !expressBox.current || !paymentBox.current) return;
       elements = stripe.elements({
+        locale: 'en',
         mode: 'payment',
         amount: amountOf(product),
         currency: 'usd',
