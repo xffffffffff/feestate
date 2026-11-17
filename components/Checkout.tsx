@@ -153,10 +153,11 @@ export function Checkout({ initialProduct, onClose }: { initialProduct: ProductI
         },
       });
       const express = elements.create('expressCheckout', {
-        buttonHeight: 44,
+        buttonHeight: 40, // Stripe's smallest allowed height
         emailRequired: true, // a wallet can supply the receipt address when the field is empty
-        // Side by side on one row; any further wallets go behind Stripe's own "more" button.
-        layout: { maxColumns: 3, maxRows: 1, overflow: 'auto' },
+        // Up to three side by side; every available button is shown (no "more" menu), wrapping
+        // onto further rows when there are more than three.
+        layout: { maxColumns: 3, overflow: 'never' },
       });
       express.on('ready', (e) => !cancelled && setHasExpress(Boolean(e.availablePaymentMethods)));
       express.on('confirm', (e) => void payRef.current(e.billingDetails?.email));
