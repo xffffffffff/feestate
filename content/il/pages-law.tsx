@@ -176,7 +176,7 @@ export const lawPage: ContentPage = {
       <h2 id="name">A note on the name</h2>
       <p>
         Illinois also passed a Junk Fee Ban Act aimed at businesses in general, such as hotels,
-        ticket sellers and restaurants, which is also due to take effect in January 2027. It is a
+        ticket sellers and restaurants, which also has a January 2027 start date. It is a
         different law. This page is about the rental fee section of the Landlord and Tenant Act.
       </p>
     </>
@@ -287,10 +287,10 @@ export const bannedPage: ContentPage = {
 
 export const applicationPage: ContentPage = {
   slug: 'application-fee',
-  title: 'Illinois Application Fee Cap 2027: $50 Limit and the Background Check Exception',
+  title: 'Illinois Rental Application Fee Cap 2027: $50 Limit and Background Check Exception',
   description:
     'From January 1, 2027 Illinois caps rental application fees at $50, background checks included. How the third-party background check exception and the 14-day receipt rule work.',
-  h1: 'The $50 application fee cap in Illinois',
+  h1: 'The $50 rental application fee cap in Illinois',
   lede: 'From January 1, 2027, an application fee, including any background check, may not be more than $50. There is one exception, and it comes with a 14-day deadline.',
   short: '$50 application fee cap',
   updated: UPDATED,

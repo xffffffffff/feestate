@@ -92,7 +92,7 @@ export default async function StateHome({ params }: Props) {
       </section>
 
       <section style={{ marginTop: 40 }}>
-        <h2>Templates and tools for more than one property</h2>
+        <h2>{products.length > 1 ? 'Templates and tools for more than one property' : 'Word documents from your fee list'}</h2>
         <ul className="link-cards">
           {products.map((p) => (
             <li key={p.slug}>
@@ -102,6 +102,24 @@ export default async function StateHome({ params }: Props) {
               </Link>
             </li>
           ))}
+        </ul>
+      </section>
+
+      <section style={{ marginTop: 40 }}>
+        <h2>Lease already signed, or a tenant has questioned a fee?</h2>
+        <ul className="link-cards">
+          <li>
+            <Link href={`/${state}/faq/#tenant-questioned-fee`}>
+              <strong>A tenant says a fee is not allowed</strong>
+              <span>What to check first: when the lease was entered into, what the fee pays for, and what is on the first page.</span>
+            </Link>
+          </li>
+          <li>
+            <Link href={`/${state}/faq/#existing-leases`}>
+              <strong>Leases signed before the law applies</strong>
+              <span>Which leases the section reaches, and what changes at renewal.</span>
+            </Link>
+          </li>
         </ul>
       </section>
 

@@ -1,7 +1,7 @@
 # FeeState — 给接手会话的说明
 
 按州做的房东收费规则自查站，首发伊利诺伊（765 ILCS 705/35，2027-01-01 生效）。
-Next.js 静态导出 + 一个只管支付与验权的小后端。代码已写完一、二阶段，**尚未部署上线**。
+Next.js 静态导出 + 一个只管支付与验权的小后端。代码已写完一、二阶段，**已部署上线**（用户告知，2026-11-17）。物业版（$99）上线时隐藏，见 `PLAN-v3.1.md` S15。
 
 先读这三份，再动手：
 
@@ -25,7 +25,7 @@ bash deploy/tests/run.sh  # 部署脚本桩测试
 
 - **不要在后台启动任何网站或服务**（`npm run preview`、`next dev`、后端都不行）。用户自己在终端跑 `npm run preview`，地址 `http://localhost:4173`。它直接读磁盘上的 `out/`，所以重新 `npm run build` 后刷新即可。连不上就请用户启动。
 - 用内置浏览器验证时，往 localStorage 写的测试数据用完要清掉（键名 `feestate:il:v1`、`feestate:il:portfolio:v1`、`feestate:licenses:v3`、`feestate:pending-order:v1`）。
-- 目录**还不是 git 仓库**，用户明确说过先不建。不要 `git init`、不要提交。
+- 已是 git 仓库（远端 `origin` 在 GitHub）。只在用户明确要求时提交或推送；不要切分支、不要改写历史。
 - **后端（`server/`）和部署脚本（`deploy/`）由 Codex 负责**。要改就按 `~/.claude` 记忆里的命令派给它，并划清它能动的文件；它的结果要自己跑测试、看 diff 后再采纳。
 - 本机没有 Docker、nginx、shellcheck；`ilga.gov` 从这里连不上（Codex 能连）。不要假装验证过。
 
@@ -54,7 +54,8 @@ bash deploy/tests/run.sh  # 部署脚本桩测试
 - 没有账号、没有密钥。付款邮箱是唯一身份；换设备用 Resend 发的一次性链接找回。
 - 价格以后端为准，前端只传商品 id。
 - 本地预览靠 `.env.local` 的 `NEXT_PUBLIC_UNLOCK_ALL=1` 打开付费工具，线上不会有这个变量。
-- 真实 Stripe 支付和 Resend 发信**从未实测**（没有密钥）。
+- 真实 Stripe 支付与 Resend 发信：用户告知 2026-11-17 已在线上走通（本仓库没有测试记录，会话里也没有亲自验证）。
+- 销售税：**暂不代收**（用户决定，2026-11-17：外国卖家在美国要有 nexus 才有代收义务，现阶段销量远未到各州经济 nexus 门槛）。代码里没有计税逻辑，结账页「Tax: None added at checkout」与条款「we do not add tax at checkout」保持不变，不要改。将来要接时按 `docs/stripe-tax-plan-2026-11-17.md`（$39 含税价）实施。注意伊利诺伊门槛是年销售 $100k **或 200 笔**，按笔数会比按金额早到。
 
 ## 界面约定
 
@@ -68,4 +69,4 @@ bash deploy/tests/run.sh  # 部署脚本桩测试
 
 ## 还开着的事
 
-见 `PLAN-v3.1.md` 附录 C。最近的阻塞项：建仓库并上服务器跑 `deploy/install.sh --check`；拿 Stripe 与 Resend 测试密钥把支付链路走通；人工通读法条与律师审核；销售条款（`app/terms/page.tsx`）未经律师审阅。
+见 `PLAN-v3.1.md` 附录 C。网站已部署。2026-11-17 合作律师（**非伊利诺伊执照**）通读了已颁布文本，并审核了规则与结果文案、第一页与文档模板、芝加哥与 Cook County 条款、销售条款与隐私页，未提出修改；方法页与每页署名据此显示（`content/il/changelog.ts` 的 `REVIEW_STEPS`）。伊利诺伊执照律师审核仍未做，署名不得写成「Illinois attorney」。

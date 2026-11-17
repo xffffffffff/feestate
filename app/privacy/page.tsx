@@ -55,8 +55,8 @@ export default function Privacy() {
             <li>
               <strong>Feedback and waitlist forms.</strong>{' '}
               {FEEDBACK_URL || WAITLIST_URL
-                ? 'These open on a third-party form service. They start empty: nothing from your fee list is filled in or attached. The form service receives only what you type into it.'
-                : 'There are none on the site right now. If we add them, they will open on a third-party form service, start empty, and receive only what you type into them.'}
+                ? 'These open on a third-party form service. They start empty: we do not fill in or attach anything from your fee list. The form service handles what you type, and the technical data of your visit to its site, under its own privacy policy.'
+                : 'There are none on the site right now. If we add them, they will open on a third-party form service and start empty: we will not fill in or attach anything from your fee list. The form service will handle what you type, and the technical data of your visit to its site, under its own privacy policy.'}
             </li>
             <li>
               <strong>Payments.</strong>{' '}
@@ -67,7 +67,7 @@ export default function Privacy() {
             <li>
               <strong>Email alerts.</strong>{' '}
               {ALERTS_URL
-                ? 'The “email me when the rules change” form opens on a third-party email service and receives only the address you type.'
+                ? 'The “email me when the rules change” form opens on a third-party email service. We do not send it your fee list. The service handles the address you type, and the technical data of your visit to its site, under its own privacy policy.'
                 : 'There is no email sign-up on the site right now.'}
             </li>
             <li>
@@ -97,7 +97,7 @@ export default function Privacy() {
           <h2>Changes</h2>
           <p>
             If the data flows above change, this page changes first, with the date. Last updated
-            November 16, 2026.
+            November 17, 2026.
           </p>
         </article>
       </main>

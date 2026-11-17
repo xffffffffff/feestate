@@ -55,13 +55,19 @@ export interface FirstPageOptions {
   pageOrder: PageOrder;
   includeOptional: boolean;
   includeAck: boolean;
+  /**
+   * The landlord confirmed the lease has no non-optional fees. Only used while the fee list has
+   * none: the page then says so instead of leaving a placeholder. An empty list alone is never
+   * read as "no fees".
+   */
+  noNonOptionalFees: boolean;
 }
 
 export function emptyParty(): PartyInfo {
   return { landlord: '', tenants: '', address: '', unit: '', leaseStart: '', leaseEnd: '', monthlyRent: null };
 }
 export function emptyFirstPageOptions(): FirstPageOptions {
-  return { pageOrder: 'undecided', includeOptional: false, includeAck: true };
+  return { pageOrder: 'undecided', includeOptional: false, includeAck: true, noNonOptionalFees: false };
 }
 
 /** What the document says about where it sits relative to the Summary of Rights for Safer Homes. */
@@ -170,7 +176,9 @@ export function firstPageIssues(args: {
 }): string[] {
   const { groups, utilities, options } = args;
   const issues: string[] = [];
-  if (groups.nonOptional.length === 0) issues.push('No non-optional fees are listed. If the lease has none, say so; otherwise add them in the fee checker.');
+  if (groups.nonOptional.length === 0 && !options.noNonOptionalFees) {
+    issues.push('No non-optional fees are listed. If the lease has none, confirm that above; otherwise add them in the fee checker.');
+  }
   issues.push(...feeListIssues({ groups, utilities }));
   if (options.pageOrder === 'undecided') {
     issues.push('Page order not chosen: decide how this page sits with the Summary of Rights for Safer Homes.');
@@ -214,7 +222,12 @@ export function buildFirstPage(args: {
 
   if (groups.nonOptional.length === 0) {
     blocks.push({ t: 'h', text: 'Non-optional fees' });
-    blocks.push({ t: 'p', text: '[List every non-optional fee here, or state that there are none.]' });
+    blocks.push({
+      t: 'p',
+      text: options.noNonOptionalFees
+        ? 'There are no non-optional fees under this lease.'
+        : '[List every non-optional fee here, or state that there are none.]',
+    });
   }
   if (oneTime.length) {
     blocks.push({ t: 'h', text: 'One-time non-optional fees' });

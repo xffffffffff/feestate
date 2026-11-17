@@ -105,6 +105,32 @@ const FAQS: Faq[] = [
     ),
   },
   {
+    id: 'tenant-questioned-fee',
+    q: 'A tenant says a fee in my lease is not allowed. What should I check?',
+    short: 'Start with when the lease was entered into.',
+    a: (
+      <>
+        <strong>1. When the lease agreement was entered into.</strong> Section 35 reaches lease
+        agreements entered into after January 1, 2027, and not dwelling units in owner-occupied
+        premises containing six or fewer units. If this lease was entered into earlier, the section
+        does not apply to it, although other laws may. <Cite>§35(e)</Cite>{' '}
+        <strong>2. What the fee pays for.</strong> If it pays for one of the ten items in (c)(2)–(11),
+        the section prohibits it; an application fee is limited by (c)(1). The name does not decide
+        this. <Cite>§35(c), (e)</Cite>{' '}
+        <strong>3. Whether a non-optional fee is on the first page.</strong> A tenant is not liable
+        for a non-optional fee that is not stated on the first page of the lease.{' '}
+        <Cite>§35(b)</Cite>{' '}
+        <strong>4. What the tenant can do.</strong> A person who claims a violation can bring a civil
+        action; a court can award injunctive relief, monetary relief, attorney’s fees and costs.{' '}
+        <Cite>§35(f)</Cite> Section 35 does not say that a disclosure given later fixes a lease
+        already in place. Changing your template helps future leases; for this one, talk to an
+        Illinois landlord-tenant attorney before you respond. You can run the{' '}
+        <Link href="/il/#checker">fee checker</Link> with this lease’s answers to see how each fee
+        is classified.
+      </>
+    ),
+  },
+  {
     id: 'renewal-fee',
     q: 'Can I still charge a lease renewal fee?',
     short: 'No.',
@@ -213,10 +239,10 @@ export const faqPage: ContentPage = {
 
 export const methodologyPage: ContentPage = {
   slug: 'methodology',
-  title: 'Methodology, Sources and Changelog — Illinois Fee Checker',
+  title: 'How the Illinois Landlord Fee Checker Works: Sources, Review and Changelog',
   description:
     'How the Illinois landlord fee checker reaches its results: sources, the five result states, what is not covered, the review status, and the rules changelog.',
-  h1: 'How the Illinois fee checker works',
+  h1: 'How the Illinois landlord fee checker works',
   lede: 'Every result traces back to a subsection of 765 ILCS 705/35. This page lists the sources, explains how results are reached, says what the tool does not cover, and logs each change to the rules.',
   short: 'Methodology and changelog',
   updated: UPDATED,

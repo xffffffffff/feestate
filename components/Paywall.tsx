@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { BuyLink } from '@/components/CheckoutHost';
 import { useEntitlement } from '@/lib/entitlements';
-import { onSale, PRODUCTS, UNLOCK_ALL, WAITLIST_URL, type ProductId } from '@/lib/site';
+import { onSale, PRODUCTS, STATES, UNLOCK_ALL, WAITLIST_URL, type ProductId } from '@/lib/site';
 
 export function BuyBox({ product, includes }: { product: ProductId; includes: string[] }) {
   const p = PRODUCTS[product];
@@ -24,20 +25,24 @@ export function BuyBox({ product, includes }: { product: ProductId; includes: st
       </ul>
       <div className="btn-row">
         {selling ? (
-          <Link className="btn" href={`/checkout/?product=${product}`}>
+          <BuyLink className="btn" product={product}>
             Buy for ${p.price}
-          </Link>
+          </BuyLink>
         ) : (
+          // Not on sale: point to what can be done now, not to a checkout that cannot take money.
           <>
             <span className="badge unknown">Not on sale yet</span>
-            <Link className="btn secondary" href={`/checkout/?product=${product}`}>
-              Preview the checkout
-            </Link>
             {WAITLIST_URL ? (
-              <a className="btn secondary" href={WAITLIST_URL} target="_blank" rel="noopener noreferrer">
-                Join the waitlist
+              <a className="btn" href={WAITLIST_URL} target="_blank" rel="noopener noreferrer">
+                Tell me when it goes on sale
               </a>
             ) : null}
+            <a className={WAITLIST_URL ? 'btn secondary' : 'btn'} href="#example">
+              See a complete example
+            </a>
+            <Link className="btn secondary" href={`/${STATES[0]!.slug}/#checker`}>
+              Use the free fee checker
+            </Link>
           </>
         )}
         <Link className="btn ghost" href="/unlock/">

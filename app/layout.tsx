@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import Script from 'next/script';
 import { ANALYTICS_DOMAIN, ANALYTICS_SRC, API_BASE, BRAND, SITE_URL, STRIPE_PUBLISHABLE_KEY } from '@/lib/site';
+import { CheckoutHost } from '@/components/CheckoutHost';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -60,6 +61,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         {children}
+        {/* The checkout dialog, opened over whatever page the visitor is on. */}
+        <CheckoutHost />
         {ANALYTICS_SRC ? (
           <Script src={ANALYTICS_SRC} data-domain={ANALYTICS_DOMAIN || undefined} strategy="afterInteractive" />
         ) : null}

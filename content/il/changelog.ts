@@ -60,8 +60,11 @@ export interface ReviewStep {
   /** ISO date when done; omit while pending. */
   date?: string;
   note: string;
-  /** Who did it. The byline on every page is worked out from these. */
-  by: 'ai' | 'person' | 'attorney';
+  /**
+   * Who did it. The byline on every page is worked out from these.
+   * 'attorney': an attorney not licensed in Illinois. 'attorney_il': licensed in Illinois.
+   */
+  by: 'ai' | 'person' | 'attorney' | 'attorney_il';
 }
 
 // IMPORTANT: only mark a step "done" when it has actually happened.
@@ -96,15 +99,23 @@ export const REVIEW_STEPS: ReviewStep[] = [
   },
   {
     step: 'Line-by-line read of the enrolled Public Act PDF by a person',
-    state: 'pending',
+    state: 'done',
+    date: '2026-11-17',
     by: 'person',
-    note: 'A page check is not the same as reading the full enrolled text. Scheduled before launch.',
+    note: 'Read by the reviewing attorney (next step) as part of the review.',
   },
   {
-    step: 'Review by an Illinois landlord-tenant attorney',
-    state: 'pending',
+    step: 'Review by an attorney (not licensed in Illinois)',
+    state: 'done',
+    date: '2026-11-17',
     by: 'attorney',
-    note: 'Requested for the rules, the result wording, and the first-page conflict.',
+    note: 'Covered the rules and result wording, the first-page placement and the document templates, the Chicago and Cook County items, and the terms of sale and privacy page. No changes were requested.',
+  },
+  {
+    step: 'Review by an Illinois-licensed landlord-tenant attorney',
+    state: 'pending',
+    by: 'attorney_il',
+    note: 'Not done. The review above was by an attorney not licensed in Illinois.',
   },
 ];
 
@@ -114,7 +125,12 @@ export const REVIEW_STEPS: ReviewStep[] = [
  */
 export function reviewScope(steps: ReviewStep[] = REVIEW_STEPS): string {
   const done = (by: ReviewStep['by']) => steps.some((s) => s.by === by && s.state === 'done');
-  if (done('attorney')) return 'Reviewed by an Illinois attorney';
+  if (done('attorney_il')) return 'Reviewed by an Illinois attorney';
+  if (done('attorney')) {
+    return done('person')
+      ? 'Read in full against the statute and reviewed by an attorney (not licensed in Illinois)'
+      : 'Reviewed by an attorney (not licensed in Illinois)';
+  }
   if (done('person')) return 'Checked against the statute by a person · not yet reviewed by an attorney';
   if (done('ai')) return 'Checked against the statute with AI assistance · not yet read in full by a person or reviewed by an attorney';
   return 'Not yet checked against the statute';

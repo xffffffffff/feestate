@@ -54,13 +54,17 @@ export function IntakeForm({
         value={intake.ownerOccupied}
         onChange={(ownerOccupied) => onChange({ ownerOccupied })}
       />
-      <YesNo
-        name={`${idPrefix}-units`}
-        legend="Does the building have six or fewer units?"
-        hint="Owner-occupied buildings with six or fewer units are exempt. Both conditions have to be true."
-        value={intake.sixOrFewerUnits}
-        onChange={(sixOrFewerUnits) => onChange({ sixOrFewerUnits })}
-      />
+      {/* The exemption needs both conditions: if the owner does not live there, the unit count
+          cannot change the answer, so it is not asked. */}
+      {intake.ownerOccupied !== false ? (
+        <YesNo
+          name={`${idPrefix}-units`}
+          legend="Does the building have six or fewer units?"
+          hint="Owner-occupied buildings with six or fewer units are exempt. Both conditions have to be true."
+          value={intake.sixOrFewerUnits}
+          onChange={(sixOrFewerUnits) => onChange({ sixOrFewerUnits })}
+        />
+      ) : null}
 
       <Choices<LeaseTiming>
         name={`${idPrefix}-timing`}

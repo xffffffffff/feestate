@@ -2,7 +2,7 @@
 
 按州做的房东收费规则自查工具。首发州：伊利诺伊（HB 3564 / 765 ILCS 705/35，2027-01-01 生效）。方案见 `PLAN-v3.1.md`。
 
-Next.js 静态导出（`output: 'export'`），没有后端：检查器、Listing 检查、第一页草稿全部在浏览器里运行，费用清单只存在浏览器 localStorage。
+Next.js 静态导出（`output: 'export'`）。只有支付与验权走一个小后端（`server/`）；检查器、Listing 检查、文档生成全部在浏览器里运行，费用清单只存在浏览器 localStorage。
 
 ## 本地开发
 
@@ -48,7 +48,7 @@ Node 版本见 `.nvmrc`（26）。
 |---|---|
 | `/il/first-page-disclosure/` | 第一页披露**正式版生成器**：当事人与房屋信息、费用分组与合计、公用事业声明、可选费用单列、签收栏、页序选择。免费可打印；Word 版在个人包里 |
 | `/il/landlord-pack/` | $39 个人包：第一页披露 Word 版、租约费用附件、披露文案包、芝加哥与 Cook County 要点卡，全部按用户的费用清单填好 |
-| `/il/portfolio/` | $99 物业版：多物业工作台、跨物业问题汇总、一份费用清单套用到多处、待办追踪、CSV 审查记录、项目文件导出导入 |
+| `/il/portfolio/` | **（上线时隐藏，页面不构建，见 PLAN S15）** $99 物业版：多物业工作台、跨物业问题汇总、一份费用清单套用到多处、待办追踪、CSV 审查记录、项目文件导出导入 |
 | `/il/chicago-rlto/`、`/il/cook-county-rtlo/` | 地方叠加页，由 `rules/il/local.json` 生成 |
 | `/il/<逐项 slug>/` | (c)(2)–(11) 十个逐项页，由规则 JSON 加 `content/il/items-data.ts` 生成 |
 | `/il/compliance-checklist/`、`/il/tenants/` | 可打印清单、租客页 |
@@ -62,7 +62,7 @@ Node 版本见 `.nvmrc`（26）。
 **付费与验权（后端验权 + 邮箱找回）**
 
 - 契约在 `docs/payments-api.md`（v2），前后端都以它为准。后端在 `server/`（Node、SQLite、Stripe、Resend，由 Codex 实现），前端是 `components/Checkout.tsx`、`lib/payments.ts`、`lib/entitlements.ts`。`tests/contract.test.ts` 让前端客户端直接对着后端跑（Stripe 和发信用替身），两边对契约的理解不一致时这里会红。
-- 结账页 `/checkout/?product=pack|portfolio`：左栏选方案、填邮箱、选支付方式，右栏是金额明细、条款和支付按钮。版式参照 X 订阅结账页，文案和品牌是我们自己的。
+- 结账是**盖在当前页上的弹窗**（`components/CheckoutHost.tsx`，挂在全站布局里）：购买按钮调用 `openCheckout()`，或在任何页面地址后加 `?buy=pack`；旧地址 `/checkout/?product=pack` 会跳到个人包页并打开弹窗。物业版隐藏期间只有一个方案，不显示方案选择。弹窗内：左栏选方案、填邮箱、选支付方式，右栏是金额明细、条款和支付按钮。版式参照 X 订阅结账页，文案和品牌是我们自己的。
 - **展示哪些支付方式完全由 Stripe 决定**：钱包按钮按买家设备是否支持显示，其余方式按 Stripe 后台为该金额、币种、国家启用的显示。前端代码里不出现任何支付方式的名字；要增减支付方式，在 Stripe 后台开关，不用改代码、不用重新发布。卡号只进 Stripe 的输入框，不经过本站表单和服务器。
 - **付款后本浏览器立即解锁**，买家不需要输入或保管任何东西。没有账号、没有密码、没有密钥。
 - **换浏览器或设备**：在 `/unlock/`（Restore a purchase）输入付款邮箱，服务器经 Resend 发一封带一次性链接的邮件（30 分钟有效、只能用一次），点开即解锁。无论邮箱下有没有购买，接口回答都一样，不泄露谁买过。
@@ -79,11 +79,11 @@ Node 版本见 `.nvmrc`（26）。
 
 本地预览用 `.env.local` 里的 `NEXT_PUBLIC_UNLOCK_ALL=1` 打开全部付费工具；这个变量不会进 Docker 构建。
 
-**尚未验证**：没有 Stripe 和 Resend 的密钥，真实的 Stripe 输入框、钱包按钮、3D 验证、跳转类支付、webhook 签名，以及 Resend 的真实投递都没跑过。已验证的是：无密钥时的结账页版式、令牌与找回链接逻辑的单元测试、后端自己的 35 项测试，以及前端客户端对后端的 8 项契约测试。
+**线上状态**：用户告知 2026-11-17 网站已部署，真实 Stripe 支付与 Resend 发信已在线上走通（本仓库没有记录具体测试项）。本地自动化测试：后端 40 项、前后端契约 8 项（含在前端 147 项内）。物业版上线时隐藏：`lib/site.ts` 的 `PRODUCTS.portfolio.live = false`，后端 `PRODUCTS_ON_SALE` 默认只卖 `pack`。
 
 **安全与部署**：页面带 CSP（`app/layout.tsx` 生成 `<meta>`，按环境变量里的分析脚本域名放行）；容器加 `X-Frame-Options`；宿主机可选开启真实客户端 IP 与 Authenticated Origin Pulls（见 `deploy/README.md`）；`.github/workflows/ci.yml` 跑测试、类型检查、构建、部署脚本测试和 shellcheck。
 
-**法条二次核对**：2026-11-15 由 Codex 对照 ILGA 已颁布 PDF 复核，改正了 5 处（见 `content/il/changelog.ts` 的 2026-11-15.2）。这不等于人工通读和律师审核，那两项仍未完成。
+**法条二次核对**：2026-11-15 由 Codex 对照 ILGA 已颁布 PDF 复核，改正了 5 处（见 `content/il/changelog.ts` 的 2026-11-15.2）。2026-11-17 合作律师（非伊利诺伊执照）通读了已颁布文本，并审核了规则与结果文案、第一页与文档模板、芝加哥与 Cook County 条款、销售条款与隐私页，未提出修改。伊利诺伊执照律师审核尚未做。
 
 ## 改规则时
 
@@ -103,8 +103,10 @@ Node 版本见 `.nvmrc`（26）。
 
 构建期变量见 `.env.example`。`NEXT_PUBLIC_*` 会进入客户端包，只放公开值。分析脚本、反馈表单、候补名单的地址留空时，对应脚本和按钮不会出现，隐私页文案也会随之变化。
 
-## 上线前必须由人完成（代码替代不了）
+## 人工审核状态
 
-- 通读 ILGA 成文 PDF 全文，逐条核对 `rules/il/rules.json` 与内容页；完成后把 `content/il/changelog.ts` 里对应步骤改为 `done`。
-- 律师审核（规则库、结果文案、第一页冲突）。
-- 隐私页与实际数据流核对（接入分析或表单之后）。
+审核状态只记在 `content/il/changelog.ts` 的 `REVIEW_STEPS`，方法页的表格和每页署名都从这里生成。只有真的做过才能标 `done`。
+
+- 已完成（2026-11-17）：对照已颁布文本的人工通读；合作律师（非伊利诺伊执照）审核规则、结果文案、文档、地方条款、销售条款与隐私页。
+- 未做：伊利诺伊执照律师审核。做了之后把对应步骤（`by: 'attorney_il'`）标 `done`，署名才会写 "Reviewed by an Illinois attorney"。
+- 以后改规则、改条款，或接入新的分析脚本、表单，要重新请人看相应部分。

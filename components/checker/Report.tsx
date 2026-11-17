@@ -1,5 +1,7 @@
 'use client';
 
+import { useRef } from 'react';
+import { printOnly } from '@/lib/printOnly';
 import Link from 'next/link';
 import {
   buildReportText,
@@ -17,7 +19,8 @@ import {
 } from '@/engine';
 import { CopyButton, StatusBadge } from '@/components/ui/bits';
 import { track } from '@/lib/analytics';
-import { FEEDBACK_URL, WAITLIST_URL } from '@/lib/site';
+import { ALERTS_URL, FEEDBACK_URL, onSale, PRODUCTS, WAITLIST_URL } from '@/lib/site';
+import { useEntitlement } from '@/lib/entitlements';
 
 const TILE_LABEL: Record<Status, string> = {
   prohibited: 'Prohibited — remove',
@@ -62,8 +65,12 @@ export function Report({
     .filter((r) => r.disclosureText && (r.status === 'disclose' || r.status === 'clear'))
     .map((r) => r.disclosureText as string);
 
+  const reportRef = useRef<HTMLElement>(null);
+  const pack = useEntitlement('pack');
+  const packInfo = PRODUCTS.pack;
+
   return (
-    <section aria-labelledby="report-title">
+    <section aria-labelledby="report-title" ref={reportRef}>
       <div className="card">
         <p className="only-print small muted">
           FeeState · {rs.meta.stateName} rental fee check · generated {longDate(today())}
@@ -109,7 +116,8 @@ export function Report({
             className="btn secondary"
             onClick={() => {
               track('report_printed');
-              window.print();
+              // Only the report: not the hero, the explanations or the product boxes around it.
+              printOnly(reportRef.current);
             }}
           >
             Print or save as PDF
@@ -225,7 +233,7 @@ export function Report({
           <li>
             <Link href={`/${slug}/first-page-disclosure/#tool`}>
               <strong>Generate the first-page fee disclosure</strong>
-              <span>A printable page built from the fees above, with your choice of page order.</span>
+              <span>A free printable page built from the fees above.</span>
             </Link>
           </li>
           <li>
@@ -234,9 +242,33 @@ export function Report({
               <span>All eleven items in (c), and what the law leaves alone.</span>
             </Link>
           </li>
+          {/* The paid step that follows from this report: the same fee list as editable documents. */}
+          {packInfo.live ? (
+            <li>
+              <Link href={`/${slug}/${packInfo.path}/${pack.unlocked ? '' : '#example'}`}>
+                <strong>
+                  {pack.unlocked
+                    ? 'Open your Word documents'
+                    : onSale()
+                      ? `Turn this list into Word documents ($${packInfo.price})`
+                      : 'See the Word documents built from a fee list'}
+                </strong>
+                <span>
+                  {pack.unlocked
+                    ? 'First-page disclosure, lease fee addendum and wording pack, filled in from the fees above.'
+                    : 'First-page disclosure, lease fee addendum and disclosure wording, filled in from the fees above. See a complete example first.'}
+                </span>
+              </Link>
+            </li>
+          ) : null}
         </ul>
-        {WAITLIST_URL || FEEDBACK_URL ? (
+        {WAITLIST_URL || FEEDBACK_URL || ALERTS_URL ? (
           <div className="btn-row" style={{ marginTop: 18 }}>
+            {ALERTS_URL ? (
+              <a className="btn secondary" href={ALERTS_URL} target="_blank" rel="noopener noreferrer">
+                Email me when the rules change
+              </a>
+            ) : null}
             {WAITLIST_URL ? (
               <a className="btn secondary" href={WAITLIST_URL} target="_blank" rel="noopener noreferrer">
                 Managing many units? Join the portfolio waitlist

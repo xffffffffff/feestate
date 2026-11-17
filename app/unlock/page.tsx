@@ -22,6 +22,11 @@ export default function Unlock() {
             used at checkout and we will send a one-time link that unlocks this one. No account, no
             password. Nothing about your fee list is sent.
           </p>
+          <p className="hint">
+            Restoring brings back your purchase, not your data. Your fee list and the documents you
+            made are stored only in the browser where you made them, so they do not come across: enter
+            the fees again here. Clearing this browser’s site data removes them too.
+          </p>
         </header>
         <UnlockForm />
       </main>

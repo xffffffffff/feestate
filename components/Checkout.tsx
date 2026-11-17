@@ -8,7 +8,7 @@ import { saveGrant } from '@/lib/entitlements';
 import { ApiError, completeCheckout, createIntent, getConfig, NetworkError, type Paid, type ServerConfig } from '@/lib/payments';
 import { isEmail } from '@/lib/license';
 import { clearPendingOrder, readPendingOrder, rememberPendingOrder, type PendingOrder } from '@/lib/pendingOrder';
-import { LIVE_PRODUCT_IDS, PRODUCTS, STATES, STRIPE_PUBLISHABLE_KEY, SUPPORT_EMAIL, type ProductId } from '@/lib/site';
+import { LIVE_PRODUCT_IDS, PRODUCTS, SELLER_NAME, STATES, STRIPE_PUBLISHABLE_KEY, SUPPORT_EMAIL, type ProductId } from '@/lib/site';
 
 const usd = (cents: number, decimals = false) =>
   `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: decimals ? 2 : 0, maximumFractionDigits: 2 })}`;
@@ -18,9 +18,13 @@ const FONT = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helv
 /** 'unlocking': the payment went through but the purchase is not unlocked yet. Never pay again from here. */
 type Phase = 'idle' | 'paying' | 'unlocking' | 'done';
 
-export function Checkout() {
+/**
+ * The payment sheet, shown as a dialog over the page the visitor is on (see CheckoutHost).
+ * `onClose` is refused while a payment is being made, so it cannot be interrupted half way.
+ */
+export function Checkout({ initialProduct, onClose }: { initialProduct: ProductId; onClose: () => void }) {
   const slug = STATES[0]!.slug;
-  const [product, setProduct] = useState<ProductId>('pack');
+  const [product, setProduct] = useState<ProductId>(initialProduct);
   const [email, setEmail] = useState('');
   const [config, setConfig] = useState<ServerConfig | null>(null);
   const [configState, setConfigState] = useState<'loading' | 'ok' | 'unreachable'>('loading');
@@ -42,12 +46,34 @@ export function Checkout() {
   const paymentBox = useRef<HTMLDivElement>(null);
   const emailInput = useRef<HTMLInputElement>(null);
 
-  // ?product=<id> preselects a plan; only products on sale can be chosen.
   useEffect(() => {
-    const wanted = new URLSearchParams(window.location.search).get('product');
-    if (wanted && (LIVE_PRODUCT_IDS as string[]).includes(wanted)) setProduct(wanted as ProductId);
     track('checkout_started');
   }, []);
+
+  // Dialog behaviour: the page behind does not scroll, Escape closes, focus goes into the sheet
+  // and back to where it was on close.
+  const panelRef = useRef<HTMLDivElement>(null);
+  const phaseRef = useRef<Phase>('idle');
+  phaseRef.current = phase;
+  const close = useCallback(() => {
+    if (phaseRef.current === 'paying') return;
+    onClose();
+  }, [onClose]);
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    panelRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = overflow;
+      before?.focus?.();
+    };
+  }, [close]);
 
   useEffect(() => {
     let alive = true;
@@ -218,18 +244,20 @@ export function Checkout() {
 
   return (
     <div className="co-backdrop">
-      <div className="co-panel" role="dialog" aria-modal="false" aria-labelledby="co-title">
+      <div className="co-panel" role="dialog" aria-modal="true" aria-labelledby="co-title" ref={panelRef} tabIndex={-1}>
         {/* ---------------- left: plan and payment ---------------- */}
         <div className="co-left">
           <div className="co-titlebar">
-            <button type="button" className="co-back" aria-label="Back" onClick={() => (window.history.length > 1 ? window.history.back() : (window.location.href = `/${slug}/`))}>
+            <button type="button" className="co-back" aria-label="Close checkout" disabled={phase === 'paying'} onClick={close}>
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
                 <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </button>
-            <h1 id="co-title">Choose your plan</h1>
+            <h1 id="co-title">{LIVE_PRODUCT_IDS.length > 1 ? 'Choose your plan' : 'Complete your purchase'}</h1>
           </div>
 
+          {/* A choice only when there is something to choose; the product is named on the right. */}
+          {LIVE_PRODUCT_IDS.length > 1 ? (
           <div className="co-plans" role="radiogroup" aria-label="Plan">
             {LIVE_PRODUCT_IDS.map((id) => {
               const p = PRODUCTS[id];
@@ -253,6 +281,7 @@ export function Checkout() {
               );
             })}
           </div>
+          ) : null}
 
           <div className="co-field">
             <label htmlFor="co-email">Email</label>
@@ -336,7 +365,17 @@ export function Checkout() {
               <p className="co-product">Payment received</p>
               <p className="co-amount">{info.name} is unlocked</p>
               <p className="co-note">You can use it right away in this browser. There is nothing to enter and nothing to keep.</p>
-              <Link className="co-pay" href={`/${slug}/${info.path}/`}>
+              <Link
+                className="co-pay"
+                href={`/${slug}/${info.path}/`}
+                onClick={(e) => {
+                  // Already on the product page: just close the sheet; the page unlocks by itself.
+                  if (window.location.pathname === `/${slug}/${info.path}/`) {
+                    e.preventDefault();
+                    onClose();
+                  }
+                }}
+              >
                 Open {info.name}
               </Link>
 
@@ -380,6 +419,21 @@ export function Checkout() {
                 </div>
               </dl>
               <p className="co-sub">No subscription and no renewal. You pay once.</p>
+              {/* Who is selling, and how to reach them, before the buyer pays. */}
+              <p className="co-sub co-seller">
+                Sold by {SELLER_NAME}, a company based in the United Kingdom.{' '}
+                {SUPPORT_EMAIL ? (
+                  <>
+                    Questions before you buy: <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
+                  </>
+                ) : (
+                  <>
+                    Contact details are in the <Link href="/terms/#seller">Terms of Sale</Link>.
+                  </>
+                )}{' '}
+                Refunds are given only for a duplicate charge, or if a fault on our side stops the tools working and we cannot fix it in reasonable time; see{' '}
+                <Link href="/terms/#refunds">refunds</Link>.
+              </p>
 
               <div className="co-spacer" />
 

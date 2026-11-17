@@ -196,8 +196,11 @@ export function DocPreview({ doc, limit, onePage = doc.id === 'first-page' }: { 
               </div>
             );
           case 'table':
+            // The wrapper lets a table scroll sideways on a phone instead of squeezing the amounts;
+            // it has no effect in print or in the Word file.
             return (
-              <table key={i}>
+              <div key={i} className="doc-table-scroll">
+              <table>
                 <thead>
                   <tr>
                     {b.head.map((h, ci) => (
@@ -230,6 +233,7 @@ export function DocPreview({ doc, limit, onePage = doc.id === 'first-page' }: { 
                   </tfoot>
                 ) : null}
               </table>
+              </div>
             );
           case 'sign':
             return (

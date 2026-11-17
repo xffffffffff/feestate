@@ -3,10 +3,7 @@
 import Link from 'next/link';
 import {
   buildFirstPage,
-  emptyFee,
   firstPageIssues,
-  groupFees,
-  type FeeGroups,
   type FirstPageOptions,
   type PageOrder,
   type PartyInfo,
@@ -14,6 +11,7 @@ import {
 } from '@/engine';
 import type { FirstPagePolicy } from '@/rules/il/firstPagePolicy';
 import { DocPreview } from '@/components/DocPreview';
+import { EXAMPLE_GROUPS, EXAMPLE_PARTY, EXAMPLE_UTILITIES } from '@/components/docs/examples';
 import { Gate } from '@/components/Paywall';
 import { DownloadWordButton } from '@/components/docs/DocActions';
 import { useDocs } from '@/components/docs/useDocs';
@@ -82,26 +80,7 @@ export function PartyFields({ value, onChange }: { value: PartyInfo; onChange: (
   );
 }
 
-// Shown, clearly marked, while the visitor has no fee list of their own.
-const EXAMPLE_FEES = [
-  { ...emptyFee('ex1'), name: 'Move-in fee', amount: 350, frequency: 'one_time' as const, optional: false },
-  { ...emptyFee('ex2'), name: 'Key and fob fee', amount: 75, frequency: 'one_time' as const, optional: false },
-  { ...emptyFee('ex3'), name: 'Pet fee', amount: 35, frequency: 'monthly' as const, optional: false },
-  { ...emptyFee('ex4'), name: 'Trash and recycling', amount: 20, frequency: 'monthly' as const, optional: false },
-  { ...emptyFee('ex5'), name: 'Late fee', amount: 50, frequency: 'per_occurrence' as const, optional: false },
-  { ...emptyFee('ex6'), name: 'Garage parking', amount: 150, frequency: 'monthly' as const, optional: true },
-];
-const EXAMPLE_GROUPS: FeeGroups = groupFees(EXAMPLE_FEES, []);
-const EXAMPLE_PARTY: PartyInfo = {
-  landlord: 'Example Property Management LLC',
-  tenants: 'Jordan Lee and Sam Rivera',
-  address: '100 Example Avenue, Springfield, IL',
-  unit: '3A',
-  leaseStart: 'February 1, 2027',
-  leaseEnd: 'January 31, 2028',
-  monthlyRent: 1450,
-};
-const EXAMPLE_UTILITIES: UtilitiesInfo = { mode: 'some', included: 'water, sewer', tenantPays: 'electric, gas, internet' };
+// Example data, shown clearly marked while the visitor has no fee list of their own: ./docs/examples.ts
 
 export function FirstPageGenerator({ slug, policy }: { slug: string; policy: FirstPagePolicy }) {
   const { rs, state, setState, loaded, groups } = useDocs(slug);
@@ -114,12 +93,13 @@ export function FirstPageGenerator({ slug, policy }: { slug: string; policy: Fir
   const doc = buildFirstPage({ party, groups, utilities, options, rs, markDraft: policy.markDraft });
   const issues = firstPageIssues({ groups, utilities, options });
   // Nothing of the visitor's own to show yet: preview an example instead of an empty page.
-  const showExample = loaded && groups.nonOptional.length === 0 && groups.optional.length === 0;
+  const confirmedNone = groups.nonOptional.length === 0 && options.noNonOptionalFees;
+  const showExample = loaded && groups.nonOptional.length === 0 && groups.optional.length === 0 && !confirmedNone;
   const exampleDoc = buildFirstPage({
     party: EXAMPLE_PARTY,
     groups: EXAMPLE_GROUPS,
     utilities: EXAMPLE_UTILITIES,
-    options: { pageOrder: options.pageOrder, includeOptional: true, includeAck: true },
+    options: { pageOrder: options.pageOrder, includeOptional: true, includeAck: true, noNonOptionalFees: false },
     rs,
     watermark: 'EXAMPLE',
   });
@@ -136,9 +116,24 @@ export function FirstPageGenerator({ slug, policy }: { slug: string; policy: Fir
         {!loaded ? (
           <p className="muted">Looking for a saved fee list…</p>
         ) : groups.nonOptional.length === 0 ? (
-          <p>
-            No non-optional fees yet. <Link href={`/${slug}/#checker`}>Run the fee checker</Link> first: this page is built from that list.
-          </p>
+          <>
+            <p>
+              No non-optional fees in your fee list. <Link href={`/${slug}/#checker`}>Run the fee checker</Link> first if you
+              have not: this page is built from that list.
+            </p>
+            {/* An empty list is not read as "no fees": the landlord has to say so. */}
+            <label className="choice" style={{ marginBottom: 14 }}>
+              <input
+                type="checkbox"
+                checked={options.noNonOptionalFees}
+                onChange={(e) => setOptions({ noNonOptionalFees: e.target.checked })}
+              />
+              <span>
+                <strong>This lease has no non-optional fees.</strong> Tick this only if, apart from rent, the tenant has to
+                pay nothing to rent the unit. The page will then say that there are none.
+              </span>
+            </label>
+          </>
         ) : (
           <p className="muted">
             Built from the {groups.nonOptional.length} non-optional {groups.nonOptional.length === 1 ? 'fee' : 'fees'} in your fee check.{' '}

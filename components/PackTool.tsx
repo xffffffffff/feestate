@@ -8,6 +8,7 @@ import { BuyBox } from '@/components/Paywall';
 import { DocActions } from '@/components/docs/DocActions';
 import { useDocs } from '@/components/docs/useDocs';
 import { useEntitlement } from '@/lib/entitlements';
+import { EXAMPLE_GROUPS, EXAMPLE_PARTY, EXAMPLE_UTILITIES } from '@/components/docs/examples';
 import { getFirstPagePolicy } from '@/rules';
 import { PACK_INCLUDES } from '@/lib/products';
 
@@ -18,6 +19,10 @@ export function PackTool({ slug }: { slug: string }) {
   const { rs, state, loaded, groups } = useDocs(slug);
   const { unlocked } = useEntitlement('pack');
   const [active, setActive] = useState<DocId>('first-page');
+  // Before purchase: the visitor's own documents are cut short, so offer the whole of each
+  // document built from made-up data, marked EXAMPLE.
+  const [showExample, setShowExample] = useState(false);
+  const example = !unlocked && showExample;
   const { party, utilities, firstPage, intake } = state;
   const rent = intake.monthlyRent ?? party.monthlyRent;
 
@@ -34,6 +39,15 @@ export function PackTool({ slug }: { slug: string }) {
     { id: 'chicago', label: 'Chicago card', doc: buildLocalCard({ rs, location: 'chicago', monthlyRent: intake.location === 'chicago' ? rent : null }) },
     { id: 'cook', label: 'Cook County card', doc: buildLocalCard({ rs, location: 'cook', monthlyRent: intake.location === 'cook' ? rent : null }) },
   ];
+  const exampleOptions = { pageOrder: 'summary_first' as const, includeOptional: true, includeAck: true, noNonOptionalFees: false };
+  const asExample = (d: DocModel | null): DocModel | null => (d ? { ...d, watermark: 'EXAMPLE' } : null);
+  const exampleDocs: Record<DocId, DocModel | null> = {
+    'first-page': buildFirstPage({ party: EXAMPLE_PARTY, groups: EXAMPLE_GROUPS, utilities: EXAMPLE_UTILITIES, options: exampleOptions, rs, watermark: 'EXAMPLE' }),
+    addendum: asExample(buildAddendum({ party: EXAMPLE_PARTY, groups: EXAMPLE_GROUPS, utilities: EXAMPLE_UTILITIES, rs })),
+    wording: asExample(buildWordingPack({ groups: EXAMPLE_GROUPS, utilities: EXAMPLE_UTILITIES, rs })),
+    chicago: asExample(buildLocalCard({ rs, location: 'chicago', monthlyRent: 1450 })),
+    cook: asExample(buildLocalCard({ rs, location: 'cook', monthlyRent: 1450 })),
+  };
   const current = docs.find((d) => d.id === active) ?? docs[0]!;
   const feeCount = groups.nonOptional.length + groups.optional.length;
 
@@ -72,7 +86,7 @@ export function PackTool({ slug }: { slug: string }) {
           ))}
         </div>
 
-        {current.doc && feeCount > 0 && current.issues?.length ? (
+        {!example && current.doc && feeCount > 0 && current.issues?.length ? (
           <div className="panel warn" role="status">
             <strong>Settle these before you use this document</strong>
             <ul style={{ marginTop: 6 }}>
@@ -84,12 +98,32 @@ export function PackTool({ slug }: { slug: string }) {
         ) : null}
         {current.doc && unlocked ? <DocActions doc={current.doc} /> : null}
         {current.doc && !unlocked ? (
-          <p className="hint">Sample only. Download, print and copy are unlocked with the pack.</p>
+          <div className="btn-row" id="example">
+            <div className="seg" role="group" aria-label="What to preview">
+              <button type="button" className={`seg-btn ${example ? '' : 'is-on'}`} aria-pressed={!example} onClick={() => setShowExample(false)}>
+                Yours (first part)
+              </button>
+              <button type="button" className={`seg-btn ${example ? 'is-on' : ''}`} aria-pressed={example} onClick={() => setShowExample(true)}>
+                Complete example
+              </button>
+            </div>
+            <span className="hint">
+              {example
+                ? 'The whole document, filled in from made-up data. Yours is built from your own fee list.'
+                : 'The first part of your own document. Download, print and copy come with the pack.'}
+            </span>
+          </div>
         ) : null}
       </div>
 
       <div style={{ marginTop: 20 }} role="tabpanel" className={unlocked ? undefined : 'no-print'}>
-        {current.doc ? <DocPreview doc={current.doc} limit={unlocked ? undefined : 5} /> : <p className="muted">Not available for this state.</p>}
+        {example ? (
+          exampleDocs[current.id] ? <DocPreview doc={exampleDocs[current.id]!} /> : <p className="muted">Not available for this state.</p>
+        ) : current.doc ? (
+          <DocPreview doc={current.doc} limit={unlocked ? undefined : 5} />
+        ) : (
+          <p className="muted">Not available for this state.</p>
+        )}
       </div>
     </div>
   );

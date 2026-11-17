@@ -21,6 +21,15 @@ export default function Home() {
             turns each statute into a fee-by-fee check with the citation behind every result. Free,
             and your fee list stays in your browser.
           </p>
+          {/* One state today: send visitors straight to its checker. */}
+          {STATES.filter((s) => s.live).map((s) => (
+            <div className="btn-row" key={s.slug} style={{ marginTop: 18 }}>
+              <Link className="btn" href={`/${s.slug}/#checker`}>
+                Check {s.name} rental fees
+              </Link>
+              <span className="hint">Free. Your fee list stays in your browser.</span>
+            </div>
+          ))}
         </section>
 
         <h2 style={{ marginTop: 8 }}>Choose a state</h2>

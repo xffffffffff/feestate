@@ -33,7 +33,7 @@ export const ilMenu: SiteMenu = {
   links: [
     { slug: 'first-page-disclosure', label: 'First page of the lease' },
     { slug: 'listing-disclosure', label: 'Listings' },
-    { slug: 'landlord-pack', label: 'Templates' },
+    { slug: 'landlord-pack', label: 'Word document pack' },
     ...(PRODUCTS.portfolio.live ? [{ slug: 'portfolio', label: 'For managers' }] : []),
   ],
 };

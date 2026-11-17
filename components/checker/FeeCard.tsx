@@ -1,7 +1,9 @@
 'use client';
 
 import {
+  frequencyLabel,
   matchName,
+  money,
   renamePatch,
   resolveOutcome,
   STATUS_SHORT,
@@ -28,6 +30,8 @@ export function FeeCard({
   onChange,
   onRemove,
   isNew = false,
+  collapsed = false,
+  onToggleCollapse,
 }: {
   fee: FeeInput;
   result: FeeResult;
@@ -37,6 +41,9 @@ export function FeeCard({
   onRemove: () => void;
   /** Just added: highlighted for a moment. */
   isNew?: boolean;
+  /** Folded to a one-line summary. Only where the caller can fold cards (onToggleCollapse). */
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
 }) {
   const uid = `fee-${fee.id}`;
   const purpose = rs.purposes.find((p) => p.id === fee.purpose) ?? null;
@@ -56,17 +63,35 @@ export function FeeCard({
     result.flags.includes('name_suggests_other_purpose') || fee.confirmedNotWhatNameSuggests;
 
   return (
-    <article className={`fee-card${isNew ? ' is-new' : ''}`} aria-label={`Fee ${index + 1}`}>
+    <article className={`fee-card${isNew ? ' is-new' : ''}${collapsed ? ' is-collapsed' : ''}`} aria-label={`Fee ${index + 1}`}>
       <header>
         <span className="title">{fee.name.trim() || `Fee ${index + 1}`}</span>
+        {collapsed ? (
+          <span className="fee-summary">
+            {[money(fee.amount), fee.frequency ? frequencyLabel(fee.frequency) : null, purpose?.label.replace(/\s*\(.*\)\s*$/, '')]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
+        ) : null}
         <span className="spacer" />
         <StatusBadge status={result.status} label={STATUS_SHORT[result.status]} />
+        {onToggleCollapse ? (
+          <button
+            type="button"
+            className="btn ghost small"
+            aria-expanded={!collapsed}
+            aria-controls={`${uid}-body`}
+            onClick={onToggleCollapse}
+          >
+            {collapsed ? 'Edit' : 'Fold'}
+          </button>
+        ) : null}
         <button type="button" className="btn ghost small" onClick={onRemove} aria-label={`Remove fee ${index + 1}`}>
           Remove
         </button>
       </header>
 
-      <div className="body">
+      <div className="body" id={`${uid}-body`} hidden={collapsed}>
         <div className="grid-3">
           <div className="field">
             <label htmlFor={`${uid}-name`}>Fee name, as written in your lease</label>
@@ -236,6 +261,13 @@ export function FeeCard({
         <p className="mini-result">
           <strong>{result.headline}.</strong> {result.status === 'unknown' ? result.explanation : null}
         </p>
+        {onToggleCollapse && fee.purpose ? (
+          <div className="btn-row">
+            <button type="button" className="btn secondary small" onClick={onToggleCollapse}>
+              Done with this fee
+            </button>
+          </div>
+        ) : null}
       </div>
     </article>
   );

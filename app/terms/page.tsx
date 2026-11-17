@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   alternates: { canonical: '/terms/' },
 };
 
-const UPDATED = 'November 16, 2026';
+const UPDATED = 'November 17, 2026';
 
 export default function Terms() {
   const contact = SUPPORT_EMAIL ? (
@@ -82,6 +82,11 @@ export default function Terms() {
           </p>
 
           <h2 id="updates">6. Updates and availability</h2>
+          <p>
+            Your purchase includes the updates we make to the product you bought, for example when the rules change, at no extra
+            charge, for as long as we offer that product. Documents you have already downloaded do not change; create them again to
+            get an update. A new product, or tools for another state, may be sold separately.
+          </p>
           <p>
             We work to keep the rules current and record changes on the methodology page. We do not promise that the tools will be
             updated on any schedule or kept available for any set period.

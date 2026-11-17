@@ -29,7 +29,7 @@ export const STATES: StateInfo[] = [
     label: 'Illinois',
     title: 'Illinois Landlord Fee Checker — HB 3564 (2027)',
     description:
-      'Check every fee you charge against the Illinois rental fee law that takes effect January 1, 2027 (765 ILCS 705/35). Free. Your fee list stays in your browser.',
+      'Check every fee you charge against the Illinois rental fee law (765 ILCS 705/35) for lease agreements entered into after January 1, 2027. Free. Your fee list stays in your browser.',
     live: true,
   },
 ];

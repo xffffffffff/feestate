@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { PackTool } from '@/components/PackTool';
 import { PortfolioTool } from '@/components/PortfolioTool';
+import { BuyLink } from '@/components/CheckoutHost';
+import { IL_ITEM_DETAIL } from './items-detail';
 import { PACK_INCLUDES, PORTFOLIO_INCLUDES } from '@/lib/products';
 import { longDate, money } from '@/engine/format';
 import type { LocalLayer, Location } from '@/engine/types';
@@ -19,6 +21,7 @@ export const itemPages: ContentPage[] = IL_ITEMS.map((item) => {
   const rule = rs.rules.find((r) => r.id === item.ruleId)!;
   const sub = rule.source.replace('765 ILCS 705/35', '§35');
   const Name = item.name.charAt(0).toUpperCase() + item.name.slice(1);
+  const detail = IL_ITEM_DETAIL[item.ruleId];
   return {
     slug: item.slug,
     group: 'item' as const,
@@ -34,6 +37,7 @@ export const itemPages: ContentPage[] = IL_ITEMS.map((item) => {
         <p>
           {rule.summary} <Cite>{sub}</Cite>
         </p>
+        {detail ? <p>{detail.scope}</p> : null}
         <p>
           It applies to residential lease agreements entered into after January 1, 2027, unless the
           unit is in owner-occupied premises containing six or fewer units. An existing lease is not
@@ -46,6 +50,23 @@ export const itemPages: ContentPage[] = IL_ITEMS.map((item) => {
           These are examples, not tests. A landlord may not rename a fee to avoid the section, so what
           decides the result is what the charge pays for. <Cite>§35(e)</Cite>
         </p>
+
+        {detail ? (
+          <>
+            <h2 id="covered">Charges that fall under this item</h2>
+            <ul>
+              {detail.covered.map((c) => (
+                <li key={c}>{c}</li>
+              ))}
+            </ul>
+            <h2 id="outside">Look-alike charges this item does not cover</h2>
+            <ul>
+              {detail.notCovered.map((c) => (
+                <li key={c}>{c}</li>
+              ))}
+            </ul>
+          </>
+        ) : null}
 
         {item.preserved.length > 0 ? (
           <>
@@ -61,6 +82,9 @@ export const itemPages: ContentPage[] = IL_ITEMS.map((item) => {
         <h2 id="do">What to do</h2>
         <ul>
           <li>{item.action ?? 'Take the charge out of lease agreements entered into after January 1, 2027, and out of your listings.'}</li>
+          {detail?.instead.map((x) => (
+            <li key={x}>{x}</li>
+          ))}
           <li>Check renewals: a new lease agreement entered into at renewal is covered too.</li>
           <li>
             Do not move the same charge under another name. The section limits fees; it does not set
@@ -71,6 +95,18 @@ export const itemPages: ContentPage[] = IL_ITEMS.map((item) => {
             are allowed.
           </li>
         </ul>
+
+        {detail ? (
+          <>
+            <h2 id="questions">Questions landlords ask</h2>
+            {detail.faq.map((f) => (
+              <div key={f.q}>
+                <h3 style={{ fontSize: '1.05rem' }}>{f.q}</h3>
+                <p>{f.a}</p>
+              </div>
+            ))}
+          </>
+        ) : null}
 
         <h2 id="risk">If it stays in the lease</h2>
         <p>
@@ -459,11 +495,16 @@ export const packPage: ContentPage = {
       </p>
       <h2 id="buy">Buying and unlocking</h2>
       <p>
-        You pay once on our <Link href="/checkout/?product=pack">checkout page</Link>; card details go
+        You pay once on our <BuyLink product="pack">checkout</BuyLink>; card details go
         straight to our payment processor. This browser is unlocked the moment you pay. On another
         browser or device, open <Link href="/unlock/">Restore a purchase</Link>, enter the email you
         paid with, and use the one-time link we send. Your fee list is not sent with the purchase and
         stays in your browser.
+      </p>
+      <p>
+        Updates to the pack, for example when the rules change, are included at no extra charge for
+        as long as we offer it. Documents you already downloaded do not change: create them again to
+        get the update. See the <Link href="/terms/#updates">terms of sale</Link>.
       </p>
     </>
   ),

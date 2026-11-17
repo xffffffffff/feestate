@@ -120,6 +120,18 @@ describe('first-page disclosure', () => {
     expect(buildFirstPage({ party, groups: g, utilities, options, rs }).watermark).toBe('DRAFT');
   });
 
+  it('says "no non-optional fees" only when the landlord confirmed it', () => {
+    const none = groupFees([], []);
+    const opts = { ...options, pageOrder: 'summary_first' as const };
+    expect(firstPageIssues({ groups: none, utilities, options: opts }).join(' ')).toContain('No non-optional fees are listed');
+    expect(docToText(buildFirstPage({ party, groups: none, utilities, options: opts, rs }))).toContain('[List every non-optional fee here');
+    const confirmed = { ...opts, noNonOptionalFees: true };
+    expect(firstPageIssues({ groups: none, utilities, options: confirmed })).toEqual([]);
+    expect(docToText(buildFirstPage({ party, groups: none, utilities, options: confirmed, rs }))).toContain('There are no non-optional fees under this lease.');
+    // a confirmation left over from earlier does nothing once the list has fees
+    expect(docToText(buildFirstPage({ party, groups, utilities, options: { ...confirmed }, rs }))).not.toContain('There are no non-optional fees');
+  });
+
   it('never claims compliance', () => {
     expect(text).not.toMatch(/\b(compliant|complies|guarantee|certified)\b/i);
   });

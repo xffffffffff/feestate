@@ -47,7 +47,7 @@ const STEPS: { id: Step; label: string }[] = [
 
 export function Checker({ slug }: { slug: string }) {
   const rs = getRuleset(slug);
-  const { state, setState, reset } = useCheckerState(slug);
+  const { state, setState, reset, loaded } = useCheckerState(slug);
   const { intake, fees, step } = state;
   const top = useRef<HTMLDivElement>(null);
   const firstRender = useRef(true);
@@ -63,6 +63,22 @@ export function Checker({ slug }: { slug: string }) {
   const notCovered = applicability.outcome === 'exempt' || applicability.outcome === 'not_yet_covered';
 
   const [fresh, setFresh] = useState<Set<string>>(new Set());
+  // Folded fee cards (this visit only). Fees that already have a purpose start folded when the
+  // saved list is loaded, so a returning visitor sees a short list instead of every form again.
+  const [folded, setFolded] = useState<Set<string>>(new Set());
+  const foldedOnLoad = useRef(false);
+  useEffect(() => {
+    if (!loaded || foldedOnLoad.current) return;
+    foldedOnLoad.current = true;
+    setFolded(new Set(fees.filter((f) => f.name.trim() && f.purpose).map((f) => f.id)));
+  }, [loaded, fees]);
+  const toggleFold = (id: string) =>
+    setFolded((s) => {
+      const next = new Set(s);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   // "+ Add a blank fee" sits under the list, but the new card shows at the top: take the visitor there.
   const [focusId, setFocusId] = useState<string | null>(null);
   useEffect(() => {
@@ -196,6 +212,8 @@ export function Checker({ slug }: { slug: string }) {
                 rs={rs}
                 result={results[i]!}
                 isNew={fresh.has(fee.id)}
+                collapsed={folded.has(fee.id)}
+                onToggleCollapse={() => toggleFold(fee.id)}
                 onChange={(patch) => updateFee(fee.id, patch)}
                 onRemove={() => removeFee(fee.id)}
               />

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getPage, getPages, getReviewScope } from '@/content';
 import { longDate } from '@/engine/format';
-import { STATES } from '@/lib/site';
+import { BRAND, SITE_URL, STATES } from '@/lib/site';
 import { getRuleset } from '@/rules';
 
 type Props = { params: Promise<{ state: string; slug: string }> };
@@ -37,8 +37,54 @@ export default async function ContentRoute({ params }: Props) {
   const others = getPages(state).filter((p) => p.slug !== slug && p.group !== 'item');
   const hideInPrint = page.printToolOnly ? 'no-print' : '';
 
+  // Structured data, matching what is visible on the page: the breadcrumb trail shown above the
+  // title, and (for guides, not the paid tool pages) an Article. No author is shown on the page,
+  // so the organisation is named; only the date the page shows ("Updated") is given.
+  const pageUrl = `${SITE_URL}/${state}/${slug}/`;
+  const crumbs = [
+    { name: BRAND, url: `${SITE_URL}/` },
+    { name: rs.meta.stateName, url: `${SITE_URL}/${state}/` },
+    { name: page.short, url: pageUrl },
+  ];
+  const org = { '@type': 'Organization', name: BRAND, url: `${SITE_URL}/` };
+  const graph: Record<string, unknown>[] = [
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: crumbs.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, item: c.url })),
+    },
+  ];
+  if (page.group !== 'product') {
+    graph.push({
+      '@type': 'Article',
+      headline: page.h1,
+      description: page.description,
+      dateModified: page.updated,
+      inLanguage: 'en-US',
+      mainEntityOfPage: pageUrl,
+      author: org,
+      publisher: org,
+    });
+  }
+  const jsonLd = JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(/</g, '\\u003c');
+
   return (
     <div className="wrap">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
+      <nav className={`crumbs ${hideInPrint}`} aria-label="Breadcrumb">
+        <ol>
+          {crumbs.map((c, i) =>
+            i < crumbs.length - 1 ? (
+              <li key={c.url}>
+                <Link href={c.url.replace(SITE_URL, '') || '/'}>{c.name}</Link>
+              </li>
+            ) : (
+              <li key={c.url} aria-current="page">
+                {c.name}
+              </li>
+            ),
+          )}
+        </ol>
+      </nav>
       <header className={`page-head ${hideInPrint}`}>
         <span className="eyebrow">
           {rs.meta.stateName} · {rs.meta.statute.citation}

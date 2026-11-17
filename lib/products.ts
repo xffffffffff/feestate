@@ -6,6 +6,7 @@ export const PACK_INCLUDES = [
   'Lease fee addendum template, filled in from your fee list',
   'Disclosure wording pack: listing blocks, lease clauses, applicant and renewal notices',
   'Chicago RLTO and Cook County RTLO key-point cards',
+  'Later updates to the pack, for example when the rules change, at no extra charge',
 ];
 
 export const PORTFOLIO_INCLUDES = [
