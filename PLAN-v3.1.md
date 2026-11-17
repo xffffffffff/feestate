@@ -28,6 +28,7 @@
 | S15 | 8、3.2 | **物业版（$99）上线时先不上**：`lib/site.ts` 里 `PRODUCTS.portfolio.live = false`，页面 `/il/portfolio/` 不构建，页眉、结账页、条款、隐私页、找回页都不出现；代码保留，改回 true 即恢复（同时把 `/il/portfolio/ 200` 加回 `deploy/smoke.txt`）。后端按契约 v2.1 的 `PRODUCTS_ON_SALE`（默认 `pack`）拒绝停售商品下单（`product_unavailable`），已买的不受影响；由 Codex 实现，后端测试 40 项 | 用户决定（2026-11-16） |
 | S16 | 2.4、附录 C | **已部署上线**；对照已颁布文本的人工通读与律师审核已完成，但律师**非伊利诺伊执照**，审核范围：规则与结果文案、第一页与文档模板、地方条款、销售条款与隐私页，未提出修改。署名写 “reviewed by an attorney (not licensed in Illinois)”；伊利诺伊执照律师审核保留为待办 | 用户告知（2026-11-17） |
 | S17 | 4.4、8 | **管理后台**（`/admin/`，Astryx 组件库）：概览、流量（GA4 Data API）、订单与销售、法条变更监控（每日抓取 6 个页面）、开关与设置（销售、找回、物业版、横幅、表单链接）。登录只靠 Cloudflare Access。开关改为运行时生效（`/api/config`）。网站接入 GTM（`GTM-P8M9JSH3`），GA 以无 Cookie 方式运行，隐私页相应改写（**未经律师审阅**）。契约 `docs/admin-api.md`；后端由 Codex 实现 | 用户指令（2026-11-17） |
+| S18 | 4.3 | **统计同意改为按地区**：EEA、英国、瑞士默认拒绝（无 Cookie），其他地区（含美国）默认同意，GA 设置 `_ga` Cookie；隐私页的 Cookie 说法随之改变（**未经律师审阅**）。原因：全部默认拒绝时 GA4 报表看不到访客 | 用户决定（2026-11-17） |
 
 **分工**：后端（`server/`）、部署加固、法条与地方条例核对由 Codex 完成，Claude 负责前端、规则引擎、契约（`docs/payments-api.md`）与审查。
 

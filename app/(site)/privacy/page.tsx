@@ -49,7 +49,7 @@ export default function Privacy() {
             <li>
               <strong>Analytics.</strong>{' '}
               {GTM_ID
-                ? 'We use Google Analytics, loaded through Google Tag Manager, to count page views, see which sites and searches bring visitors, and count a few anonymous events such as “check started” and “report generated”. It runs without analytics cookies: storage consent is set to “denied”, so Google receives cookieless measurements. Google receives the page address, the referring site, browser and device information and your IP address, and processes them under its own privacy policy. The events carry no fee names, amounts, or pasted text. Google Tag Manager is not loaded on the purchase-restore page.'
+                ? 'We use Google Analytics, loaded through Google Tag Manager, to count page views, see which sites and searches bring visitors, and count a few anonymous events such as “check started” and “report generated”. For visitors in the United States and other regions outside those listed next, Google Analytics sets its analytics cookies (named _ga and _ga_ followed by an ID) to tell visits apart. For visitors in the European Economic Area, the United Kingdom and Switzerland, analytics storage is set to “denied”: no analytics cookies are set and Google receives only cookieless measurements. No advertising cookies are set anywhere. Google receives the page address, the referring site, browser and device information and your IP address, and processes them under its own privacy policy. The events carry no fee names, amounts, or pasted text. Google Tag Manager is not loaded on the purchase-restore page.'
                 : 'This build of the site loads no analytics script. If we add one, it will count page views and a few anonymous events such as “check started” and “report generated”, with no fee names, amounts, or pasted text, and this page will be updated first.'}
             </li>
             <li>
@@ -80,8 +80,10 @@ export default function Privacy() {
 
           <h2>Cookies</h2>
           <p>
-            The tools do not set cookies, and Google Analytics runs here with storage consent set to
-            “denied”, so it does not set analytics cookies either. Cloudflare may set cookies that are
+            The tools themselves do not set cookies. Google Analytics sets analytics cookies (_ga and
+            _ga_ followed by an ID) for visitors outside the European Economic Area, the United Kingdom
+            and Switzerland; for visitors in those regions it sets none. You can block or delete these
+            cookies in your browser without affecting the tools. Cloudflare may set cookies that are
             strictly necessary for security.
           </p>
 

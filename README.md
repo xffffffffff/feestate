@@ -96,7 +96,8 @@ Node 版本见 `.nvmrc`（26）。
 ## 统计（Google Tag Manager）
 
 - 容器 `GTM-P8M9JSH3`（`lib/site.ts` 的 `GTM_ID`，可用 `NEXT_PUBLIC_GTM_ID` 覆盖或置空关闭），由 `components/Analytics.tsx` 在浏览器里加载，GA4 在容器里配置。
-- 同意状态默认全部 denied，GA 以无 Cookie 方式统计（隐私页「不设 Cookie」仍成立，访客数是估计值）。不在 `/unlock/`（地址里可能有一次性令牌）、`/admin/`、本地地址加载。
+- 按地区设置同意状态（2026-11-17 起）：欧洲经济区、英国、瑞士默认 analytics_storage=denied（无 Cookie）；其他地区（含美国）默认 granted，GA 设置 `_ga` Cookie。广告类同意在所有地区都是 denied。隐私页与此一致，改其一必须同改另一。不在 `/unlock/`（地址里可能有一次性令牌）、`/admin/`、本地地址加载。
+- 在无法访问 Google 的网络里（例如中国大陆不开代理），GTM 加载失败，这类访问不会被统计。
 - 工具事件（`lib/analytics.ts`）以 `dataLayer.push({event})` 发出，要在 GTM 里建一个 GA4 事件代码、触发条件为这几个自定义事件名，后台的「Tool events」才有数。
 
 ## 改规则时

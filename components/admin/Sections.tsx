@@ -114,7 +114,7 @@ export function TrafficSection() {
         </SegmentedControl>
       </HStack>
       <Text type="supporting" color="secondary">
-        From Google Analytics. It runs without cookies on this site, so “users” is an estimate; page views and sources are not affected.
+        From Google Analytics. Visitors in the EEA, the UK and Switzerland are measured without cookies and may be undercounted; your own visits from a network that blocks Google are not counted at all.
       </Text>
       {error ? <Banner status="error" title="Could not load traffic" description={error} /> : null}
       {!data && !error ? <Spinner label="Loading…" /> : null}
