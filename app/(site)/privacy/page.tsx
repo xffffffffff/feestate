@@ -23,6 +23,14 @@ export const metadata: Metadata = {
   ...shareMetadata({ title: 'Privacy', description, url: '/privacy/' }),
 };
 
+/** Google Analytics 4 cookie names: _ga, and _ga_ followed by the property's ID. Shown as code so the
+ *  trailing underscore reads as part of a name, not a typo. */
+const GA_COOKIES = (
+  <>
+    <code>_ga</code> and <code>{'_ga_<ID>'}</code>
+  </>
+);
+
 export default function Privacy() {
   return (
     <>
@@ -74,9 +82,24 @@ export default function Privacy() {
             </li>
             <li>
               <strong>Analytics.</strong>{' '}
-              {GTM_ID
-                ? 'We use Google Analytics, loaded through Google Tag Manager, to count page views, see which sites and searches bring visitors, and count a few anonymous events such as “check started” and “report generated”. For visitors in the United States and other regions outside those listed next, Google Analytics sets its analytics cookies (named _ga and _ga_ followed by an ID) to tell visits apart. For visitors in the European Economic Area, the United Kingdom and Switzerland, analytics storage is set to “denied”: no analytics cookies are set and Google receives only cookieless measurements. No advertising cookies are set anywhere. Google receives the page address, the referring site, browser and device information and your IP address, and processes them under its own privacy policy. The events carry no fee names, amounts, or pasted text. Google Tag Manager is not loaded on the purchase-restore page.'
-                : 'This build of the site loads no analytics script. If we add one, it will count page views and a few anonymous events such as “check started” and “report generated”, with no fee names, amounts, or pasted text, and this page will be updated first.'}
+              {GTM_ID ? (
+                <>
+                  We use Google Analytics, loaded through Google Tag Manager, to count page views, see
+                  which sites and searches bring visitors, and count a few anonymous events such as
+                  “check started” and “report generated”. For visitors in the United States and other
+                  regions outside those listed next, Google Analytics sets its analytics cookies,
+                  named {GA_COOKIES} (the ID is this site’s Analytics property), to tell visits apart.
+                  For visitors in the European Economic Area, the United Kingdom and Switzerland,
+                  analytics storage is set to “denied”: no analytics cookies are set and Google
+                  receives only cookieless measurements. No advertising cookies are set anywhere.
+                  Google receives the page address, the referring site, browser and device
+                  information and your IP address, and processes them under its own privacy policy.
+                  The events carry no fee names, amounts, or pasted text. Google Tag Manager is not
+                  loaded on the purchase-restore page.
+                </>
+              ) : (
+                'This build of the site loads no analytics script. If we add one, it will count page views and a few anonymous events such as “check started” and “report generated”, with no fee names, amounts, or pasted text, and this page will be updated first.'
+              )}
             </li>
             <li>
               <strong>Feedback and waitlist forms.</strong> Where the site offers them, they open on
@@ -106,9 +129,9 @@ export default function Privacy() {
 
           <h2>Cookies</h2>
           <p>
-            The tools themselves do not set cookies. Google Analytics sets analytics cookies (_ga and
-            _ga_ followed by an ID) for visitors outside the European Economic Area, the United Kingdom
-            and Switzerland; for visitors in those regions it sets none. You can block or delete these
+            The tools themselves do not set cookies. Google Analytics sets analytics cookies (
+            {GA_COOKIES}) for visitors outside the European Economic Area, the United Kingdom and
+            Switzerland; for visitors in those regions it sets none. You can block or delete these
             cookies in your browser without affecting the tools. Cloudflare may set cookies that are
             strictly necessary for security.
           </p>
