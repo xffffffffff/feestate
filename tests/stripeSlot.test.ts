@@ -34,9 +34,15 @@ describe('payment placeholders', () => {
     expect(text(html)).toBe('Loading secure payment form…');
   });
 
+  it('stand in for one opened panel only: further methods are Stripe’s to add below it', () => {
+    const html = renderToStaticMarkup(createElement(PaymentSkeleton));
+    expect(html.match(/class="co-skel-panel"/g)).toHaveLength(1);
+  });
+
   it('cover the mount point while loading and tell assistive tech it is busy', () => {
     const html = slot('loading');
     expect(html).toContain('data-state="loading"');
+    expect(html).toContain('data-phase="loading"');
     expect(html).toContain('aria-busy="true"');
     expect(html).toContain('class="co-slot-mount co-payment"');
     expect(html).toContain('class="co-slot-skeleton"');
@@ -46,7 +52,7 @@ describe('payment placeholders', () => {
   it('are gone once the element is ready, and the slot is left to its content', () => {
     const html = slot('ready');
     expect(html).not.toContain('co-slot-skeleton');
-    expect(html).toContain('data-settled=""');
+    expect(html).toContain('data-phase="done"');
     expect(html).toContain('aria-busy="false"');
     expect(html).toContain('class="co-or"');
   });

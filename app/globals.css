@@ -1934,9 +1934,16 @@ table.data th {
 }
 .co-panel {
   width: min(calc(100vw - 48px), max(48vw, 700px));
+  /* Placed as if the sheet were 760px tall (about its usual height once the payment form is
+     in) and centred, rather than centred on its actual height: when the payment form turns
+     out taller or shorter than its placeholder, the sheet grows or shrinks at the bottom and
+     its top edge stays where it is. */
+  --co-top: max(0px, calc((100dvh - 48px - 760px) / 2));
+  align-self: start;
+  margin-top: var(--co-top);
   /* --co-max is the tallest the sheet may get; the columns use it as their own cap so the
      sheet never grows past the window: the column that is too tall scrolls instead. */
-  --co-max: calc(100dvh - 48px);
+  --co-max: calc(100dvh - 48px - var(--co-top));
   max-height: var(--co-max);
   min-height: min(var(--co-max), 540px);
   background: #fff;
@@ -2126,45 +2133,50 @@ table.data th {
   background: #cfd4d9;
 }
 
-/* Stripe element slots (components/StripeSlot.tsx). The element is mounted underneath a grey
-   placeholder; when Stripe says it is ready the two cross-fade and the slot's height eases from
-   one to the other, or eases shut when there is nothing to show. 240ms matches EASE_MS there. */
+/* Stripe element slots (components/StripeSlot.tsx). Until Stripe's element has finished
+   appearing, a grey placeholder holds its room and the element sizes itself unseen underneath;
+   then the placeholder fades out over it while the slot's height eases once to the element's,
+   or eases shut when there is nothing to show. 240ms matches EASE_MS there. */
 .co-slot {
+  container-type: inline-size; /* the placeholder follows the slot's width, as Stripe's form does */
   transition: height 240ms ease;
 }
-.co-slot:not([data-settled]) {
+.co-slot:not([data-phase='done']),
+.co-slot[data-state='empty'] {
   overflow: hidden;
 }
 .co-slot-body {
   display: flow-root; /* keeps the OR line's margins inside, so the measured height is the real one */
 }
 .co-slot-stack {
-  display: grid;
-  position: relative; /* the placeholder floats over the element here while it fades */
-}
-.co-slot-stack > * {
-  grid-area: 1 / 1;
-  min-width: 0;
   position: relative;
 }
 .co-slot-mount {
   transition: opacity 240ms ease;
 }
-.co-slot[data-state='loading'] .co-slot-mount {
+.co-slot:is([data-phase='loading'], [data-phase='waiting'], [data-state='empty']) .co-slot-mount {
+  position: absolute;
+  inset: 0 0 auto 0;
   opacity: 0;
   pointer-events: none;
 }
 .co-slot-skeleton {
+  position: relative;
   z-index: 1;
-  align-self: start;
   transition: opacity 240ms ease;
 }
-.co-slot:not([data-state='loading']) .co-slot-skeleton {
+.co-slot[data-phase='easing'] .co-slot-skeleton {
   opacity: 0;
   pointer-events: none;
 }
+.co-slot[data-phase='easing'][data-state='ready'] .co-slot-skeleton {
+  position: absolute;
+  inset: 0 0 auto 0;
+}
 
-/* placeholder shapes: grey only, never a payment method's name or logo */
+/* Placeholder shapes: grey only, never a payment method's name or logo. Spacing follows
+   Stripe's form as it renders in this sheet (live checkout, 2026-11-19): 373px in all,
+   393px when the slot is narrower than about 335px and the last line wraps. */
 .co-skel {
   display: block;
   background: linear-gradient(90deg, #e6e8ea 25%, #f0f1f2 50%, #e6e8ea 75%) 0 0 / 300% 100%;
@@ -2183,15 +2195,11 @@ table.data th {
   border-radius: 12px;
 }
 .co-skel-panel {
-  display: grid;
-  gap: 14px;
-  padding: 14px 16px;
+  display: block;
+  padding: 14px 16px 27px;
   border: 1px solid #cfd9de;
   border-radius: 12px;
   background: #f7f7f7;
-}
-.co-skel-panel + .co-skel-panel {
-  margin-top: 12px;
 }
 .co-skel-head {
   display: flex;
@@ -2200,6 +2208,7 @@ table.data th {
   height: 24px;
 }
 .co-skel-icon {
+  flex: none;
   width: 24px;
   height: 16px;
   border-radius: 4px;
@@ -2209,28 +2218,76 @@ table.data th {
   height: 12px;
   border-radius: 6px;
 }
-.co-skel-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+.co-skel-line {
+  display: flex;
+  align-items: center;
+  height: 20px;
+  margin-top: 15px;
+}
+.co-skel-line .co-skel-text {
+  width: 55%;
 }
 .co-skel-field {
-  display: grid;
-  gap: 4px;
+  display: flow-root; /* the label's margins stay inside, as in Stripe's field */
   min-width: 0;
+  margin-top: 12px;
+}
+.co-skel-line + .co-skel-field {
+  margin-top: 16px;
 }
 .co-skel-label {
   width: 45%;
   height: 10px;
-  margin: 4px 0 3px;
+  margin: 4px 0 7px; /* a 17px label line, then 4px to the field */
   border-radius: 5px;
 }
 .co-skel-input {
-  height: 44px;
+  height: 42px;
   border-radius: 12px;
   border: 1px solid #dfe3e6;
   background: #fff;
   animation: none;
+}
+.co-skel-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 12px;
+}
+.co-skel-row .co-skel-field {
+  margin-top: 0;
+}
+.co-skel-check {
+  display: flex;
+  gap: 10px;
+  margin-top: 22px;
+}
+.co-skel-box {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  border-radius: 4px;
+}
+.co-skel-lines {
+  display: grid; /* each wrapped line keeps its own 20px */
+  flex: 1;
+  min-width: 0;
+}
+.co-skel-checkline {
+  width: 70%;
+  height: 10px;
+  margin: 5px 0;
+  border-radius: 5px;
+}
+.co-skel-checkline + .co-skel-checkline {
+  display: none;
+  width: 30%;
+}
+@container (max-width: 335px) {
+  .co-skel-checkline + .co-skel-checkline {
+    display: block;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .co-slot,
@@ -2417,6 +2474,7 @@ table.data th {
   .co-panel {
     width: 100vw;
     height: 100dvh;
+    margin-top: 0;
     max-height: none;
     min-height: 0;
     display: block;

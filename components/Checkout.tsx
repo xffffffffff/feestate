@@ -9,6 +9,7 @@ import { ApiError, completeCheckout, createIntent, getConfig, NetworkError, type
 import { isEmail } from '@/lib/license';
 import { clearPendingOrder, readPendingOrder, rememberPendingOrder, type PendingOrder } from '@/lib/pendingOrder';
 import { PRODUCTS, STATES, STRIPE_PUBLISHABLE_KEY, SUPPORT_EMAIL, type ProductId } from '@/lib/site';
+import { priceOf, siteConfigNow } from '@/lib/siteConfig';
 import { ExpressSkeleton, PaymentSkeleton, StripeSlot, type SlotState } from './StripeSlot';
 
 const usd = (cents: number, decimals = false) =>
@@ -101,10 +102,13 @@ export function Checkout({ initialProduct, onClose }: { initialProduct: ProductI
     };
   }, []);
 
-  // The server's price is the one that gets charged; the build-time price is only a fallback for display.
+  // The server's price is the one that gets charged. Until this sheet's own request answers, it
+  // shows what the page already shows (the page's server answer, or the build's snapshot with
+  // any promotion), so a promotional price does not open as the regular one and then change.
+  const shownBefore = useCallback((id: ProductId) => priceOf(siteConfigNow(), id), []);
   const amountOf = useCallback(
-    (id: ProductId) => config?.products.find((p) => p.id === id)?.amount ?? PRODUCTS[id].price * 100,
-    [config],
+    (id: ProductId) => config?.products.find((p) => p.id === id)?.amount ?? shownBefore(id).cents,
+    [config, shownBefore],
   );
   const amount = amountOf(product);
   const live = Boolean(STRIPE_PUBLISHABLE_KEY) && configState === 'ok' && config?.paymentsEnabled === true;
@@ -278,8 +282,10 @@ export function Checkout({ initialProduct, onClose }: { initialProduct: ProductI
   const info = PRODUCTS[product];
   // Regular price and any running promotion, as the server reports them (admin console settings).
   const serverProduct = config?.products.find((p) => p.id === product);
-  const regular = serverProduct?.regularAmount ?? amount;
-  const promo = serverProduct?.promo && amount < regular ? serverProduct.promo : null;
+  const before = shownBefore(product);
+  const regular = serverProduct ? (serverProduct.regularAmount ?? amount) : before.regularCents;
+  const offer = serverProduct ? serverProduct.promo : before.promo;
+  const promo = offer && amount < regular ? offer : null;
   const notice =
     configState === 'loading'
       ? null

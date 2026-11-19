@@ -38,8 +38,15 @@ const FALLBACK: SiteConfig = {
 };
 
 let pending: Promise<ServerConfig | null> | null = null;
+/** The page's answer once it has come, for siteConfigNow(). */
+let latest: SiteConfig | null = null;
 function load(): Promise<ServerConfig | null> {
-  pending ??= getConfig().catch(() => null);
+  pending ??= getConfig()
+    .catch(() => null)
+    .then((c) => {
+      latest = merge(c);
+      return c;
+    });
   return pending;
 }
 
@@ -58,6 +65,16 @@ function merge(c: ServerConfig | null): SiteConfig {
     },
     prices: pricesFromConfig(c),
   };
+}
+
+/**
+ * What the site knows right now, without waiting: the server's answer if this page already
+ * has it, otherwise the build's snapshot (with promotions that have since ended taken off).
+ * Only for components that first render after the page has loaded, such as the checkout sheet;
+ * anything in the static HTML must use useSiteConfig(), or hydration would not match.
+ */
+export function siteConfigNow(): SiteConfig {
+  return latest ?? { ...FALLBACK, prices: withoutExpiredPromos(BUILD_PRICES, Date.now()) };
 }
 
 /** The price to show for a product: the server's when it has answered, the build's until then. */

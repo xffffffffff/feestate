@@ -5,14 +5,32 @@ import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'rea
 /** 'loading': Stripe has not said yet. 'ready': the element is showing. 'empty': it has nothing to show. */
 export type SlotState = 'loading' | 'ready' | 'empty';
 
+/** Must match the 240ms transitions on .co-slot in globals.css. */
 const EASE_MS = 240;
+/**
+ * Stripe goes on sizing its frame and fading it in for about half a second after 'ready'
+ * (measured on the live checkout, 2026-11-19). The placeholder stays until the element has
+ * kept the same height this long and its frame is fully shown...
+ */
+const STILL_MS = 150;
+/** ...but never longer than this after 'ready'. */
+const MAX_WAIT_MS = 1500;
 
 /**
- * Where a Stripe element is mounted, with a neutral placeholder over it until Stripe reports
- * the element ready. The element is mounted underneath the whole time (invisible, but laid out,
- * so Stripe can size it). On 'ready' the placeholder fades out and the slot's height eases from
- * the placeholder's to the element's; on 'empty' the slot eases shut. Afterwards the height is
- * left to the content again, so Stripe's own later resizing is not held back.
+ * loading: placeholder holds the room; the element sizes itself, unseen, underneath.
+ * waiting: Stripe said ready but is still settling; looks the same as loading.
+ * easing:  placeholder fades out over the element while the slot eases to the element's height.
+ * done:    placeholder gone; height left to the content (or 0 when empty).
+ */
+type Phase = 'loading' | 'waiting' | 'easing' | 'done';
+
+const stillMotion = () => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+
+/**
+ * Where a Stripe element is mounted, with a neutral placeholder in its place until the element
+ * has finished appearing. The hand-over is one move: the height eases once, from the
+ * placeholder's to the element's, never back and forth. When the element has nothing to show
+ * the slot eases shut instead.
  *
  * The placeholder is plain grey shapes: it never names or hints at a payment method, because
  * which methods appear is Stripe's decision (see Checkout).
@@ -33,41 +51,66 @@ export function StripeSlot({
 }) {
   const outer = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLDivElement>(null);
-  const skel = useRef<HTMLDivElement>(null);
-  const shown = useRef<SlotState>(state);
-  /** The placeholder is kept (fading) until the height has eased, then goes. */
-  const [settled, setSettled] = useState(state !== 'loading');
+  const [phase, setPhase] = useState<Phase>(state === 'loading' ? 'loading' : 'done');
+  /** The slot's height when the hand-over starts. */
+  const from = useRef(0);
+  const seen = useRef<SlotState>(state);
 
+  // Follow Stripe's state: back to loading, or wait for the element to settle and hand over.
   useLayoutEffect(() => {
     const el = outer.current;
-    const from = shown.current;
-    shown.current = state;
-    if (!el || from === state) return;
-    const placeholder = skel.current;
-    const inner = body.current;
+    const before = seen.current;
+    seen.current = state;
+    if (!el || before === state) return;
     el.style.height = '';
-    placeholder?.removeAttribute('style');
     if (state === 'loading') {
-      setSettled(false);
+      setPhase('loading');
       return;
     }
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-      if (state === 'empty') el.style.height = '0px';
-      setSettled(true);
+    const handOver = () => {
+      from.current = el.offsetHeight;
+      setPhase('easing');
+    };
+    if (state === 'empty') {
+      handOver();
       return;
     }
-    const start = el.offsetHeight;
-    if (state === 'ready' && placeholder) {
-      // From here the placeholder floats over the element instead of taking up room, so the
-      // slot's body measures what the slot will be once the placeholder is gone.
-      placeholder.style.position = 'absolute';
-      placeholder.style.inset = '0 0 auto 0';
-    }
+    setPhase('waiting');
+    const mount = body.current?.querySelector<HTMLElement>('.co-slot-mount');
+    const begun = performance.now();
+    let lastHeight = -1;
+    let stillSince = begun;
+    let frame = 0;
+    const check = (now: number) => {
+      const height = mount?.offsetHeight ?? 0;
+      if (height !== lastHeight) {
+        lastHeight = height;
+        stillSince = now;
+      }
+      const shown = !mount || [...mount.querySelectorAll('iframe')].every((f) => Number(getComputedStyle(f).opacity) >= 0.99);
+      if ((height > 0 && shown && now - stillSince >= STILL_MS) || now - begun >= MAX_WAIT_MS) handOver();
+      else frame = requestAnimationFrame(check);
+    };
+    frame = requestAnimationFrame(check);
+    return () => cancelAnimationFrame(frame);
+  }, [state]);
+
+  // The hand-over: runs before the browser paints the new layout, so the old height is what
+  // shows first and the slot eases from it.
+  useLayoutEffect(() => {
+    const el = outer.current;
+    const inner = body.current;
+    if (phase !== 'easing' || state === 'loading' || !el) return; // back to loading: the effect above resets
     const target = () => (state === 'ready' && inner ? inner.offsetHeight : 0);
-    el.style.height = `${start}px`;
+    if (stillMotion()) {
+      el.style.height = state === 'empty' ? '0px' : '';
+      setPhase('done');
+      return;
+    }
+    el.style.height = `${from.current}px`;
     void el.offsetHeight; // apply the start height before easing away from it
     el.style.height = `${target()}px`;
-    // Stripe may still resize its frame while the height eases: follow it.
+    // In case Stripe still changes its height during the ease: follow it.
     const follow =
       state === 'ready' && inner && typeof ResizeObserver !== 'undefined'
         ? new ResizeObserver(() => {
@@ -75,41 +118,32 @@ export function StripeSlot({
           })
         : null;
     if (inner) follow?.observe(inner);
-    let done = false;
-    const finish = () => {
-      if (done) return;
-      done = true;
-      window.clearTimeout(timer);
-      follow?.disconnect();
-      // Out of the layout now, before React gets round to removing it, so releasing the
-      // height cannot show a frame with the placeholder still taking up room.
-      if (placeholder) placeholder.style.display = 'none';
-      if (state === 'ready') el.style.height = '';
-      setSettled(true);
-    };
     // A timer rather than transitionend: it also ends the cross-fade when the height does not
     // change, and it cannot be lost when a transition is cut short.
-    const timer = window.setTimeout(finish, EASE_MS + 40);
-    return finish; // a newer state, or closing the sheet, finishes this one at once
-  }, [state]);
+    const timer = window.setTimeout(() => {
+      follow?.disconnect();
+      if (state === 'ready') el.style.height = '';
+      setPhase('done');
+    }, EASE_MS + 40);
+    return () => {
+      window.clearTimeout(timer);
+      follow?.disconnect();
+    };
+  }, [phase, state]);
 
   return (
     <div
       ref={outer}
       className="co-slot"
       data-state={state}
-      data-settled={settled && state !== 'loading' ? '' : undefined}
-      aria-busy={state === 'loading'}
+      data-phase={phase}
+      aria-busy={phase === 'loading' || phase === 'waiting'}
       aria-hidden={state === 'empty' || undefined}
     >
       <div ref={body} className="co-slot-body">
         <div className="co-slot-stack">
           <div ref={mountRef} className={`co-slot-mount ${mountClassName}`} />
-          {state === 'loading' || !settled ? (
-            <div ref={skel} className="co-slot-skeleton">
-              {skeleton}
-            </div>
-          ) : null}
+          {phase !== 'done' ? <div className="co-slot-skeleton">{skeleton}</div> : null}
         </div>
         {after}
       </div>
@@ -123,8 +157,10 @@ export function ExpressSkeleton() {
 }
 
 /**
- * Stands in for the payment form: an opened panel with field shapes, and one closed panel.
- * Only grey shapes, roughly the size of Stripe's accordion layout, so the sheet does not jump.
+ * Stands in for the payment form: one opened panel with field shapes, sized like Stripe's
+ * accordion with its first item open (measured on the live checkout, 2026-11-19: about 373px
+ * tall, 393px when the column is narrower than 340px and a line in it wraps). Other payment
+ * methods, when Stripe shows any, appear below it as their own panels; the slot eases to fit.
  */
 export function PaymentSkeleton() {
   return (
@@ -135,6 +171,9 @@ export function PaymentSkeleton() {
       <div className="co-skel-panel" aria-hidden="true">
         <span className="co-skel-head">
           <span className="co-skel co-skel-icon" />
+          <span className="co-skel co-skel-text" />
+        </span>
+        <span className="co-skel-line">
           <span className="co-skel co-skel-text" />
         </span>
         <span className="co-skel-field">
@@ -151,21 +190,16 @@ export function PaymentSkeleton() {
             <span className="co-skel co-skel-input" />
           </span>
         </span>
-        <span className="co-skel-row">
-          <span className="co-skel-field">
-            <span className="co-skel co-skel-label" />
-            <span className="co-skel co-skel-input" />
-          </span>
-          <span className="co-skel-field">
-            <span className="co-skel co-skel-label" />
-            <span className="co-skel co-skel-input" />
-          </span>
+        <span className="co-skel-field">
+          <span className="co-skel co-skel-label" />
+          <span className="co-skel co-skel-input" />
         </span>
-      </div>
-      <div className="co-skel-panel" aria-hidden="true">
-        <span className="co-skel-head">
-          <span className="co-skel co-skel-icon" />
-          <span className="co-skel co-skel-text" />
+        <span className="co-skel-check">
+          <span className="co-skel co-skel-box" />
+          <span className="co-skel-lines">
+            <span className="co-skel co-skel-checkline" />
+            <span className="co-skel co-skel-checkline" />
+          </span>
         </span>
       </div>
     </>
