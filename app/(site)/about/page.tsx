@@ -1,7 +1,15 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SiteFooter, SiteHeader } from '@/components/SiteChrome';
-import { BRAND, SELLER_ADDRESS, SELLER_NAME, SELLER_REGISTRATION, SUPPORT_EMAIL } from '@/lib/site';
+import {
+  BRAND,
+  ICO_REGISTER_URL,
+  ICO_REGISTRATION,
+  SELLER_ADDRESS,
+  SELLER_NAME,
+  SELLER_REGISTRATION,
+  SUPPORT_EMAIL,
+} from '@/lib/site';
 import { shareMetadata } from '@/lib/structuredData';
 
 const description = `Who runs ${BRAND}, how its rental fee rules are checked and updated, what review they have had, and how to report an error.`;
@@ -29,7 +37,12 @@ export default function About() {
           <h2 id="operator">Who runs this site</h2>
           <p>
             {BRAND} is operated by {SELLER_NAME}. {SELLER_REGISTRATION}. Its registered office is at{' '}
-            {SELLER_ADDRESS}.
+            {SELLER_ADDRESS}. {SELLER_NAME} is registered with the UK Information Commissioner’s Office
+            (ICO) as a data controller, registration number {ICO_REGISTRATION} (
+            <a href={ICO_REGISTER_URL} rel="noopener noreferrer">
+              see the ICO register
+            </a>
+            ). What the site collects is set out on the <Link href="/privacy/">privacy page</Link>.
           </p>
 
           <h2 id="checks">How the rules are checked</h2>

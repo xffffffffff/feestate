@@ -1,7 +1,18 @@
 import type { Metadata } from 'next';
 import { SiteFooter, SiteHeader } from '@/components/SiteChrome';
 import { shareMetadata } from '@/lib/structuredData';
-import { BRAND, GTM_ID, onSale, SELLER_ADDRESS, SELLER_NAME, SELLER_REGISTRATION } from '@/lib/site';
+import {
+  BRAND,
+  GTM_ID,
+  ICO_COMPLAINT_URL,
+  ICO_REGISTER_URL,
+  ICO_REGISTRATION,
+  onSale,
+  SELLER_ADDRESS,
+  SELLER_NAME,
+  SELLER_REGISTRATION,
+  SUPPORT_EMAIL,
+} from '@/lib/site';
 
 const description = `What ${BRAND} does and does not collect: your fee list and pasted text are processed in your browser by default.`;
 
@@ -28,7 +39,12 @@ export default function Privacy() {
           <h2>Who runs this site</h2>
           <p>
             {BRAND} is operated by {SELLER_NAME}. {SELLER_REGISTRATION}. Its registered office is at{' '}
-            {SELLER_ADDRESS}.
+            {SELLER_ADDRESS}. {SELLER_NAME} is registered with the UK Information Commissioner’s Office
+            (ICO) as a data controller, registration number {ICO_REGISTRATION} (
+            <a href={ICO_REGISTER_URL} rel="noopener noreferrer">
+              see the ICO register
+            </a>
+            ).
           </p>
 
           <h2>What stays on your device</h2>
@@ -97,10 +113,26 @@ export default function Privacy() {
             strictly necessary for security.
           </p>
 
+          <h2 id="complaints">Questions and complaints</h2>
+          <p>
+            For questions about how your data is handled, write to us at{' '}
+            {SUPPORT_EMAIL ? (
+              <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
+            ) : (
+              'the registered office address above'
+            )}
+            . You also have the right to complain to the Information Commissioner’s Office (ICO), the
+            UK data protection regulator, on{' '}
+            <a href={ICO_COMPLAINT_URL} rel="noopener noreferrer">
+              the ICO’s complaints page
+            </a>
+            .
+          </p>
+
           <h2>Changes</h2>
           <p>
             If the data flows above change, this page changes first, with the date. Last updated
-            November 17, 2026.
+            November 19, 2026.
           </p>
         </article>
       </main>

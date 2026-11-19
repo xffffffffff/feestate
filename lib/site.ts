@@ -116,3 +116,12 @@ export const SELLER_NAME = 'WINDX LTD';
 export const SELLER_ADDRESS = '71-75 Shelton Street, Covent Garden, London, WC2H 9JQ, United Kingdom';
 export const SELLER_COMPANY_NUMBER = '16673173';
 export const SELLER_REGISTRATION = `Registered in England and Wales, company number ${SELLER_COMPANY_NUMBER}`;
+
+/**
+ * Registration with the UK Information Commissioner's Office (the data protection fee register).
+ * It is a registration, not a certification or approval: never call it "certified" or show an ICO
+ * logo. The register entry carries the dates; renew it each September.
+ */
+export const ICO_REGISTRATION = 'ZC256405';
+export const ICO_REGISTER_URL = `https://ico.org.uk/ESDWebPages/Entry/${ICO_REGISTRATION}`;
+export const ICO_COMPLAINT_URL = 'https://ico.org.uk/make-a-complaint/';
