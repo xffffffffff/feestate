@@ -20,7 +20,7 @@ import {
 } from '@/lib/payments';
 import { isEmail } from '@/lib/license';
 import { clearPendingOrder, readPendingOrder, rememberPendingOrder, type PendingOrder } from '@/lib/pendingOrder';
-import { PRODUCTS, SELLER_NAME, STATES, STRIPE_PUBLISHABLE_KEY, SUPPORT_EMAIL, type ProductId } from '@/lib/site';
+import { PRODUCTS, STATES, STRIPE_PUBLISHABLE_KEY, SUPPORT_EMAIL, type ProductId } from '@/lib/site';
 import { priceOf, siteConfigNow } from '@/lib/siteConfig';
 import { ExpressSkeleton, PaymentSkeleton, StripeSlot, type SlotState } from './StripeSlot';
 
@@ -512,17 +512,6 @@ export function Checkout({ initialProduct, onClose }: { initialProduct: ProductI
             />
           </div>
 
-          {/* Said once, above every way to pay (wallet buttons and the form alike): on a phone this
-              comes before the buttons, so nobody pays without having seen it. */}
-          {live ? (
-            <p className="co-consent">
-              {SELLER_NAME} · {info.name}, one-time {usd(amount, true)}
-              {currency !== 'usd' ? ` ${currency.toUpperCase()}` : ''}. By paying with any method on this page you agree to the{' '}
-              <Link href="/terms/">Terms of Sale</Link> and ask for access to start immediately; the purchase is then not refundable,
-              except as the Terms say. Access is linked to the email above.
-            </p>
-          ) : null}
-
           <h2 className="co-h">Pay with</h2>
 
           {unavailable && planIds.length ? (
@@ -683,10 +672,8 @@ export function Checkout({ initialProduct, onClose }: { initialProduct: ProductI
                     <dd>−{usd(regular - amount, true)}</dd>
                   </div>
                 ) : null}
-                <div>
-                  <dt>Tax</dt>
-                  <dd className="co-muted">None added at checkout</dd>
-                </div>
+                {/* No tax line while no tax is collected (owner's decision, 2026-11-19). When tax is
+                    added, show the tax the server computed here (docs/stripe-tax-plan-2026-11-17.md). */}
                 <div className="co-total">
                   <dt>Due today</dt>
                   <dd>{usd(amount, true)}</dd>

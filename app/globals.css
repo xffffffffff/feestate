@@ -3011,16 +3011,8 @@ table.data th {
   margin-bottom: 14px;
 }
 .co-terms a,
-.co-have a,
-.co-consent a {
+.co-have a {
   color: #0f1419;
-}
-/* The purchase terms, once, above every way to pay. */
-.co-consent {
-  color: #536471;
-  font-size: 0.8rem;
-  line-height: 1.4;
-  margin: 2px 0 14px;
 }
 /* A link-looking button inside a notice. */
 .co-link {
