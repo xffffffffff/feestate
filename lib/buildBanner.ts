@@ -9,22 +9,36 @@ export interface SiteBannerSetting {
   tone: 'info' | 'warn';
   linkUrl: string | null;
   linkLabel: string | null;
+  /** When it stops showing (ISO instant), or null (admin-api v1.2). */
+  endsAt: string | null;
 }
 
 const str = (v: unknown, max: number): string | null => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
 
-/** The banner to show from a /api/config answer, or null when it is off, empty or malformed. */
-export function bannerFromConfig(config: unknown): SiteBannerSetting | null {
+/**
+ * The banner to show from a /api/config answer, or null when it is off, empty, malformed or, given
+ * `now`, past its end. Without `now` the end time is kept but not applied (the static HTML: the
+ * browser applies it after load, so the first render matches the build).
+ */
+export function bannerFromConfig(config: unknown, now?: number): SiteBannerSetting | null {
   const b = (config as { site?: { banner?: Record<string, unknown> } } | null)?.site?.banner;
   const text = str(b?.text, 280);
   if (!b || b.enabled !== true || !text) return null;
+  const end = typeof b.endsAt === 'string' && Number.isFinite(Date.parse(b.endsAt)) ? b.endsAt : null;
+  if (end !== null && now !== undefined && Date.parse(end) <= now) return null;
   return {
     enabled: true,
     text,
     tone: b.tone === 'warn' ? 'warn' : 'info',
     linkUrl: str(b.linkUrl, 500),
     linkLabel: str(b.linkLabel, 60),
+    endsAt: end,
   };
+}
+
+/** The same banner, or null once its end time has passed. */
+export function bannerAt(banner: SiteBannerSetting | null, now: number): SiteBannerSetting | null {
+  return banner && banner.endsAt !== null && Date.parse(banner.endsAt) <= now ? null : banner;
 }
 
 /** Reads the value next.config.ts put into NEXT_PUBLIC_BUILD_BANNER. */

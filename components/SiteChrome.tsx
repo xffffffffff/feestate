@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { longDate } from '@/engine/format';
+import { RestoreLink } from '@/components/RestoreLink';
 import { BRAND, SELLER_ADDRESS, SELLER_NAME, SELLER_REGISTRATION, STATES } from '@/lib/site';
 import { getRuleset } from '@/rules';
 import { getMenu, getPages } from '@/content';
@@ -119,7 +120,7 @@ export function SiteFooter({ state }: { state?: string }) {
                 <Link href="/terms/">Terms of sale</Link>
               </li>
               <li>
-                <Link href="/unlock/">Restore a purchase</Link>
+                <RestoreLink>Restore a purchase</RestoreLink>
               </li>
             </ul>
           </div>

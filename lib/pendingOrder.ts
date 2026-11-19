@@ -1,5 +1,6 @@
-// A payment that went through but whose license has not been fetched yet
-// (closed tab, lost connection, redirect-based payment method). Kept until the order is completed.
+// An order whose payment is being confirmed, or went through but whose license has not been
+// fetched yet (closed tab, lost connection, redirect-based payment method). Stored before the
+// payment is confirmed; kept until the order is completed or known not to have been charged.
 
 const KEY = 'feestate:pending-order:v1';
 
@@ -8,11 +9,17 @@ export interface PendingOrder {
   paymentIntentId: string;
 }
 
-export function rememberPendingOrder(order: PendingOrder): void {
+/**
+ * Stored before the payment is confirmed (payments contract v2.3, "Retrying safely").
+ * Returns false when this browser cannot keep it: the caller then does not confirm the payment.
+ */
+export function rememberPendingOrder(order: PendingOrder): boolean {
   try {
     window.localStorage.setItem(KEY, JSON.stringify(order));
+    const back = readPendingOrder();
+    return back?.orderId === order.orderId && back.paymentIntentId === order.paymentIntentId;
   } catch {
-    // nothing we can do; the receipt email still lets support find the order
+    return false;
   }
 }
 

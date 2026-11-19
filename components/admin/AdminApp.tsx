@@ -35,8 +35,6 @@ const SECTIONS: { id: SectionId; label: string; icon: typeof HomeIcon }[] = [
   { id: 'monitor', label: 'Law monitor', icon: ScaleIcon },
   { id: 'settings', label: 'Switches and settings', icon: Cog6ToothIcon },
 ];
-/** Paid orders at which to ask a tax adviser about the Illinois 200-transaction threshold. */
-export const TAX_WATCH_ORDERS = 150;
 
 function useHashSection(): [SectionId, (s: SectionId) => void] {
   const read = () => {
@@ -195,22 +193,18 @@ function Overview({ go }: { go: (s: SectionId) => void }) {
           endContent={<Button label="Open the law monitor" onClick={() => go('monitor')} />}
         />
       ) : null}
-      {paid12 >= TAX_WATCH_ORDERS ? (
-        <Banner
-          status="warning"
-          title={`${paid12} paid orders in the last 12 months`}
-          description="Illinois counts 200 transactions in 12 months as economic nexus. Ask your tax adviser before it is reached."
-        />
-      ) : null}
 
       <Grid columns={{ minWidth: 220 }} gap={4}>
         <Tile label="Paid orders, last 30 days" value={String(sales.totals.paidOrders)} hint={usd(sales.totals.grossCents)} />
-        <Tile label="Refunded, last 30 days" value={String(sales.totals.refundedOrders)} hint={usd(sales.totals.refundedCents)} />
         <Tile
-          label="Paid orders, last 12 months"
-          value={String(paid12)}
-          hint={`Tax watch at ${TAX_WATCH_ORDERS}; Illinois threshold 200`}
+          label="Refunded, last 30 days"
+          value={String(sales.totals.refundedOrders)}
+          hint={`${usd(sales.totals.refundedCents)} refunded in Stripe · net ${usd(sales.totals.netCents ?? sales.totals.grossCents - sales.totals.refundedCents)}`}
         />
+        {/* An operating figure only. Whether and where sales tax applies is for a tax adviser:
+            order counts are not a legal threshold here (Illinois dropped its 200-transaction test
+            for remote retailers on 2026-01-01; IDOR bulletin FY 2026-12). */}
+        <Tile label="Paid orders, last 12 months" value={String(paid12)} hint="Operating figure, not a tax threshold" />
         <Tile label="Law monitor" value={openEvents ? `${openEvents} to review` : 'No changes'} hint={failing ? `${failing} source(s) failing` : 'All sources reachable'} />
       </Grid>
 

@@ -227,3 +227,31 @@ describe('summary and report text', () => {
     expect(text.indexOf('Lease renewal fee')).toBeLessThan(text.indexOf('Garage parking'));
   });
 });
+
+// Review 2026-11-19: finding a fee's wording in a listing never clears the fee itself.
+describe('listing check keeps the fee check next to the wording', () => {
+  it('an unclassified $75 fee found in the listing is not a pass', () => {
+    const fees = [{ ...emptyFee('l'), name: 'Lockout fee', amount: 75, frequency: 'per_occurrence' as const }];
+    const item = checkListing('Utilities included. Lockout fee $75.', fees, evaluateFees(fees, { location: 'other_il' }, rs), rs).items.find((i) => i.id === 'fee-l')!;
+    expect(item.status).not.toBe('clear');
+    expect(item.feeCheck?.status).toBe('unknown');
+    expect(item.title).toContain('still needs attention');
+  });
+
+  it('a Chicago late fee over the limit is not a pass when found, and is not suggested when missing', () => {
+    const fees = [{ ...emptyFee('l'), name: 'Late fee', amount: 100, frequency: 'monthly' as const, purpose: 'deposit_movein_late', subPurpose: 'late', optional: false, onFirstPage: true, inListing: true }];
+    const results = evaluateFees(fees, { location: 'chicago', monthlyRent: 1200 }, rs);
+    const found = checkListing('Utilities included. Late fee $100.', fees, results, rs).items.find((i) => i.id === 'fee-l')!;
+    expect(found.status).toBe('conditional');
+    const missing = checkListing('Utilities included. Pet friendly.', fees, results, rs).items.find((i) => i.id === 'fee-l')!;
+    expect(missing.status).toBe('conditional');
+    expect(missing.detail).not.toContain('Add this fee and its amount');
+  });
+
+  it('a settled fee found next to its amount is still shown with its own check', () => {
+    const fees = [{ ...emptyFee('p'), name: 'Pet fee', amount: 35, frequency: 'monthly' as const, purpose: 'amenities', optional: false, onFirstPage: true, inListing: true }];
+    const item = checkListing('Utilities included. Pet fee $35 per month.', fees, evaluateFees(fees, { location: 'other_il' }, rs), rs).items.find((i) => i.id === 'fee-p')!;
+    expect(item.status).toBe('clear');
+    expect(item.feeCheck?.status).toBe('clear');
+  });
+});

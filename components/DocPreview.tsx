@@ -121,7 +121,18 @@ function usePrintFit(ref: React.RefObject<HTMLDivElement | null>, onePage: boole
  * `onePage` keeps the printout on a single sheet; it defaults to on for the first-page disclosure,
  * which by its nature has to be one page.
  */
-export function DocPreview({ doc, limit, onePage = doc.id === 'first-page' }: { doc: DocModel; limit?: number; onePage?: boolean }) {
+export function DocPreview({
+  doc,
+  limit,
+  onePage = doc.id === 'first-page',
+  fixes,
+}: {
+  doc: DocModel;
+  limit?: number;
+  onePage?: boolean;
+  /** One-click ways to shorten the page, offered when it does not fit on one sheet. */
+  fixes?: { label: string; run: () => void }[];
+}) {
   const blocks = limit ? doc.blocks.slice(0, limit) : doc.blocks;
   const ref = useRef<HTMLDivElement>(null);
   usePrintFit(ref, onePage);
@@ -132,8 +143,18 @@ export function DocPreview({ doc, limit, onePage = doc.id === 'first-page' }: { 
       <div className="panel warn no-print" role="status" style={{ marginBottom: 12 }}>
         <strong>This page will not fit on one sheet</strong>
         Printed as it is, it runs onto a second page, and the fees must be on the first page of the
-        lease. Shorten it before you use it: leave out the optional fees or the signature lines, or
-        shorten long names and addresses. The Word file has the same content and needs the same fix.
+        lease. Shorten it before you use it{fixes?.length ? '' : ': leave out the optional fees or the signature lines'}, or
+        shorten long fee names, names and addresses. The Word file has the same content and needs the same fix; after you
+        download it, open it and check that this page is still one page.
+        {fixes?.length ? (
+          <div className="btn-row" style={{ marginTop: 8 }}>
+            {fixes.map((f) => (
+              <button key={f.label} type="button" className="btn secondary small" onClick={f.run}>
+                {f.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
       </div>
     ) : null}
     <div

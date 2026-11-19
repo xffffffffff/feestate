@@ -26,7 +26,7 @@ export function seedSettings(db, env, knownIds) {
   if (unknown.length) console.warn(`Ignored ${unknown.length} unknown product id(s) in PRODUCTS_ON_SALE`);
   const initial = {
     salesEnabled: true, restoreEnabled: true, productsOnSale: raw.filter(id => knownIds.has(id)), portfolioVisible: false,
-    banner: { enabled: false, text: '', tone: 'info', linkUrl: null, linkLabel: null },
+    banner: { enabled: false, text: '', tone: 'info', linkUrl: null, linkLabel: null, endsAt: null },
     links: Object.fromEntries([['waitlist', env.NEXT_PUBLIC_WAITLIST_URL], ['alerts', env.NEXT_PUBLIC_ALERTS_URL], ['feedback', env.NEXT_PUBLIC_FEEDBACK_URL]].map(([key, value]) => [key, value && url(value) ? value : null])),
     promo: { enabled: false, label: '', priceCents: null, products: [], startsAt: null, endsAt: null },
   };
@@ -39,7 +39,9 @@ export function seedSettings(db, env, knownIds) {
 }
 export function readSettings(db) {
   const rows = db.prepare('SELECT key,value FROM settings').all();
-  return Object.fromEntries(rows.filter(row => keys.includes(row.key)).map(row => [row.key, JSON.parse(row.value)]));
+  const settings = Object.fromEntries(rows.filter(row => keys.includes(row.key)).map(row => [row.key, JSON.parse(row.value)]));
+  settings.banner.endsAt ??= null;
+  return settings;
 }
 export function updateSettings(db, input, knownIds, now = Date.now()) {
   for (const [key, value] of Object.entries(input)) {
@@ -50,7 +52,13 @@ export function updateSettings(db, input, knownIds, now = Date.now()) {
       if (!Array.isArray(value) || value.some(id => typeof id !== 'string')) invalid(key);
       input[key] = [...new Set(value.filter(id => knownIds.has(id)))];
     } else if (key === 'banner') {
-      if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).sort().join(',') !== 'enabled,linkLabel,linkUrl,text,tone' || typeof value.enabled !== 'boolean' || typeof value.text !== 'string' || value.text.length > 280 || !['info','warn'].includes(value.tone) || !bannerUrl(value.linkUrl) || !(value.linkLabel === null || (typeof value.linkLabel === 'string' && value.linkLabel.length <= 60))) invalid(key);
+      const banner = { endsAt: null, ...value };
+      if (!objectWithKeys(banner, 'enabled,endsAt,linkLabel,linkUrl,text,tone') || typeof banner.enabled !== 'boolean' || typeof banner.text !== 'string' || banner.text.length > 280 || !['info','warn'].includes(banner.tone) || !bannerUrl(banner.linkUrl) || !(banner.linkLabel === null || (typeof banner.linkLabel === 'string' && banner.linkLabel.length <= 60))) invalid(key);
+      if (banner.endsAt !== null) {
+        const end = instant(banner.endsAt);
+        if (end === null || (banner.enabled && end <= now)) invalid('banner.endsAt');
+      }
+      input.banner = banner;
     } else if (key === 'links') {
       if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).sort().join(',') !== 'alerts,feedback,waitlist' || !Object.values(value).every(url)) invalid(key);
     } else if (key === 'prices') {

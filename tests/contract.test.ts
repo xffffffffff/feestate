@@ -113,6 +113,32 @@ describe.skipIf(!existsSync(SERVER))('frontend client against the backend', () =
     expect((await api.getEntitlements(packToken)).entitlements).toEqual(['pack']);
   });
 
+  it('returns the order’s own quote and PaymentIntent id (v2.3)', async () => {
+    const intent = await api.createIntent('pack', 'quote@example.com');
+    expect(intent.product).toBe('pack');
+    expect(intent.paymentIntentId).toBe(intent.clientSecret.split('_secret_')[0]);
+    expect(api.intentIdOf(intent)).toBe(intent.paymentIntentId);
+    expect(intent.currency).toBe('usd');
+  });
+
+  it('tells "nothing charged", "unfinished" and "could not check" apart when an outcome is unknown (v2.3)', async () => {
+    const intent = await api.createIntent('pack', 'unknown@example.com');
+    const id = api.intentIdOf(intent);
+    intents.get(id)!.status = 'requires_payment_method';
+    expect(await api.checkOrder(intent.orderId, id)).toEqual({ kind: 'not_charged', paymentStatus: 'requires_payment_method' });
+    intents.get(id)!.status = 'requires_action';
+    expect(await api.checkOrder(intent.orderId, id)).toEqual({ kind: 'unfinished', paymentStatus: 'requires_action' });
+    intents.get(id)!.status = 'processing';
+    expect(await api.checkOrder(intent.orderId, id)).toEqual({ kind: 'processing' });
+    // Stripe unreachable: 502, never "not found" — the order may be paid.
+    const saved = intents.get(id)!;
+    intents.delete(id);
+    expect(await api.checkOrder(intent.orderId, id)).toEqual({ kind: 'unknown' });
+    intents.set(id, { ...saved, status: 'succeeded' });
+    const check = await api.checkOrder(intent.orderId, id);
+    expect(check.kind).toBe('paid');
+  });
+
   it('charges the server price whatever the client would like', async () => {
     const intent = await api.createIntent('portfolio', 'buyer@example.com');
     expect(intents.get(intent.clientSecret.split('_secret_')[0]!)!.amount).toBe(9900);

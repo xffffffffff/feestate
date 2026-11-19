@@ -240,6 +240,7 @@ export async function buildDocxBlob(doc: DocModel): Promise<Blob> {
   const file = new Document({
     creator: 'FeeState',
     title: doc.title,
+    ...(doc.deliveryNote ? { description: doc.deliveryNote } : {}),
     sections: [
       {
         properties: { page: { size: { width: PAGE_W, height: 15840 }, margin: { top: 1000, bottom: 900, left: MARGIN_X, right: MARGIN_X } } },

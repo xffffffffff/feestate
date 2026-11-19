@@ -88,16 +88,8 @@ export function Report({
           <span className="cite">{rs.meta.statute.citation}</span>
         </p>
 
-        <div className="summary-tiles" role="list" aria-label="Summary">
-          {STATUS_ORDER.map((s) => (
-            <div key={s} role="listitem" className={`tile ${s} ${summary.counts[s] === 0 ? 'zero' : ''}`}>
-              <div className="n">{summary.counts[s]}</div>
-              <div className="l">{TILE_LABEL[s]}</div>
-            </div>
-          ))}
-        </div>
-
-        <div className={`panel ${notCovered ? 'warn' : 'info'}`} style={{ marginTop: 16 }}>
+        {/* Whether the section covers this lease comes first: the counts below rest on it. */}
+        <div className={`panel ${notCovered ? 'warn' : 'info'}`} style={{ marginTop: 10 }}>
           <strong>{applicability.headline}</strong>
           {notCovered ? (
             <span>
@@ -107,6 +99,15 @@ export function Report({
           ) : (
             <span>{applicability.body[0]}</span>
           )}
+        </div>
+
+        <div className="summary-tiles" role="list" aria-label="Summary" style={{ marginTop: 16 }}>
+          {STATUS_ORDER.map((s) => (
+            <div key={s} role="listitem" className={`tile ${s} ${summary.counts[s] === 0 ? 'zero' : ''}`}>
+              <div className="n">{summary.counts[s]}</div>
+              <div className="l">{TILE_LABEL[s]}</div>
+            </div>
+          ))}
         </div>
 
         <div className="btn-row no-print">

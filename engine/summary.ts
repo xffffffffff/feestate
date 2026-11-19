@@ -63,6 +63,13 @@ export function buildReportText(args: {
   lines.push('');
   lines.push(`Property location: ${intake.location ? LOCATION_LABEL[intake.location] : 'not stated'}`);
   lines.push(`Applicability: ${applicability.headline}`);
+  if (applicability.outcome === 'exempt' || applicability.outcome === 'not_yet_covered') {
+    lines.push('Checked anyway: the results below show what would apply if the section covered this lease.');
+  } else if (applicability.outcome === 'boundary') {
+    lines.push('Checked as if the section applies (the cautious course for a lease entered into on the effective date).');
+  } else if (applicability.outcome === 'unsure') {
+    lines.push('Checked as if the section applies; whether it covers this lease is not settled yet.');
+  }
   lines.push('');
   lines.push(`Summary: ${s.headline}`);
   lines.push('');

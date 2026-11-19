@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { createHmac, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { openStore } from './storage.js';
+import { activeOrder, openStore } from './storage.js';
 import { createMailer } from './mailer.js';
 import { seedSettings, readSettings, effectivePrice } from './settings.js';
 import { createAdmin } from './admin.js';
@@ -101,7 +101,7 @@ export function createApp({ env = process.env, stripe, mailer, dataDir = env.DAT
     } catch { return null; }
   }
   function send(res, status, payload) { res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(payload)); }
-  function fail(res, code, message) { const [status, standard] = errors[code]; send(res, status, { error: code, message: message || standard }); }
+  function fail(res, code, message, details) { const [status, standard] = errors[code]; send(res, status, { error: code, message: message || standard, ...details }); }
   async function body(req, limit, raw = false) {
     const chunks = []; let size = 0;
     for await (const chunk of req) {
@@ -123,24 +123,53 @@ export function createApp({ env = process.env, stripe, mailer, dataDir = env.DAT
       throw error;
     }
   }
-  function markPaid(order) {
+  function markPaid(pi) {
+    db.prepare(`UPDATE orders SET status='paid', payment_intent_id=?, paid_at=COALESCE(paid_at, ?)
+      WHERE id=? AND (payment_intent_id=? OR payment_intent_id IS NULL)
+        AND product=? AND amount=? AND currency=? AND status IN ('pending','failed')`)
+      .run(pi.id, timestamp(), pi.metadata?.order_id ?? null, pi.id, pi.metadata?.product ?? null, pi.amount, pi.currency);
+  }
+  async function recordWebhook(event) {
+    if (db.prepare('SELECT 1 FROM webhook_events WHERE id=?').get(event.id)) return;
+    const obj = event.data?.object || {};
+    const refund = event.type === 'charge.refunded';
+    const dispute = event.type === 'charge.dispute.created';
+    let pi = obj.payment_intent;
+    if (dispute && !pi && obj.charge) {
+      const charge = typeof obj.charge === 'string' ? await stripe.charges.retrieve(obj.charge) : obj.charge;
+      pi = charge.payment_intent;
+    }
+    const piId = typeof pi === 'string' ? pi : pi?.id;
     transaction(() => {
-      db.prepare("UPDATE orders SET status='paid', paid_at=COALESCE(paid_at, ?) WHERE id=? AND status IN ('pending','failed')").run(timestamp(), order.id);
+      const recorded = db.prepare('INSERT INTO webhook_events (id,created_at) VALUES (?,?) ON CONFLICT(id) DO NOTHING').run(event.id, timestamp());
+      if (!recorded.changes) return;
+      if (event.type === 'payment_intent.succeeded') {
+        markPaid(obj);
+      } else if ((refund || dispute) && piId) {
+        const time = new Date(event.created == null ? clock() : event.created * 1000).toISOString();
+        db.prepare(`UPDATE orders SET access_revoked_at=?, revoke_reason=?
+          WHERE payment_intent_id=? AND access_revoked_at IS NULL`).run(time, refund ? 'refund' : 'dispute', piId);
+        if (refund) {
+          // Stripe sends a cumulative snapshot. Older snapshots can arrive after newer ones.
+          db.prepare(`UPDATE orders SET refunded_cents=?, refunded_at=? WHERE payment_intent_id=?
+            AND (refunded_at IS NULL OR refunded_at < ? OR (refunded_at = ? AND refunded_cents <= ?))`)
+            .run(obj.amount_refunded, time, piId, time, time, obj.amount_refunded);
+        } else {
+          db.prepare('UPDATE orders SET disputed_at=? WHERE payment_intent_id=?').run(time, piId);
+        }
+      }
     });
   }
-  function revoke(paymentIntentId) {
-    const order = db.prepare('SELECT id FROM orders WHERE payment_intent_id=?').get(paymentIntentId);
-    if (order) transaction(() => db.prepare("UPDATE orders SET status='refunded' WHERE id=?").run(order.id));
-  }
-  const activeOrders = emailNorm => db.prepare("SELECT id, product FROM orders WHERE email_norm=? AND status='paid' ORDER BY created_at, id").all(emailNorm);
+  const activeOrders = emailNorm => db.prepare(`SELECT id, product FROM orders WHERE email_norm=? AND ${activeOrder} ORDER BY created_at, id`).all(emailNorm);
+  const orderWithAccess = db.prepare(`SELECT id, product, access_revoked_at, (${activeOrder}) AS active FROM orders WHERE id=?`);
   function grant(order) { return { product: order.product, ...signed(order), entitlements: [order.product] }; }
   function authenticate(req, res) {
     const match = /^Bearer (\S+)$/.exec(req.headers.authorization || '');
     const claims = verifyToken(match?.[1]);
     if (!claims) { fail(res, 'unauthorized'); return null; }
-    const order = db.prepare('SELECT id,product,status FROM orders WHERE id=?').get(claims.sub);
+    const order = orderWithAccess.get(claims.sub);
     if (!order || !equal(JSON.stringify(claims.ent), JSON.stringify([order.product]))) { fail(res, 'unauthorized'); return null; }
-    if (order.status !== 'paid') { fail(res, 'license_revoked'); return null; }
+    if (!order.active) { fail(res, 'license_revoked'); return null; }
     return { claims, order };
   }
   const admin = createAdmin({ db, env, clock, send, fail, body, knownIds, mailer: sender, accessVerifier, fetchJwks, http, fetchSource, monitorSources });
@@ -164,7 +193,20 @@ export function createApp({ env = process.env, stripe, mailer, dataDir = env.DAT
         return;
       }
       if (req.method === 'GET' && path === '/api/health') return send(res, 200, { ok: true });
-      if (req.method === 'GET' && path === '/api/config') { const settings=readSettings(db), now=clock(); res.setHeader('Cache-Control','public, max-age=60'); return send(res, 200, { paymentsEnabled: enabled && settings.salesEnabled, restoreEnabled: restoreEnabled && settings.restoreEnabled, paymentMethodConfiguration, products: products.filter(product => settings.productsOnSale.includes(product.id)).map(product => ({ ...product, ...effectivePrice(settings, product.id, now) })), site: { portfolioVisible: settings.portfolioVisible, banner: settings.banner, links: settings.links } }); }
+      if (req.method === 'GET' && path === '/api/config') {
+        const settings = readSettings(db), now = clock();
+        const { promo, banner } = settings;
+        const changes = [promo.startsAt, promo.endsAt, banner.endsAt].map(Date.parse).filter(time => time > now);
+        const maxAge = Math.max(1, Math.min(60, ...changes.map(time => Math.floor((time - now) / 1000))));
+        res.setHeader('Cache-Control', `public, max-age=${maxAge}`);
+        if (banner.endsAt !== null && Date.parse(banner.endsAt) <= now) banner.enabled = false;
+        return send(res, 200, {
+          paymentsEnabled: enabled && settings.salesEnabled, restoreEnabled: restoreEnabled && settings.restoreEnabled,
+          paymentMethodConfiguration,
+          products: products.filter(product => settings.productsOnSale.includes(product.id)).map(product => ({ ...product, ...effectivePrice(settings, product.id, now) })),
+          site: { portfolioVisible: settings.portfolioVisible, banner, links: settings.links },
+        });
+      }
       if (req.method === 'POST' && path === '/api/checkout/intent') {
         const settings=readSettings(db);
         if (!settings.salesEnabled) return fail(res, 'sales_paused');
@@ -183,8 +225,9 @@ export function createApp({ env = process.env, stripe, mailer, dataDir = env.DAT
           db.prepare("UPDATE orders SET status='failed' WHERE id=? AND status='pending'").run(id);
           throw error;
         }
-        db.prepare('UPDATE orders SET payment_intent_id=? WHERE id=?').run(pi.id, id);
-        return send(res, 200, { orderId: id, clientSecret: pi.client_secret, amount, currency: product.currency });
+        const order = db.prepare(`UPDATE orders SET payment_intent_id=? WHERE id=?
+          RETURNING id AS orderId, payment_intent_id AS paymentIntentId, product, amount, currency`).get(pi.id, id);
+        return send(res, 200, { ...order, clientSecret: pi.client_secret });
       }
       if (req.method === 'POST' && path === '/api/checkout/complete') {
         if (!enabled) return fail(res, 'payments_disabled');
@@ -192,35 +235,29 @@ export function createApp({ env = process.env, stripe, mailer, dataDir = env.DAT
         if (typeof input.orderId !== 'string' || typeof input.paymentIntentId !== 'string') return fail(res, 'bad_request');
         const order = db.prepare('SELECT * FROM orders WHERE id=?').get(input.orderId);
         if (!order || order.payment_intent_id !== input.paymentIntentId) return fail(res, 'order_not_found');
-        let pi; try { pi = await stripe.paymentIntents.retrieve(input.paymentIntentId); } catch { return fail(res, 'order_not_found'); }
-        if (pi.id !== order.payment_intent_id || pi.metadata?.order_id !== order.id || pi.metadata?.product !== order.product) return fail(res, 'order_not_found');
-        if (pi.amount !== order.amount || pi.currency !== order.currency) return fail(res, 'payment_not_complete');
+        let pi;
+        try { pi = await stripe.paymentIntents.retrieve(input.paymentIntentId); }
+        catch { return fail(res, 'upstream_error', 'Unable to check payment status. Retry this order.'); }
+        if (pi?.id !== order.payment_intent_id || pi.metadata?.order_id !== order.id || pi.metadata?.product !== order.product ||
+            pi.amount !== order.amount || pi.currency !== order.currency) return fail(res, 'order_not_found');
+        if (pi.status === 'succeeded') markPaid(pi);
+        // Access may have been revoked while Stripe was answering.
+        const current = orderWithAccess.get(order.id);
+        if (!current) return fail(res, 'order_not_found');
+        if (pi.status === 'succeeded') {
+          if (!current.active) return fail(res, 'license_revoked');
+          return send(res, 200, { status: 'paid', ...grant(current) });
+        }
+        if (current.access_revoked_at !== null) return fail(res, 'license_revoked');
         if (pi.status === 'processing') return send(res, 202, { status: 'processing' });
-        if (pi.status !== 'succeeded') return fail(res, 'payment_not_complete');
-        if (order.status === 'refunded') return fail(res, 'license_revoked');
-        markPaid(order);
-        return send(res, 200, { status: 'paid', ...grant(order) });
+        return fail(res, 'payment_not_complete', undefined, { paymentStatus: pi.status });
       }
       if (req.method === 'POST' && path === '/api/webhooks/stripe') {
         if (!enabled) return fail(res, 'payments_disabled');
         const raw = await body(req, 262144, true);
         let event;
         try { event = stripe.webhooks.constructEvent(raw, req.headers['stripe-signature'], env.STRIPE_WEBHOOK_SECRET); } catch { return fail(res, 'bad_request'); }
-        if (db.prepare('SELECT id FROM webhook_events WHERE id=?').get(event.id)) return send(res, 200, { ok: true });
-        const obj = event.data?.object || {};
-        if (event.type === 'payment_intent.succeeded') {
-          const order = db.prepare('SELECT * FROM orders WHERE id=?').get(obj.metadata?.order_id);
-          if (order && (order.payment_intent_id === obj.id || order.payment_intent_id === null) && order.amount === obj.amount && order.currency === obj.currency && order.product === obj.metadata?.product && order.status !== 'refunded') {
-            if (!order.payment_intent_id) db.prepare('UPDATE orders SET payment_intent_id=? WHERE id=?').run(obj.id, order.id);
-            markPaid(order);
-          }
-        } else if (event.type === 'charge.refunded' || event.type === 'charge.dispute.created') {
-          let pi = obj.payment_intent;
-          if (!pi && obj.charge && stripe.charges?.retrieve) { const charge = await stripe.charges.retrieve(obj.charge); pi = charge.payment_intent; }
-          if (typeof pi === 'object') pi = pi?.id;
-          if (pi) revoke(pi);
-        }
-        db.prepare('INSERT INTO webhook_events (id,created_at) VALUES (?,?)').run(event.id, timestamp());
+        await recordWebhook(event);
         return send(res, 200, { ok: true });
       }
       if (req.method === 'POST' && path === '/api/restore/request') {
@@ -276,7 +313,7 @@ export function createApp({ env = process.env, stripe, mailer, dataDir = env.DAT
       }
       return fail(res, 'not_found');
     } catch (error) {
-      if (error.code === 'bad_request') return fail(res, 'bad_request', /^Invalid (?:[A-Za-z]+|prices\.(?:pack|portfolio)|promo\.(?:enabled|label|priceCents|products|startsAt|endsAt))$/.test(error.message) ? error.message : undefined);
+      if (error.code === 'bad_request') return fail(res, 'bad_request', /^Invalid (?:[A-Za-z]+|banner\.endsAt|prices\.(?:pack|portfolio)|promo\.(?:enabled|label|priceCents|products|startsAt|endsAt))$/.test(error.message) ? error.message : undefined);
       const safePath = /^\/api\/(?:checkout\/(?:intent|complete)|webhooks\/stripe|restore\/(?:request|confirm)|token\/refresh|entitlements|health|config)$/.test(path) ? path : '/[unknown]';
       console.error('Request failed', req.method, safePath, safeErrorMessage({ message: error?.name || 'Error' }), safeErrorMessage(error));
       return fail(res, 'server_error');

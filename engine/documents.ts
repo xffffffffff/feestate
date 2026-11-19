@@ -1,5 +1,5 @@
 import { frequencyLabel, longDate, money } from './format';
-import type { FeeInput, FeeResult, Ruleset } from './types';
+import type { ApplicabilityOutcome, FeeInput, FeeResult, Ruleset } from './types';
 
 // A small block model shared by the on-screen preview, the print view and the Word export.
 // Pure data: no React, no docx. Everything a document says is decided here and tested here.
@@ -30,6 +30,8 @@ export interface DocModel {
   /** Shown as a ribbon on screen and in print; empty when the document has no open issue. */
   watermark: string | null;
   blocks: Block[];
+  /** For the landlord, not part of the page: shown with the download and print buttons, kept in the Word file's description. */
+  deliveryNote?: string;
 }
 
 export interface PartyInfo {
@@ -77,36 +79,85 @@ export const PAGE_ORDER_LINE: Record<PageOrder, string | null> = {
   undecided: null,
 };
 
-export interface FeeGroups {
-  /** Non-optional, not prohibited: these belong on the first page. */
-  nonOptional: FeeInput[];
-  optional: FeeInput[];
-  /** Marked prohibited by the check: never disclosed, never charged. */
-  prohibited: FeeInput[];
-  /** In nonOptional, but the check could not classify them. */
-  unclear: FeeInput[];
-  /** In nonOptional, but the check marked them as over a limit (local cap). */
-  overLimit: FeeInput[];
-  /** Charged before a lease exists; handled by the (c)(1) cap, not by the first page. */
-  application: FeeInput[];
+/** A fee kept out of every document until the landlord settles it in the fee check. */
+export interface HeldFee {
+  fee: FeeInput;
+  /** Why, in a few words: the check's headline, or the fact that is missing. */
+  reason: string;
 }
 
+/** What the fee check says about the application fee, for section 5 of the addendum. */
+export type ApplicationFacts =
+  | { kind: 'none' }
+  | { kind: 'within'; total: number }
+  | { kind: 'exception'; total: number }
+  /** unresolved: the check has not cleared it; several: more than one charge, confirmed as separate; prohibited: left out. */
+  | { kind: 'open'; why: 'unresolved' | 'several' | 'prohibited' };
+
+export interface FeeGroups {
+  /** Non-optional, settled by the check (amount, frequency, optional = no): these go on the first page. */
+  nonOptional: FeeInput[];
+  /** Optional = yes, with amount and frequency. */
+  optional: FeeInput[];
+  /** Marked prohibited by the check: never disclosed, never charged, in no document. */
+  prohibited: FeeInput[];
+  /** Not in any fee table, total or wording until settled: not yet classified, over a limit, facts missing. */
+  held: HeldFee[];
+  /** Charged before a lease exists; handled by the (c)(1) cap, not by the first page. Not prohibited. */
+  application: FeeInput[];
+  /** Section 5 of the addendum, read from the check's results (never recomputed here). */
+  applicationFacts: ApplicationFacts;
+}
+
+/**
+ * Sorts the fee list for the documents from the check's own results. A document never states a
+ * fee the check has not settled: anything not yet classified, over a limit, or missing the amount,
+ * how often it is charged or whether it is optional is held back and listed on screen instead.
+ */
 export function groupFees(fees: FeeInput[], results: FeeResult[]): FeeGroups {
   const byId = new Map(results.map((r) => [r.feeId, r]));
-  const g: FeeGroups = { nonOptional: [], optional: [], prohibited: [], unclear: [], overLimit: [], application: [] };
+  const g: FeeGroups = { nonOptional: [], optional: [], prohibited: [], held: [], application: [], applicationFacts: { kind: 'none' } };
   for (const fee of fees) {
     if (!fee.name.trim()) continue;
-    const status = byId.get(fee.id)?.status;
-    if (status === 'prohibited') g.prohibited.push(fee);
-    else if (fee.purpose === 'application') g.application.push(fee);
-    else if (fee.optional === true) g.optional.push(fee);
-    else {
-      g.nonOptional.push(fee);
-      if (status === 'unknown') g.unclear.push(fee);
-      if (status === 'conditional') g.overLimit.push(fee);
+    const r = byId.get(fee.id);
+    if (!r) {
+      g.held.push({ fee, reason: 'not checked yet' });
+      continue;
     }
+    if (r.status === 'prohibited') {
+      g.prohibited.push(fee);
+      continue;
+    }
+    if (fee.purpose === 'application') {
+      g.application.push(fee);
+      continue;
+    }
+    if (r.status === 'unknown' || r.status === 'conditional') {
+      g.held.push({ fee, reason: r.headline });
+      continue;
+    }
+    const missing = [fee.amount === null ? 'amount' : '', fee.frequency === null ? 'how often it is charged' : ''].filter(Boolean);
+    if (missing.length) g.held.push({ fee, reason: `${missing.join(' and ')} missing` });
+    else if (fee.optional === true) g.optional.push(fee);
+    else if (fee.optional === false) g.nonOptional.push(fee);
+    else g.held.push({ fee, reason: 'not yet said whether the tenant can decline it (optional)' });
   }
+  g.applicationFacts = applicationFactsFrom(g, byId);
   return g;
+}
+
+function applicationFactsFrom(g: FeeGroups, byId: Map<string, FeeResult>): ApplicationFacts {
+  const apps = g.application;
+  if (apps.length === 0) {
+    return g.prohibited.some((f) => f.purpose === 'application') ? { kind: 'open', why: 'prohibited' } : { kind: 'none' };
+  }
+  const statuses = apps.map((f) => byId.get(f.id)?.status);
+  if (statuses.some((s) => s !== 'clear' && s !== 'disclose')) return { kind: 'open', why: 'unresolved' };
+  if (apps.length > 1) return { kind: 'open', why: 'several' };
+  // One charge the check has settled: within the cap (clear), or the exception reported met with
+  // the bill not above the receipt (disclose).
+  const only = apps[0]!;
+  return statuses[0] === 'clear' ? { kind: 'within', total: only.amount ?? 0 } : { kind: 'exception', total: only.amount ?? 0 };
 }
 
 export function utilitiesSentence(u: UtilitiesInfo): string | null {
@@ -151,15 +202,8 @@ function partyFields(p: PartyInfo, withRent: boolean): [string, string][] {
 export function feeListIssues(args: { groups: FeeGroups; utilities: UtilitiesInfo }): string[] {
   const { groups, utilities } = args;
   const issues: string[] = [];
-  const noAmount = groups.nonOptional.filter((f) => f.amount === null);
-  if (noAmount.length) issues.push(`Amount missing: ${noAmount.map((f) => f.name.trim()).join(', ')}.`);
-  const noFreq = groups.nonOptional.filter((f) => f.frequency === null);
-  if (noFreq.length) issues.push(`"How often" missing: ${noFreq.map((f) => f.name.trim()).join(', ')}.`);
-  if (groups.unclear.length) {
-    issues.push(`Not yet classified by the fee check: ${groups.unclear.map((f) => f.name.trim()).join(', ')}. Finish the check before disclosing them.`);
-  }
-  if (groups.overLimit.length) {
-    issues.push(`Over a limit according to the fee check: ${groups.overLimit.map((f) => f.name.trim()).join(', ')}. Fix the amount before you disclose it.`);
+  for (const h of groups.held) {
+    issues.push(`Left out of this document until you settle it in the fee check — ${h.fee.name.trim()}: ${h.reason}.`);
   }
   if (utilitiesSentence(utilities) === null) issues.push('No statement yet on whether rent includes utilities.');
   if (utilities.mode === 'some' && (!utilities.included.trim() || !utilities.tenantPays.trim())) {
@@ -176,8 +220,8 @@ export function firstPageIssues(args: {
 }): string[] {
   const { groups, utilities, options } = args;
   const issues: string[] = [];
-  if (groups.nonOptional.length === 0 && !options.noNonOptionalFees) {
-    issues.push('No non-optional fees are listed. If the lease has none, confirm that above; otherwise add them in the fee checker.');
+  if (groups.nonOptional.length === 0 && groups.held.length === 0 && !options.noNonOptionalFees) {
+    issues.push('No non-optional fees are listed. If the lease has none, confirm that on the first-page generator; otherwise add them in the fee checker.');
   }
   issues.push(...feeListIssues({ groups, utilities }));
   if (options.pageOrder === 'undecided') {
@@ -186,31 +230,62 @@ export function firstPageIssues(args: {
   return issues;
 }
 
+/**
+ * Whether the section covers the lease a document is for: the checker's applicability outcome,
+ * or null when it has not been answered. Documents state it instead of assuming coverage.
+ */
+export type DocScope = ApplicabilityOutcome | null;
+
+/** One sentence on the section's reach, for the top of the first page (and, when not covered, the other documents). */
+export function scopeSentence(scope: DocScope, rs: Ruleset, part = '(b)'): string {
+  const cite = `${rs.meta.statute.citation}${part}`;
+  const eff = longDate(rs.meta.statute.effectiveDate);
+  switch (scope) {
+    case 'covered':
+      return `Required on the first page of the lease by ${cite}.`;
+    case 'boundary':
+      return `Prepared under ${cite}. The lease is entered into on ${eff}, the section's effective date; the page is prepared as if the section applies.`;
+    case 'not_yet_covered':
+      return `Prepared voluntarily in the form of ${cite}. The section applies to leases entered into after ${eff}.`;
+    case 'exempt':
+      return `Prepared voluntarily in the form of ${cite}. The landlord reports the property as owner-occupied with six or fewer units, which the section exempts.`;
+    default:
+      return `Prepared in the form of ${cite}. Whether the section applies to this lease has not been confirmed.`;
+  }
+}
+
 export function buildFirstPage(args: {
   party: PartyInfo;
   groups: FeeGroups;
   utilities: UtilitiesInfo;
   options: FirstPageOptions;
   rs: Ruleset;
+  /** The checker's applicability outcome. Default 'covered' (the example page). */
+  scope?: DocScope;
   /** Overrides the DRAFT mark (used for the example page). */
   watermark?: string;
   /** Set by the state's first-page policy. false: never marked DRAFT, open items or not. Default true. */
   markDraft?: boolean;
+  /** From the state's first-page policy. */
+  deliveryNote?: string;
 }): DocModel {
   const { party, groups, utilities, options, rs } = args;
   const issues = firstPageIssues({ groups, utilities, options });
 
-  const oneTime = groups.nonOptional.filter((f) => f.frequency === 'one_time' || f.frequency === null);
+  const oneTime = groups.nonOptional.filter((f) => f.frequency === 'one_time');
   const monthly = groups.nonOptional.filter((f) => f.frequency === 'monthly');
   const annual = groups.nonOptional.filter((f) => f.frequency === 'annual');
   const perUse = groups.nonOptional.filter((f) => f.frequency === 'per_occurrence');
   const head = ['Fee', 'Amount', 'When charged'];
   const align: Align[] = ['l', 'r', 'l'];
-  const known = (list: FeeInput[]) => list.length > 0 && list.every((f) => f.amount !== null);
+  // A total is stated only for a settled list: with fees still held back it would not be the total.
+  const complete = groups.held.length === 0;
+  const known = (list: FeeInput[]) => complete && list.length > 0 && list.every((f) => f.amount !== null);
+  const noneConfirmed = options.noNonOptionalFees && complete;
 
   const blocks: Block[] = [
     { t: 'title', text: 'Disclosure of Non-Optional Fees', kicker: `${rs.meta.stateName} residential lease` },
-    { t: 'p', text: `Required on the first page of the lease by ${rs.meta.statute.citation}(b).`, small: true },
+    { t: 'p', text: scopeSentence(args.scope === undefined ? 'covered' : args.scope, rs), small: true },
     { t: 'fields', rows: partyFields(party, true) },
   ];
 
@@ -224,7 +299,7 @@ export function buildFirstPage(args: {
     blocks.push({ t: 'h', text: 'Non-optional fees' });
     blocks.push({
       t: 'p',
-      text: options.noNonOptionalFees
+      text: noneConfirmed
         ? 'There are no non-optional fees under this lease.'
         : '[List every non-optional fee here, or state that there are none.]',
     });
@@ -273,28 +348,8 @@ export function buildFirstPage(args: {
     filename: 'fee-disclosure-first-page',
     watermark: args.watermark ?? ((args.markDraft ?? true) && issues.length ? 'DRAFT' : null),
     blocks,
+    ...(args.deliveryNote ? { deliveryNote: args.deliveryNote } : {}),
   };
-}
-
-/** What the fee list says about the application fee, for section 5 of the addendum. */
-type ApplicationFacts =
-  | { kind: 'none' }
-  | { kind: 'within'; total: number }
-  | { kind: 'exception'; total: number }
-  | { kind: 'open'; why: 'amount' | 'over' };
-
-export function applicationFacts(groups: FeeGroups, rs: Ruleset): ApplicationFacts {
-  const cap = rs.meta.applicationFeeCap;
-  const fees = groups.application;
-  if (fees.length === 0) return { kind: 'none' };
-  if (fees.some((f) => f.amount === null)) return { kind: 'open', why: 'amount' };
-  const total = sum(fees);
-  if (total <= cap) return { kind: 'within', total };
-  // Same test as the fee check: (c)(1)(A)-(C) all confirmed for a third-party background check.
-  const met = fees.some(
-    (f) => f.thirdPartyActualCost !== null && f.thirdPartyActualCost > cap && f.landlordPaidUpfront === true && f.billedWithin14DaysWithReceipt === true,
-  );
-  return met ? { kind: 'exception', total } : { kind: 'open', why: 'over' };
 }
 
 export function applicationSentence(facts: ApplicationFacts, rs: Ruleset): string {
@@ -311,17 +366,23 @@ export function applicationSentence(facts: ApplicationFacts, rs: Ruleset): strin
 }
 
 /** Open items for the fee addendum. */
-export function addendumIssues(args: { groups: FeeGroups; utilities: UtilitiesInfo; rs: Ruleset }): string[] {
-  const issues = feeListIssues(args);
-  const facts = applicationFacts(args.groups, args.rs);
-  const cap = args.rs.meta.applicationFeeCap;
+export function addendumIssues(args: { groups: FeeGroups; utilities: UtilitiesInfo; rs: Ruleset; noNonOptionalFees?: boolean }): string[] {
+  const { groups } = args;
+  const issues: string[] = [];
+  if (groups.nonOptional.length === 0 && groups.held.length === 0 && !args.noNonOptionalFees) {
+    issues.push('Section 1 lists no non-optional fees. If the lease has none, confirm that on the first-page generator; otherwise add them in the fee checker.');
+  }
+  issues.push(...feeListIssues(args));
+  const facts = groups.applicationFacts;
   if (facts.kind === 'none') {
     issues.push('Section 5 (application fee) is left for you to complete: there is no application fee in your fee list. If none was charged, say so there.');
   } else if (facts.kind === 'open') {
     issues.push(
-      facts.why === 'amount'
-        ? 'Section 5 (application fee) is left for you to complete: the application fee has no amount in your fee list.'
-        : `Section 5 (application fee) is left for you to complete: the application fee is over $${cap} and the fee check has not confirmed the (c)(1) exception.`,
+      facts.why === 'unresolved'
+        ? 'Section 5 (application fee) is left for you to complete: the fee check has not cleared the application fee in your list. Settle it there first.'
+        : facts.why === 'several'
+          ? 'Section 5 (application fee) is left for you to complete: your list has more than one application charge. State what this tenant was charged.'
+          : 'Section 5 (application fee) is left for you to complete: the application fee in your list is not allowed as entered, so it is left out.',
     );
   }
   return issues;
@@ -343,8 +404,12 @@ export function buildAddendum(args: {
   groups: FeeGroups;
   utilities: UtilitiesInfo;
   rs: Ruleset;
+  /** The landlord confirmed the lease has no non-optional fees (first-page generator). */
+  noNonOptionalFees?: boolean;
+  scope?: DocScope;
 }): DocModel {
   const { party, groups, utilities, rs } = args;
+  const scope = args.scope === undefined ? 'covered' : args.scope;
   const cite = rs.meta.statute.citation;
   const head = ['Fee', 'Amount', 'When charged'];
   const notCharged = rs.rules
@@ -363,8 +428,11 @@ export function buildAddendum(args: {
   if (groups.nonOptional.length) {
     blocks.push({ t: 'table', head, align: ['l', 'r', 'l'], rows: feeRows(groups.nonOptional) });
     blocks.push({ t: 'p', text: 'These are the same non-optional fees stated on the first page of the lease.' });
-  } else {
+  } else if (args.noNonOptionalFees && groups.held.length === 0) {
     blocks.push({ t: 'p', text: 'There are no non-optional fees under this lease.' });
+  } else {
+    // An empty list is never read as "no fees": the landlord has to say so.
+    blocks.push({ t: 'p', text: '[List every non-optional fee here, or state that there are none.]' });
   }
 
   blocks.push({ t: 'h', text: '2. Optional fees the tenant has chosen' });
@@ -389,12 +457,13 @@ export function buildAddendum(args: {
 
   blocks.push({ t: 'h', text: '5. Application and screening' });
   // Stated from the fee list, never assumed: a placeholder when the facts are not there.
-  blocks.push({ t: 'p', text: applicationSentence(applicationFacts(groups, rs), rs) });
+  blocks.push({ t: 'p', text: applicationSentence(groups.applicationFacts, rs) });
 
   blocks.push({ t: 'sign', lines: ['Tenant', 'Tenant', 'Landlord or agent'] });
+  const reach = scope === 'covered' ? '' : ` ${scopeSentence(scope, rs, '')}`;
   blocks.push({
     t: 'footer',
-    text: `Template prepared with FeeState, rules version ${rs.meta.version}, checked against ${cite} on ${longDate(rs.meta.lastVerified)}. It is a starting point, not legal advice. Local ordinances may add requirements. Have an Illinois attorney review it before use.`,
+    text: `Template prepared with FeeState, rules version ${rs.meta.version}, checked against ${cite} on ${longDate(rs.meta.lastVerified)}.${reach} It is a starting point, not legal advice. Local ordinances may add requirements. Have an Illinois attorney review it before use.`,
   });
 
   return { id: 'addendum', title: 'Fee Addendum to Residential Lease', filename: 'lease-fee-addendum', watermark: null, blocks };
@@ -408,8 +477,9 @@ function feeLine(f: FeeInput): string {
   return `${f.name.trim()} ${money(f.amount)} (${frequencyLabel(f.frequency)})`;
 }
 
-export function buildWordingPack(args: { groups: FeeGroups; utilities: UtilitiesInfo; rs: Ruleset }): DocModel {
+export function buildWordingPack(args: { groups: FeeGroups; utilities: UtilitiesInfo; rs: Ruleset; scope?: DocScope }): DocModel {
   const { groups, utilities, rs } = args;
+  const scope = args.scope === undefined ? 'covered' : args.scope;
   const cite = rs.meta.statute.citation;
   const cap = rs.meta.applicationFeeCap;
   const days = rs.meta.billingWindowDays;
@@ -422,7 +492,7 @@ export function buildWordingPack(args: { groups: FeeGroups; utilities: Utilities
     {
       t: 'p',
       small: true,
-      text: `Wording for listings, the lease and notices under ${cite}. Filled in from your fee list where possible. Text in [brackets] is for you to complete.`,
+      text: `Wording for listings, the lease and notices under ${cite}. Filled in from your fee list where possible. Text in [brackets] is for you to complete.${scope === 'covered' ? '' : ` ${scopeSentence(scope, rs, '')}`}`,
     },
 
     { t: 'h', text: '1. Listing — full fee block' },

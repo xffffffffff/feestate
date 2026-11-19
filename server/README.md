@@ -68,7 +68,11 @@ DATA_DIR=/path/to/data node server/src/cli.js list [email] --show-email
 DATA_DIR=/path/to/data node server/src/cli.js revoke <orderId>
 ```
 
-`list` 默认遮盖邮箱；传入邮箱按忽略大小写及前后空白的形式筛选。`revoke` 按订单 ID 撤销已支付购买，原 JWT 的下次查验即返回 403。
+`list` 默认遮盖邮箱，支持按邮箱筛选（忽略大小写和前后空白），并显示撤权原因、退款金额及相关时间。后台或 CLI 的 `revoke` 只撤销已支付且仍有效的访问权，原 JWT 的下次查验会返回 403。需要退款时，请在 Stripe Dashboard 操作。
+
+即使是部分退款，Stripe 退款 webhook 也会撤权，并记录累计退款额。争议 webhook 记录争议时间并撤权。旧订单中标记为 `legacy` 的撤权记录按 0 美分迁移，实际退款金额需在 Stripe Dashboard 核对。
+
+销售报表分别按付款日统计毛额、按退款记录日统计退款额，两者之差为区间净额，可为负数。撤权和争议按各自的发生日期计数。累计与近十二个月的付款笔数仅供运营参考，不能用来判定销售税门槛。
 
 ## 验证状态
 

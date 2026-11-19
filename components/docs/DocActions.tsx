@@ -29,6 +29,12 @@ export function DownloadWordButton({ doc, className = 'btn' }: { doc: DocModel; 
 
 export function DocActions({ doc, onPrint }: { doc: DocModel; onPrint?: () => void }) {
   return (
+    <>
+    {doc.deliveryNote ? (
+      <p className="hint" style={{ margin: '0 0 8px' }}>
+        {doc.deliveryNote}
+      </p>
+    ) : null}
     <div className="btn-row">
       <DownloadWordButton doc={doc} />
       <button
@@ -43,5 +49,6 @@ export function DocActions({ doc, onPrint }: { doc: DocModel; onPrint?: () => vo
       </button>
       <CopyButton className="btn secondary" label="Copy as text" text={() => docToText(doc)} />
     </div>
+    </>
   );
 }

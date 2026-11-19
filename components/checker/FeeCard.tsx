@@ -63,7 +63,7 @@ export function FeeCard({
     result.flags.includes('name_suggests_other_purpose') || fee.confirmedNotWhatNameSuggests;
 
   return (
-    <article className={`fee-card${isNew ? ' is-new' : ''}${collapsed ? ' is-collapsed' : ''}`} aria-label={`Fee ${index + 1}`}>
+    <article id={uid} className={`fee-card${isNew ? ' is-new' : ''}${collapsed ? ' is-collapsed' : ''}`} aria-label={`Fee ${index + 1}`}>
       <header>
         <span className="title">{fee.name.trim() || `Fee ${index + 1}`}</span>
         {collapsed ? (

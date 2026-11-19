@@ -46,3 +46,15 @@ export function toCents(v: string): number | null {
   return Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0'));
 }
 
+
+/** The calendar day in Chicago at that instant, "2027-01-01". */
+export function chicagoDay(utcMs: number): string {
+  return isoToChicago(new Date(utcMs).toISOString())[0];
+}
+
+/** Milliseconds from that instant to the next midnight on the Chicago wall clock. */
+export function msToNextChicagoMidnight(utcMs: number): number {
+  const [y, m, d] = chicagoDay(utcMs).split('-').map(Number);
+  const next = new Date(Date.UTC(y!, m! - 1, d! + 1)).toISOString().slice(0, 10);
+  return Date.parse(chicagoToIso(next, '00:00')!) - utcMs;
+}

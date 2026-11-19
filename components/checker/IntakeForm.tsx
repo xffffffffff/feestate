@@ -1,6 +1,6 @@
 'use client';
 
-import { longDate, type Intake, type LeaseTiming, type Location, type Ruleset } from '@/engine';
+import { longDate, type Intake, type LeaseTiming, type LocalCoverage, type Location, type Ruleset } from '@/engine';
 import { Choices, MoneyInput, YesNo } from '@/components/ui/bits';
 
 /** Property and lease questions. Shared by the single checker and the portfolio workspace. */
@@ -17,6 +17,7 @@ export function IntakeForm({
 }) {
   const eff = longDate(rs.meta.statute.effectiveDate);
   const local = intake.location === 'chicago' || intake.location === 'cook';
+  const layer = local && intake.location ? rs.local?.layers[intake.location] : undefined;
   return (
     <>
       <Choices<Location>
@@ -33,13 +34,37 @@ export function IntakeForm({
       {local ? (
         <>
           <div className="panel warn">
-            <strong>Local rules apply on top of the state law</strong>
+            <strong>
+              {intake.localCoverage === 'excluded'
+                ? 'Local fee limits not applied: you said the ordinance does not cover this unit'
+                : intake.localCoverage === 'covered'
+                  ? 'Local rules apply on top of the state law'
+                  : 'Local limits are checked as if the ordinance covers this unit'}
+            </strong>
             {intake.location === 'chicago'
               ? 'Chicago’s RLTO has its own rules on late fees, deposits and other charges.'
-              : 'The Cook County RTLO has its own rules on late fees, deposits and move-in fees. Evanston and Mount Prospect have their own ordinances, which this tool does not check.'}{' '}
+              : 'The Cook County RTLO has its own rules on late fees, deposits and move-in fees. Some towns in the county have their own ordinances instead, which this tool does not check.'}{' '}
+            Being in the area does not by itself mean the ordinance covers the unit. {layer?.exclusion}{' '}
             This tool checks the main local fee limits it knows about and says so on each result. It
             does not replace reading the ordinance.
           </div>
+          <Choices<LocalCoverage | 'unsure'>
+            name={`${idPrefix}-coverage`}
+            legend={`Does ${layer?.shortName ?? 'the local ordinance'} cover this unit?`}
+            value={intake.localCoverage === undefined || intake.localCoverage === null ? 'unsure' : intake.localCoverage}
+            onChange={(v) => onChange({ localCoverage: v === 'unsure' ? null : v })}
+            options={[
+              { value: 'unsure', label: 'Not sure — check as if it does (the cautious course)' },
+              { value: 'covered', label: 'Yes, it covers this unit' },
+              {
+                value: 'excluded',
+                label:
+                  intake.location === 'cook'
+                    ? 'No — an excluded unit, or a town with its own ordinance'
+                    : 'No — an excluded unit',
+              },
+            ]}
+          />
           <div className="field" style={{ maxWidth: 320, marginBottom: 22 }}>
             <label htmlFor={`${idPrefix}-rent`}>Monthly rent</label>
             <MoneyInput id={`${idPrefix}-rent`} value={intake.monthlyRent} onChange={(monthlyRent) => onChange({ monthlyRent })} />

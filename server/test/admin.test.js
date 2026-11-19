@@ -4,10 +4,12 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { generateKeyPairSync, sign } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { createApp } from '../src/app.js';
 import { createAccessVerifier } from '../src/access.js';
 import { openStore } from '../src/storage.js';
 import { seedSettings, readSettings, effectivePrice } from '../src/settings.js';
+import { callApi } from './http.js';
 
 const secret='0123456789abcdef0123456789abcdef';
 async function fixture(t, extra={}) {
@@ -17,10 +19,8 @@ async function fixture(t, extra={}) {
   const env={ STRIPE_SECRET_KEY:'sk_test', RESEND_API_KEY:'re_test', MAIL_FROM:'FeeState <access@feestate.com>', LICENSE_SIGNING_SECRET:secret, PUBLIC_SITE_URL:'https://feestate.com', CF_ACCESS_TEAM_DOMAIN:'team.cloudflareaccess.com', CF_ACCESS_AUD:'aud_test', ...extra.env };
   const mailer={ async send(message){ mails.push(message); } };
   const app=createApp({ env,stripe,mailer,dataDir:dir,clock:()=>time,accessVerifier:extra.accessVerifier || (async()=>({email:'owner@example.com'})),fetchSource:extra.fetchSource,monitorSources:extra.monitorSources,http:extra.http });
-  await new Promise(resolve=>app.server.listen(0,'127.0.0.1',resolve));
   t.after(async()=>{ await app.close(); rmSync(dir,{recursive:true,force:true}); });
-  const base=`http://127.0.0.1:${app.server.address().port}`;
-  async function call(path,method='GET',value,headers={}){ const response=await fetch(base+path,{method,headers:{ 'Cf-Access-Jwt-Assertion':'test',...(value===undefined?{}:{'Content-Type':'application/json'}),...headers },body:value===undefined?undefined:JSON.stringify(value)}); return { status:response.status,headers:response.headers,body:await response.json() }; }
+  const call = (path, method, value, headers) => callApi(app.server, path, method, value, { 'Cf-Access-Jwt-Assertion': 'test', ...headers });
   return { app,call,intents,mails,dir,advance:ms=>{time+=ms;} };
 }
 
@@ -138,7 +138,7 @@ test('banner link URL and label validation',async t=>{
   for(const linkUrl of [null,'https://example.com/path','/','/local/path?from=banner','/'.concat('a'.repeat(499))]) {
     const result=await f.call('/api/admin/settings','PUT',{banner:banner(linkUrl,'L'.repeat(60))});
     assert.equal(result.status,200,`Expected valid banner link: ${linkUrl}`);
-    assert.deepEqual(result.body.banner,banner(linkUrl,'L'.repeat(60)));
+    assert.deepEqual(result.body.banner,{...banner(linkUrl,'L'.repeat(60)),endsAt:null});
   }
   assert.equal((await f.call('/api/admin/settings','PUT',{banner:banner(null,null)})).status,200);
   for(const linkUrl of ['javascript:alert(1)','data:text/plain,hello','http://example.com','//evil.com','/path with space','/path\nnext','https://example.com/path with space','https://user:pass@example.com','/'.concat('a'.repeat(500))]) {
@@ -149,6 +149,46 @@ test('banner link URL and label validation',async t=>{
   const longLabel=await f.call('/api/admin/settings','PUT',{banner:banner('/local','L'.repeat(61))});
   assert.equal(longLabel.status,400);
   assert.equal(longLabel.body.error,'bad_request');
+});
+test('banner endsAt normalizes legacy settings and validates UTC expiry', async t => {
+  const f = await fixture(t), route = '/api/admin/settings';
+  const banner = { enabled: true, text: 'Notice', tone: 'info', linkUrl: null, linkLabel: null };
+  f.app.db.prepare("UPDATE settings SET value=? WHERE key='banner'").run(JSON.stringify(banner));
+  const noEnd = { ...banner, endsAt: null };
+  assert.deepEqual((await f.call(route)).body.banner, noEnd);
+  assert.deepEqual((await f.call('/api/config')).body.site.banner, noEnd);
+  assert.deepEqual((await f.call(route, 'PUT', { banner })).body.banner, noEnd);
+  assert.deepEqual(JSON.parse(f.app.db.prepare("SELECT value FROM settings WHERE key='banner'").get().value), noEnd);
+  assert.equal((await f.call(route, 'PUT', { banner: noEnd })).status, 200);
+  for (const endsAt of ['2026-11-17T12:00:00Z', '2026-11-16T00:00:00Z', '2027-02-30T00:00:00Z', 'tomorrow', 123]) {
+    const result = await f.call(route, 'PUT', { banner: { ...banner, endsAt } });
+    assert.equal(result.status, 400);
+    assert.match(result.body.message, /banner\.endsAt/);
+  }
+  assert.equal((await f.call(route, 'PUT', { banner: { ...banner, enabled: false, endsAt: '2026-11-16T00:00:00Z' } })).status, 200);
+  assert.equal((await f.call(route, 'PUT', { banner: { ...banner, enabled: false, endsAt: 'invalid' } })).status, 400);
+});
+test('config expires the banner and bounds cache age at promo and banner transitions', async t => {
+  const f = await fixture(t);
+  const banner = { enabled: true, text: 'Notice', tone: 'info', linkUrl: null, linkLabel: null, endsAt: '2026-11-17T12:00:20.900Z' };
+  const promo = { enabled: true, label: 'Offer', products: ['pack'], priceCents: 2000, startsAt: '2026-11-17T12:00:07Z', endsAt: '2026-11-17T12:00:40Z' };
+  assert.equal((await f.call('/api/admin/settings', 'PUT', { banner, promo })).status, 200);
+  async function check(maxAge, enabled, amount) {
+    const config = await f.call('/api/config');
+    assert.equal(config.headers.get('cache-control'), `public, max-age=${maxAge}`);
+    assert.deepEqual(config.body.site.banner, { ...banner, enabled });
+    assert.equal(config.body.products[0].amount, amount);
+  }
+  await check(7, true, 3900);
+  f.advance(7000);
+  await check(13, true, 2000);
+  f.advance(13500);
+  await check(1, true, 2000);
+  f.advance(400);
+  await check(19, false, 2000);
+  f.advance(19100);
+  await check(60, false, 3900);
+  assert.deepEqual((await f.call('/api/admin/settings')).body.banner, banner);
 });
 test('paused sales leave completion, refresh, restore, and entitlements working',async t=>{
   const f=await fixture(t);
@@ -163,15 +203,23 @@ test('paused sales leave completion, refresh, restore, and entitlements working'
   const token=f.mails[0].text.match(/#restore=([A-Za-z0-9_-]+)/)[1];
   assert.equal((await f.call('/api/restore/confirm','POST',{token})).status,200);
 });
-test('sales includes zero days, refunds, and last twelve month count',async t=>{
+test('sales counts payments, refunds, revocations and disputes by their own dates',async t=>{
   const f=await fixture(t); const db=f.app.db;
   const add=db.prepare("INSERT INTO orders (id,product,email,email_norm,amount,currency,status,created_at,paid_at) VALUES (?,'pack','buyer@example.com','buyer@example.com',3900,'usd',?,?,?)");
   add.run('ord_a','paid','2026-11-15T10:00:00.000Z','2026-11-15T10:00:00.000Z');
-  add.run('ord_b','refunded','2026-11-17T10:00:00.000Z','2026-11-17T10:00:00.000Z');
+  add.run('ord_b','paid','2026-11-17T10:00:00.000Z','2026-11-17T10:00:00.000Z');
   add.run('ord_old','paid','2025-01-01T10:00:00.000Z','2025-01-01T10:00:00.000Z');
+  db.exec(`UPDATE orders SET access_revoked_at='2026-11-15T00:00:00.000Z', revoke_reason='admin' WHERE id='ord_a';
+    UPDATE orders SET refunded_at='2026-11-18T00:00:00.000Z', refunded_cents=900 WHERE id='ord_a';
+    UPDATE orders SET access_revoked_at='2026-11-17T23:59:59.999Z', disputed_at='2026-11-17T23:59:59.999Z', revoke_reason='dispute' WHERE id='ord_b';
+    UPDATE orders SET access_revoked_at=paid_at, revoke_reason='admin', refunded_at='2026-11-16T00:00:00.000Z', refunded_cents=1200 WHERE id='ord_old'`);
   const result=await f.call('/api/admin/sales?from=2026-11-15&to=2026-11-17');
   assert.deepEqual(result.body.byDay.map(row=>row.paidOrders),[1,0,1]);
-  assert.deepEqual(result.body.totals,{paidOrders:2,grossCents:7800,refundedOrders:1,refundedCents:3900});
+  assert.deepEqual(result.body.byDay.map(row=>row.grossCents),[3900,0,3900]);
+  assert.deepEqual(result.body.byProduct,[{product:'pack',paidOrders:2,grossCents:7800}]);
+  assert.deepEqual(result.body.totals,{paidOrders:2,grossCents:7800,refundedOrders:1,refundedCents:1200,netCents:6600,revokedOrders:2,disputedOrders:1});
+  const refundOnly = await f.call('/api/admin/sales?from=2026-11-18&to=2026-11-18');
+  assert.deepEqual(refundOnly.body.totals,{paidOrders:0,grossCents:0,refundedOrders:1,refundedCents:900,netCents:-900,revokedOrders:0,disputedOrders:0});
   assert.deepEqual(result.body.allTime,{paidOrders:3,paidOrdersLast12Months:2});
   assert.equal((await f.call('/api/admin/sales?from=2025-01-01&to=2026-11-17')).status,400);
 });
@@ -181,17 +229,85 @@ test('orders cursor, exact email, and revoke',async t=>{
   for(let i=0;i<3;i++) add.run(`ord_${i}`,'Buyer@Example.com','buyer@example.com',`2026-11-${String(17-i).padStart(2,'0')}T10:00:00.000Z`,'2026-11-17T11:00:00.000Z');
   const one=await f.call('/api/admin/orders?limit=2&q=BUYER@example.com'); assert.equal(one.body.orders.length,2); assert.ok(one.body.nextCursor);
   const two=await f.call(`/api/admin/orders?limit=2&cursor=${encodeURIComponent(one.body.nextCursor)}`); assert.deepEqual(two.body.orders.map(o=>o.id),['ord_2']);
-  const revoked=await f.call('/api/admin/orders/ord_0/revoke','POST'); assert.equal(revoked.body.order.status,'refunded');
+  const revoked=await f.call('/api/admin/orders/ord_0/revoke','POST'); assert.equal(revoked.body.order.status,'paid');
   assert.equal((await f.call('/api/admin/orders/ord_0/revoke','POST')).status,409);
   assert.equal((await f.call('/api/admin/orders/missing/revoke','POST')).body.error,'order_not_found');
 });
-test('traffic unconfigured and configured with cached reports',async t=>{
+test('orders expose independent payment, refund, dispute and access filters', async t => {
+  const f = await fixture(t), route = '/api/admin/orders';
+  const time = '2026-11-17T12:00:00.000Z';
+  const insert = f.app.db.prepare(`INSERT INTO orders (id,product,email,email_norm,amount,currency,created_at,
+    status,paid_at,access_revoked_at,revoke_reason,refunded_cents,refunded_at,disputed_at)
+    VALUES (?,'pack','a@b.co','a@b.co',3900,'usd',?,?,?,?,?,?,?,?)`);
+  insert.run('ord_admin', time, 'paid', time, time, 'admin', 0, null, null);
+  insert.run('ord_both', time, 'paid', time, time, 'dispute', 700, time, time);
+  insert.run('ord_pending', time, 'pending', null, time, 'refund', 400, time, null);
+  insert.run('ord_failed', time, 'failed', null, null, null, 0, null, null);
+  const expected = {
+    pending: ['ord_pending'], paid: ['ord_both', 'ord_admin'], failed: ['ord_failed'],
+    revoked: ['ord_pending', 'ord_both', 'ord_admin'], refunded: ['ord_pending', 'ord_both'], disputed: ['ord_both'],
+  };
+  for (const [status, ids] of Object.entries(expected)) {
+    const result = await f.call(`${route}?status=${status}`);
+    assert.equal(result.status, 200);
+    assert.deepEqual(result.body.orders.map(order => order.id), ids);
+  }
+  const [order] = (await f.call(`${route}?status=disputed&q=ord_both`)).body.orders;
+  assert.deepEqual(order, {
+    id: 'ord_both', product: 'pack', email: 'a@b.co', amountCents: 3900, currency: 'usd', status: 'paid',
+    createdAt: time, paidAt: time, accessRevokedAt: time, revokeReason: 'dispute', refundedCents: 700, refundedAt: time, disputedAt: time,
+  });
+  assert.equal((await f.call(`${route}?status=unknown`)).status, 400);
+  assert.equal((await f.call(`${route}/ord_failed/revoke`, 'POST')).status, 409);
+});
+test('admin revoke denies entitlements and preserves the first reason after a later refund', async t => {
+  const f = await fixture(t);
+  const { orderId, paymentIntentId } = (await f.call('/api/checkout/intent', 'POST', { product: 'pack', email: 'buyer@example.com' })).body;
+  f.intents.get(paymentIntentId).status = 'succeeded';
+  const complete = () => f.call('/api/checkout/complete', 'POST', { orderId, paymentIntentId });
+  const auth = { Authorization: `Bearer ${(await complete()).body.token}` };
+  assert.equal((await f.call('/api/entitlements', 'GET', undefined, auth)).status, 200);
+  const { order } = (await f.call(`/api/admin/orders/${orderId}/revoke`, 'POST')).body;
+  assert.equal(order.status, 'paid');
+  assert.equal(order.revokeReason, 'admin');
+  assert.equal(order.accessRevokedAt, '2026-11-17T12:00:00.000Z');
+  assert.equal(order.refundedCents, 0);
+  assert.equal(order.refundedAt, null);
+  assert.equal(order.disputedAt, null);
+  assert.equal((await f.call('/api/entitlements', 'GET', undefined, auth)).status, 403);
+  assert.equal((await f.call('/api/token/refresh', 'POST', undefined, auth)).status, 403);
+  assert.equal((await complete()).status, 403);
+  const event = { id: 'evt_later', type: 'charge.refunded', created: Date.parse('2026-11-18T12:00:00Z') / 1000,
+    data: { object: { payment_intent: paymentIntentId, amount_refunded: 800 } } };
+  assert.equal((await f.call('/api/webhooks/stripe', 'POST', event)).status, 200);
+  const [updated] = (await f.call('/api/admin/orders?status=refunded')).body.orders;
+  assert.deepEqual(updated, { ...order, refundedAt: '2026-11-18T12:00:00.000Z', refundedCents: 800 });
+});
+test('CLI revokes active access once and lists the accounting fields', async t => {
+  const f = await fixture(t);
+  const { orderId, paymentIntentId } = (await f.call('/api/checkout/intent', 'POST', { product: 'pack', email: 'buyer@example.com' })).body;
+  const cli = (...args) => spawnSync(process.execPath, ['src/cli.js', ...args], { cwd: new URL('../', import.meta.url), env: { ...process.env, DATA_DIR: f.dir }, encoding: 'utf8' });
+  assert.equal(cli('revoke', orderId).status, 1);
+  f.intents.get(paymentIntentId).status = 'succeeded';
+  assert.equal((await f.call('/api/checkout/complete', 'POST', { orderId, paymentIntentId })).status, 200);
+  assert.equal(cli('revoke', orderId).status, 0);
+  assert.equal(cli('revoke', orderId).status, 1);
+  const result = cli('list', ' BUYER@example.com ');
+  assert.equal(result.status, 0);
+  for (const field of ['access_revoked_at:', "status: 'paid'", "revoke_reason: 'admin'", 'refunded_at: null', 'refunded_cents: 0', 'disputed_at: null']) assert.ok(result.stdout.includes(field));
+  assert.doesNotMatch(result.stdout, /buyer@example.com/);
+});
+test('traffic caches reports and includes checker_first_input and checkout_payable',async t=>{
   const plain=await fixture(t); assert.deepEqual((await plain.call('/api/admin/traffic')).body,{configured:false});
   const dir=mkdtempSync(join(tmpdir(),'fs-ga-')); t.after(()=>rmSync(dir,{recursive:true,force:true}));
   const {privateKey}=generateKeyPairSync('rsa',{modulusLength:2048}); const file=join(dir,'ga.json'); writeFileSync(file,JSON.stringify({client_email:'bot@example.com',private_key:privateKey.export({format:'pem',type:'pkcs8'})}));
-  let calls=0; const http=async url=>{ const call=++calls; return {ok:true,async json(){ if(url.includes('oauth2')) return {access_token:'abc',expires_in:3600}; const n=call-2; return { rows: n===0 ? [{metricValues:[{value:'10'},{value:'4'},{value:'3'}]}] : n===1 ? [{dimensionValues:[{value:'20261117'}],metricValues:[{value:'10'},{value:'4'}]}] : n===2 ? [{dimensionValues:[{value:'/il/'}],metricValues:[{value:'10'}]}] : n===3 ? [{dimensionValues:[{value:'google'},{value:'organic'}],metricValues:[{value:'4'}]}] : [{dimensionValues:[{value:'check_started'}],metricValues:[{value:'2'}]},{dimensionValues:[{value:'unrelated'}],metricValues:[{value:'9'}]}] }; } }; };
+  const eventRows = ['checker_first_input','check_started','checkout_payable','unrelated'].map((value, index) => ({
+    dimensionValues: [{ value }], metricValues: [{ value: String(index + 1) }],
+  }));
+  let calls=0; const http=async url=>{ const call=++calls; return {ok:true,async json(){ if(url.includes('oauth2')) return {access_token:'abc',expires_in:3600}; const n=call-2; return { rows: n===0 ? [{metricValues:[{value:'10'},{value:'4'},{value:'3'}]}] : n===1 ? [{dimensionValues:[{value:'20261117'}],metricValues:[{value:'10'},{value:'4'}]}] : n===2 ? [{dimensionValues:[{value:'/il/'}],metricValues:[{value:'10'}]}] : n===3 ? [{dimensionValues:[{value:'google'},{value:'organic'}],metricValues:[{value:'4'}]}] : eventRows }; } }; };
   const f=await fixture(t,{env:{GA4_PROPERTY_ID:'123',GA4_CREDENTIALS_FILE:file},http});
-  const result=await f.call('/api/admin/traffic?range=7d'); assert.equal(result.body.configured,true); assert.equal(result.body.totals.pageViews,10); assert.deepEqual(result.body.events,[{name:'check_started',count:2}]);
+  const result=await f.call('/api/admin/traffic?range=7d'); assert.equal(result.body.configured,true); assert.equal(result.body.totals.pageViews,10);
+  assert.deepEqual(result.body.events,[{name:'checker_first_input',count:1},{name:'check_started',count:2},{name:'checkout_payable',count:3}]);
   await f.call('/api/admin/traffic?range=7d'); assert.equal(calls,6);
   assert.equal((await f.call('/api/admin/traffic?range=1d')).status,400);
 });
@@ -225,7 +341,37 @@ test('PDF monitor compares byte hashes and reports sizes',async t=>{
   const event=await f.call(`/api/admin/monitor/events/${result.body.events[0].id}`);
   assert.match(event.body.diff,/PDF size:/); assert.equal(event.body.oldHash.length,64); assert.equal(event.body.newHash.length,64);
 });
-test('existing version one database migrates to settings and monitor schema',()=>{
-  const dir=mkdtempSync(join(tmpdir(),'fs-migrate-')); const db=openStore(dir); db.exec('DROP TABLE settings; DROP TABLE monitor_events; DROP TABLE monitor_sources; DROP INDEX orders_created_idx; DROP INDEX orders_paid_idx; PRAGMA user_version=1;'); db.close();
-  const upgraded=openStore(dir); assert.equal(upgraded.prepare('PRAGMA user_version').get().user_version,2); assert.ok(upgraded.prepare("SELECT name FROM sqlite_master WHERE name='settings'").get()); upgraded.close(); rmSync(dir,{recursive:true,force:true});
+test('legacy refunded orders migrate once from schema versions one and two', t => {
+  const created = '2026-11-01T00:00:00.000Z', paid = '2026-11-02T00:00:00.000Z';
+  for (const version of [1, 2]) {
+    const dir = mkdtempSync(join(tmpdir(), 'fs-migrate-'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const old = openStore(dir);
+    old.exec(`DROP TABLE orders;
+      CREATE TABLE orders (id TEXT PRIMARY KEY, product TEXT NOT NULL, email TEXT NOT NULL, email_norm TEXT NOT NULL,
+        amount INTEGER NOT NULL, currency TEXT NOT NULL, payment_intent_id TEXT UNIQUE,
+        status TEXT NOT NULL CHECK(status IN ('pending','paid','refunded','failed')), created_at TEXT NOT NULL, paid_at TEXT);
+      CREATE INDEX orders_email_norm_idx ON orders(email_norm);
+      PRAGMA user_version=${version};`);
+    if (version === 1) old.exec('DROP TABLE settings; DROP TABLE monitor_events; DROP TABLE monitor_sources;');
+    else old.exec('CREATE INDEX orders_created_idx ON orders(created_at DESC,id DESC); CREATE INDEX orders_paid_idx ON orders(paid_at);');
+    const insert = old.prepare("INSERT INTO orders VALUES (?, 'pack', 'a@b.co', 'a@b.co', 3900, 'usd', NULL, ?, ?, ?)");
+    insert.run('ord_paid', 'refunded', created, paid);
+    insert.run('ord_failed', 'refunded', created, null);
+    insert.run('ord_active', 'paid', created, paid);
+    old.close();
+    for (let open = 0; open < 2; open++) {
+      const db = openStore(dir);
+      assert.equal(db.prepare('PRAGMA user_version').get().user_version, 3);
+      for (const name of ['settings', 'monitor_sources', 'monitor_events']) assert.ok(db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?").get(name));
+      const rows = db.prepare(`SELECT id, status, paid_at, access_revoked_at, revoke_reason,
+        refunded_cents, refunded_at, disputed_at FROM orders ORDER BY id`).all().map(row => Object.values(row));
+      assert.deepEqual(rows, [
+        ['ord_active', 'paid', paid, null, null, 0, null, null],
+        ['ord_failed', 'failed', null, created, 'legacy', 0, null, null],
+        ['ord_paid', 'paid', paid, paid, 'legacy', 0, null, null],
+      ]);
+      db.close();
+    }
+  }
 });

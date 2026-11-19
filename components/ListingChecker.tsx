@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
-import { checkListing, evaluateFees, type ListingReport } from '@/engine';
+import { checkListing, contextOf, evaluateFees, type ListingReport } from '@/engine';
 import { getRuleset } from '@/rules';
 import { StatusBadge } from '@/components/ui/bits';
 import { useCheckerState } from '@/components/checker/useCheckerState';
@@ -18,8 +18,8 @@ export function ListingChecker({ slug }: { slug: string }) {
   const [report, setReport] = useState<ListingReport | null>(null);
 
   const results = useMemo(
-    () => evaluateFees(state.fees, { location: state.intake.location, monthlyRent: state.intake.monthlyRent }, rs),
-    [state.fees, state.intake.location, state.intake.monthlyRent, rs],
+    () => evaluateFees(state.fees, contextOf(state.intake), rs),
+    [state.fees, state.intake, rs],
   );
   const named = state.fees.filter((f) => f.name.trim()).length;
 
@@ -95,6 +95,11 @@ export function ListingChecker({ slug }: { slug: string }) {
               {item.evidence ? (
                 <p className="small muted" style={{ marginBottom: 0 }}>
                   Found: “{item.evidence}”
+                </p>
+              ) : null}
+              {item.feeCheck ? (
+                <p className="small" style={{ margin: '0.4em 0 0' }}>
+                  Fee check: <StatusBadge status={item.feeCheck.status} /> {item.feeCheck.headline}
                 </p>
               ) : null}
               <div className="basis">

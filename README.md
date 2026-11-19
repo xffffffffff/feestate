@@ -89,7 +89,7 @@ Node 版本见 `.nvmrc`（26）。
 
 - 地址 `/admin/`，静态页面，用 Astryx 组件库（`@astryxdesign/core` + `theme-neutral`）加 Recharts 图表。代码：`app/admin/`、`components/admin/`、`lib/adminApi.ts`。接口契约：`docs/admin-api.md`；后端实现在 `server/src/admin.js` 等（Codex）。
 - **登录只靠 Cloudflare Access**：在 Cloudflare Zero Trust 给 `/admin*` 和 `/api/admin/*` 建 Access 应用，后端校验 Access 的 JWT（`CF_ACCESS_TEAM_DOMAIN`、`CF_ACCESS_AUD`，可选 `ADMIN_EMAILS`）。没配这两项时后台接口一律 404，页面显示「未配置」。
-- 功能：概览（销量、近 12 个月付款笔数与销售税提醒、法条变更、开关状态）；流量（读 GA4 Data API，需服务账号 `GA4_PROPERTY_ID`、`GA4_CREDENTIALS_FILE`）；订单与销售（列表、搜索、撤销访问权）；法条监控（每日检查 6 个页面，变更出 diff，可标记已审阅，`MONITOR_ALERT_EMAIL` 收提醒）；开关与设置（总销售、邮箱找回、物业版上架、全站横幅、外部表单链接、**价格与限时优惠**：价格以服务器为准，优惠按开始、结束时间自动生效与失效，下单时按当时的有效价扣款；环境变量 PRICE_*_CENTS 只做初始值）。
+- 功能：概览（销量、退款与净额、近 12 个月付款笔数（只是运营数字，不是税务门槛）、法条变更、开关状态）；流量（读 GA4 Data API，需服务账号 `GA4_PROPERTY_ID`、`GA4_CREDENTIALS_FILE`）；订单与销售（列表、搜索、撤销访问权；撤权不算退款，退款以 Stripe 报来的金额为准）；法条监控（每日检查 6 个页面，变更出 diff，可标记已审阅，`MONITOR_ALERT_EMAIL` 收提醒）；开关与设置（总销售、邮箱找回、物业版上架、全站横幅、外部表单链接、**价格与限时优惠**：价格以服务器为准，优惠按开始、结束时间自动生效与失效，下单时按当时的有效价扣款；环境变量 PRICE_*_CENTS 只做初始值）。
 - **运行时开关**：网站各页通过 `/api/config` 读开关（`lib/siteConfig.ts`），改了约一分钟内生效，不用重新构建。物业版页面现在始终构建，开关关闭时显示「暂未提供」；搜索收录仍看构建时的 `PRODUCTS.portfolio.live`（为 false 时该页 noindex、不进站点地图）。
 - **样式隔离**：网站页面在路由分组 `app/(site)/`（地址不变），它的 `layout.tsx` 加载 `app/globals.css`、结账弹窗、横幅和统计；后台在 `app/admin/`，只加载组件库样式。新增网站页面放进 `app/(site)/`。
 

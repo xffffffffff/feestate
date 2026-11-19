@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { RestoreLink } from '@/components/RestoreLink';
 import { SiteFooter, SiteHeader } from '@/components/SiteChrome';
 import { shareMetadata } from '@/lib/structuredData';
 import { BRAND, LIVE_PRODUCT_NAMES, PRODUCTS, SELLER_ADDRESS, SELLER_NAME, SELLER_REGISTRATION, SUPPORT_EMAIL } from '@/lib/site';
@@ -62,7 +63,7 @@ export default function Terms() {
             <li>Access starts as soon as your payment succeeds, in the browser you paid in.</li>
             <li>
               There are no accounts. To use your purchase in another browser or on another device, go to{' '}
-              <Link href="/unlock/">Restore a purchase</Link> and enter the email address you gave at checkout. We send a one-time
+              <RestoreLink>Restore a purchase</RestoreLink> and enter the email address you gave at checkout. We send a one-time
               link to that address. If you mistype your email at checkout we may not be able to restore your purchase elsewhere.
             </li>
             <li>The tools run in your browser. Your fee list and the documents you create are not sent to us.</li>

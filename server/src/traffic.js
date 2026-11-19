@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { createSign } from 'node:crypto';
 
-const events = new Set(['check_started','report_generated','report_copied','report_printed','listing_checked','draft_printed','checkout_started','purchase_completed']);
+const events = new Set(['checker_first_input','check_started','report_generated','report_copied','report_printed','listing_checked','draft_printed','checkout_started','checkout_payable','purchase_completed']);
 const base64 = value => Buffer.from(JSON.stringify(value)).toString('base64url');
 const metric = (row, i) => Number(row?.metricValues?.[i]?.value || 0);
 const dimension = (row, i) => row?.dimensionValues?.[i]?.value || '';

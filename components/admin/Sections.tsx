@@ -34,6 +34,7 @@ import {
   type Traffic,
   type TrafficRange,
 } from '@/lib/adminApi';
+import { chicagoToIso, isoToChicago } from '@/lib/chicagoTime';
 
 const tick = { fontSize: 12, fill: 'var(--color-text-secondary, #4E606F)' };
 const grid = 'var(--color-border, rgba(5, 54, 89, 0.1))';
@@ -254,13 +255,32 @@ export function OrdersSection() {
     { key: 'email', header: 'Email', width: proportional(2) },
     { key: 'product', header: 'Product', width: pixel(100) },
     { key: 'amountCents', header: 'Amount', width: pixel(90), align: 'end', renderCell: (o) => usd(o.amountCents) },
-    { key: 'status', header: 'Status', width: pixel(110), renderCell: (o) => <Badge variant={STATUS_BADGE[o.status] ?? 'neutral'} label={o.status} /> },
+    { key: 'status', header: 'Payment', width: pixel(100), renderCell: (o) => <Badge variant={STATUS_BADGE[o.status] ?? 'neutral'} label={o.status} /> },
+    {
+      key: 'accessRevokedAt',
+      header: 'Access',
+      width: pixel(150),
+      renderCell: (o) =>
+        o.accessRevokedAt ? (
+          <Badge variant="warning" label={`revoked (${o.revokeReason ?? 'unknown'})`} />
+        ) : o.status === 'paid' ? (
+          <Badge variant="success" label="active" />
+        ) : null,
+    },
+    {
+      key: 'refundedCents',
+      header: 'Refunded',
+      width: pixel(110),
+      align: 'end',
+      renderCell: (o) =>
+        o.refundedAt ? usd(o.refundedCents ?? 0) : o.revokeReason === 'legacy' ? 'check Stripe' : o.disputedAt ? 'disputed' : '',
+    },
     {
       key: 'id',
       header: '',
       width: pixel(110),
       renderCell: (o) =>
-        o.status === 'paid' ? <Button label="Revoke" size="sm" variant="secondary" onClick={() => setRevoking(o)} /> : null,
+        o.status === 'paid' && !o.accessRevokedAt ? <Button label="Revoke" size="sm" variant="secondary" onClick={() => setRevoking(o)} /> : null,
     },
   ];
 
@@ -278,7 +298,18 @@ export function OrdersSection() {
                 <Text type="display-3" hasTabularNumbers>{usd(sales.totals.grossCents)}</Text>
               </VStack>
             </Card>
-            <Stat label="Refunded, last 30 days" value={sales.totals.refundedOrders} />
+            <Card padding={4}>
+              <VStack gap={1}>
+                <Text type="supporting" color="secondary">Refunded in Stripe, last 30 days</Text>
+                <Text type="display-3" hasTabularNumbers>{usd(sales.totals.refundedCents)}</Text>
+                <Text type="supporting" color="secondary">
+                  {sales.totals.refundedOrders} {sales.totals.refundedOrders === 1 ? 'order' : 'orders'} · net{' '}
+                  {usd(sales.totals.netCents ?? sales.totals.grossCents - sales.totals.refundedCents)}
+                </Text>
+              </VStack>
+            </Card>
+            <Stat label="Access revoked, last 30 days" value={sales.totals.revokedOrders ?? 0} />
+            <Stat label="Disputes, last 30 days" value={sales.totals.disputedOrders ?? 0} />
             <Stat label="Paid orders, last 12 months" value={sales.allTime.paidOrdersLast12Months} />
           </Grid>
           <Card padding={4}>
@@ -302,6 +333,8 @@ export function OrdersSection() {
               <SegmentedControlItem value="paid" label="Paid" />
               <SegmentedControlItem value="pending" label="Pending" />
               <SegmentedControlItem value="refunded" label="Refunded" />
+              <SegmentedControlItem value="revoked" label="Revoked" />
+              <SegmentedControlItem value="disputed" label="Disputed" />
             </SegmentedControl>
             <TextInput label="Email or order id" isLabelHidden placeholder="Exact email or order id" value={query} onChange={setQuery} onEnter={() => setApplied(query.trim())} size="sm" />
             <Button label="Search" size="sm" variant="secondary" onClick={() => setApplied(query.trim())} />
@@ -313,7 +346,9 @@ export function OrdersSection() {
           )}
           {cursor ? <Button label="Load more" variant="secondary" isLoading={loading} onClick={() => load(true, cursor)} /> : null}
           <Text type="supporting" color="secondary">
-            Revoking ends access to a paid order (for example after you refund it in Stripe). It does not move any money.
+            Revoking ends access to a paid order. It does not move any money and is not counted as a refund: refunds are
+            counted when Stripe reports them. Orders revoked before November 19, 2026 show “check Stripe”: their refund amount
+            was not recorded.
           </Text>
         </VStack>
       </Card>
@@ -494,6 +529,10 @@ export function SettingsSection() {
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
   const [banner, setBanner] = useState<BannerSetting | null>(null);
+  // The banner's end on the Illinois wall clock, as typed; saved as a UTC instant.
+  const [bannerEnd, setBannerEnd] = useState<[string, string]>(['', '']);
+  const bannerEndsAt = bannerEnd[0].trim() || bannerEnd[1].trim() ? chicagoToIso(bannerEnd[0], bannerEnd[1] || '00:00') : null;
+  const bannerEndBad = (bannerEnd[0].trim() !== '' || bannerEnd[1].trim() !== '') && bannerEndsAt === null;
   const [links, setLinks] = useState<Links | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -503,6 +542,7 @@ export function SettingsSection() {
       .then((r) => {
         setS(r);
         setBanner(r.banner);
+        setBannerEnd(isoToChicago(r.banner.endsAt ?? null));
         setLinks(r.links);
       })
       .catch((e) => setError(errorText(e)));
@@ -589,14 +629,24 @@ export function SettingsSection() {
             <TextInput label="Link (optional)" value={banner.linkUrl ?? ''} onChange={(v) => setBanner({ ...banner, linkUrl: v || null })} description="https://… or a path such as /il/methodology/" />
             <TextInput label="Link text" value={banner.linkLabel ?? ''} onChange={(v) => setBanner({ ...banner, linkLabel: v || null })} />
           </HStack>
+          <HStack gap={3}>
+            <TextInput
+              label="Stop showing on (YYYY-MM-DD, optional)"
+              description="Leave empty to show it until you switch it off. A promotion banner should end with the promotion."
+              value={bannerEnd[0]}
+              onChange={(v) => setBannerEnd([v, bannerEnd[1]])}
+            />
+            <TextInput label="at (HH:MM, Illinois time)" value={bannerEnd[1]} onChange={(v) => setBannerEnd([bannerEnd[0], v])} />
+          </HStack>
+          {bannerEndBad ? <Banner status="warning" title="Enter the end as YYYY-MM-DD and HH:MM, or leave both empty." /> : null}
           <HStack gap={2}>
             <Button
               label="Save banner"
               isLoading={saving}
-              isDisabled={banner.enabled && !banner.text.trim()}
+              isDisabled={(banner.enabled && !banner.text.trim()) || bannerEndBad}
               onClick={async () => {
                 setSaving(true);
-                await flip({ banner }, 'Banner');
+                await flip({ banner: { ...banner, endsAt: bannerEndsAt } }, 'Banner');
                 setSaving(false);
               }}
             />

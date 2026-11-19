@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createApp, createRateLimiter } from '../src/app.js';
+import { callApi } from './http.js';
 
 async function setup(options = {}) {
   const dir = options.dataDir || mkdtempSync(join(tmpdir(), 'fs-api-'));
@@ -27,19 +28,13 @@ async function setup(options = {}) {
   };
   const mailer = { async send(message) { if (options.mailFailure) { const e = new Error('buyer@example.com https://secret.test/restore'); e.status = 422; throw e; } mails.push(message); } };
   const app = createApp({ env, stripe, mailer, dataDir: dir, clock: () => time });
-  await new Promise(resolve => app.server.listen(0, '127.0.0.1', resolve));
-  const base = 'http://127.0.0.1:' + app.server.address().port;
-  async function call(path, method = 'GET', value, headers = {}) {
-    const response = await fetch(base + path, { method, headers: value === undefined ? headers : { 'Content-Type': 'application/json', ...headers }, body: value === undefined ? undefined : JSON.stringify(value) });
-    const raw = await response.text();
-    return { status: response.status, body: raw ? JSON.parse(raw) : null, headers: response.headers };
-  }
+  const call = (...args) => callApi(app.server, ...args);
   async function intent(email = 'buyer@example.com', product = 'pack') {
     return (await call('/api/checkout/intent', 'POST', { product, email })).body;
   }
   async function pay(email, product) {
     const order = await intent(email, product);
-    const id = order.clientSecret.split('_secret_')[0];
+    const id = order.paymentIntentId;
     intents.get(id).status = 'succeeded';
     const result = await call('/api/checkout/complete', 'POST', { orderId: order.orderId, paymentIntentId: id });
     return { order, id, result };
@@ -49,11 +44,14 @@ async function setup(options = {}) {
     const token = mails.at(-1)?.text.match(/#restore=([A-Za-z0-9_-]+)/)?.[1];
     return { response, token };
   }
-  async function refund(id) {
-    return call('/api/webhooks/stripe', 'POST', { id: 'evt_' + ++n, type: 'charge.refunded', data: { object: { payment_intent: id } } }, { 'stripe-signature': 'valid' });
+  function webhook(id, type, object, created) {
+    return call('/api/webhooks/stripe', 'POST', { id, type, data: { object }, created }, { 'stripe-signature': 'valid' });
+  }
+  function refund(id) {
+    return webhook('evt_' + ++n, 'charge.refunded', { payment_intent: id, amount_refunded: intents.get(id).amount });
   }
   async function close() { await app.close(); if (!options.dataDir) rmSync(dir, { recursive: true, force: true }); }
-  return { app, dir, stripe, intents, mails, call, intent, pay, restore, refund, close, advance: ms => { time += ms; } };
+  return { app, dir, stripe, intents, mails, call, intent, pay, restore, refund, webhook, close, advance: ms => { time += ms; } };
 }
 async function fixture(t, options) { const f = await setup(options); t.after(f.close); return f; }
 const bearer = token => ({ Authorization: 'Bearer ' + token });
@@ -164,6 +162,45 @@ test('checkout completion returns only contract v2 fields', async t => {
   assert.deepEqual(Object.keys(result.body).sort(), ['entitlements', 'expiresAt', 'product', 'status', 'token'].sort());
   assert.deepEqual(result.body.entitlements, ['pack']);
 });
+test('intent returns the stored quote and PaymentIntent ID', async t => {
+  const f = await fixture(t, { env: { PRODUCTS_ON_SALE: 'pack,portfolio' } });
+  const response = await f.call('/api/checkout/intent', 'POST', { product: 'portfolio', email: 'buyer@example.com', amount: 1 });
+  assert.equal(response.status, 200);
+  const order = f.app.db.prepare('SELECT * FROM orders WHERE id=?').get(response.body.orderId);
+  assert.equal(order.amount, 9900);
+  assert.deepEqual(response.body, {
+    orderId: order.id, paymentIntentId: order.payment_intent_id, product: order.product,
+    amount: order.amount, currency: order.currency, clientSecret: f.intents.get(order.payment_intent_id).client_secret,
+  });
+});
+test('complete distinguishes Stripe errors from missing or mismatched orders', async t => {
+  const f = await fixture(t), { orderId, paymentIntentId } = await f.intent();
+  const pi = f.intents.get(paymentIntentId);
+  const complete = (id = orderId) => f.call('/api/checkout/complete', 'POST', { orderId: id, paymentIntentId });
+  f.intents.delete(paymentIntentId);
+  const upstream = await complete();
+  assert.equal(upstream.status, 502);
+  assert.equal(upstream.body.error, 'upstream_error');
+  assert.equal((await complete('ord_missing')).status, 404);
+  for (const mismatch of [{ id: 'pi_other' }, { metadata: { ...pi.metadata, order_id: 'ord_other' } },
+    { metadata: { ...pi.metadata, product: 'portfolio' } }, { amount: pi.amount + 1 }, { currency: 'eur' }]) {
+    f.intents.set(paymentIntentId, { ...pi, status: 'succeeded', ...mismatch });
+    const result = await complete();
+    assert.equal(result.status, 404);
+    assert.equal(result.body.error, 'order_not_found');
+  }
+  f.intents.set(paymentIntentId, { ...pi, status: 'succeeded' });
+  assert.equal((await complete()).status, 200);
+});
+test('complete returns paymentStatus for unfinished payments', async t => {
+  const f = await fixture(t), { orderId, paymentIntentId } = await f.intent();
+  for (const status of ['requires_payment_method', 'requires_action', 'requires_confirmation', 'requires_capture', 'canceled']) {
+    f.intents.get(paymentIntentId).status = status;
+    const result = await f.call('/api/checkout/complete', 'POST', { orderId, paymentIntentId });
+    assert.equal(result.status, 402);
+    assert.deepEqual(result.body, { error: 'payment_not_complete', message: 'Payment is not complete', paymentStatus: status });
+  }
+});
 test('order stores normalized indexed email', async t => {
   const f = await fixture(t); await f.intent(' Buyer@Example.COM ');
   assert.equal(f.app.db.prepare('SELECT email_norm FROM orders').get().email_norm, 'buyer@example.com');
@@ -193,6 +230,77 @@ test('entitlements recheck the database after refund', async t => {
   const f = await fixture(t), paid = await f.pay();
   await f.refund(paid.id);
   assert.equal((await f.call('/api/entitlements', 'GET', undefined, bearer(paid.result.body.token))).body.error, 'license_revoked');
+});
+test('refund webhooks replace cumulative amounts across duplicate and out-of-order deliveries', async t => {
+  const f = await fixture(t), { id, result } = await f.pay();
+  const refund = (eventId, cents, time) => f.webhook(eventId, 'charge.refunded', { payment_intent: id, amount_refunded: cents }, time);
+  const first = 1795000000, latest = first + 60;
+  for (const [eventId, cents, time] of [
+    ['evt_first', 300, first], ['evt_latest', 900, latest], ['evt_latest', 900, latest],
+    ['evt_late', 500, first + 20], ['evt_same_second', 600, latest],
+  ]) assert.equal((await refund(eventId, cents, time)).status, 200);
+  const row = f.app.db.prepare('SELECT * FROM orders WHERE payment_intent_id=?').get(id);
+  assert.equal(row.refunded_cents, 900);
+  assert.equal(row.refunded_at, new Date(latest * 1000).toISOString());
+  assert.equal(row.access_revoked_at, new Date(first * 1000).toISOString());
+  assert.equal(row.revoke_reason, 'refund');
+  assert.equal(row.status, 'paid');
+  assert.equal(f.app.db.prepare('SELECT count(*) n FROM webhook_events').get().n, 4);
+  assert.equal((await f.call('/api/entitlements', 'GET', undefined, bearer(result.body.token))).status, 403);
+});
+test('a refund before success records payment without restoring access', async t => {
+  const f = await fixture(t), { orderId, paymentIntentId } = await f.intent();
+  assert.equal((await f.refund(paymentIntentId)).status, 200);
+  const pi = f.intents.get(paymentIntentId);
+  pi.status = 'succeeded';
+  assert.equal((await f.webhook('evt_success', 'payment_intent.succeeded', pi)).status, 200);
+  const row = f.app.db.prepare('SELECT * FROM orders WHERE id=?').get(orderId);
+  assert.equal(row.status, 'paid');
+  assert.ok(row.paid_at);
+  assert.equal(row.refunded_at, row.created_at); // No event.created supplied; the fixture clock is fixed.
+  assert.equal(row.revoke_reason, 'refund');
+  assert.equal(row.refunded_cents, pi.amount);
+  const complete = await f.call('/api/checkout/complete', 'POST', { orderId, paymentIntentId });
+  assert.equal(complete.status, 403);
+  assert.equal(complete.body.error, 'license_revoked');
+  assert.deepEqual((await f.restore()).response.body, { ok: true });
+  assert.equal(f.mails.length, 0);
+});
+test('a dispute blocks an in-flight completion and records no refund', async t => {
+  const f = await fixture(t), { orderId, paymentIntentId } = await f.intent();
+  const pi = f.intents.get(paymentIntentId);
+  f.stripe.charges = { async retrieve(id) {
+    assert.equal(id, 'ch_disputed');
+    return { payment_intent: { id: paymentIntentId } };
+  } };
+  f.stripe.paymentIntents.retrieve = async () => {
+    const result = await f.webhook('evt_dispute', 'charge.dispute.created', { charge: 'ch_disputed' }, 1795000000);
+    assert.equal(result.status, 200);
+    return { ...pi, status: 'succeeded' };
+  };
+  const complete = await f.call('/api/checkout/complete', 'POST', { orderId, paymentIntentId });
+  assert.equal(complete.status, 403);
+  assert.equal(complete.body.error, 'license_revoked');
+  const row = f.app.db.prepare('SELECT * FROM orders WHERE id=?').get(orderId);
+  assert.equal(row.status, 'paid');
+  assert.equal(row.revoke_reason, 'dispute');
+  assert.equal(row.disputed_at, new Date(1795000000 * 1000).toISOString());
+  assert.equal(row.access_revoked_at, row.disputed_at);
+  assert.equal(row.refunded_at, null);
+  assert.equal(row.refunded_cents, 0);
+});
+test('webhook accounting and event ID roll back and retry together', async t => {
+  const f = await fixture(t), { id } = await f.pay();
+  const db = f.app.db;
+  const deliver = () => f.webhook('evt_retry', 'charge.refunded', { payment_intent: id, amount_refunded: 200 });
+  db.exec("CREATE TRIGGER fail_refund BEFORE UPDATE OF refunded_cents ON orders BEGIN SELECT RAISE(ABORT, 'forced failure'); END");
+  assert.equal((await deliver()).status, 500);
+  assert.equal(db.prepare('SELECT count(*) n FROM webhook_events').get().n, 0);
+  assert.equal(db.prepare('SELECT access_revoked_at FROM orders').get().access_revoked_at, null);
+  db.exec('DROP TRIGGER fail_refund');
+  assert.equal((await deliver()).status, 200);
+  assert.equal(db.prepare('SELECT count(*) n FROM webhook_events').get().n, 1);
+  assert.equal(db.prepare('SELECT refunded_cents FROM orders').get().refunded_cents, 200);
 });
 test('restore happy path emails a single-use fragment link', async t => {
   const f = await fixture(t); await f.pay();

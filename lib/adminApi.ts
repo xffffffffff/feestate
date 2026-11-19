@@ -39,6 +39,8 @@ export interface Banner {
   tone: 'info' | 'warn';
   linkUrl: string | null;
   linkLabel: string | null;
+  /** v1.2: ISO instant the banner stops showing, or null. */
+  endsAt: string | null;
 }
 export interface Links {
   waitlist: string | null;
@@ -73,7 +75,16 @@ export type SettingsPatch = Partial<
 
 export interface Sales {
   range: { from: string; to: string };
-  totals: { paidOrders: number; grossCents: number; refundedOrders: number; refundedCents: number };
+  /** v1.2: refunds are what Stripe reported, by refund date; a revoke is not a refund. */
+  totals: {
+    paidOrders: number;
+    grossCents: number;
+    refundedOrders: number;
+    refundedCents: number;
+    netCents?: number;
+    revokedOrders?: number;
+    disputedOrders?: number;
+  };
   byProduct: { product: string; paidOrders: number; grossCents: number }[];
   byDay: { date: string; paidOrders: number; grossCents: number }[];
   allTime: { paidOrders: number; paidOrdersLast12Months: number };
@@ -88,6 +99,12 @@ export interface Order {
   currency: string;
   createdAt: string;
   paidAt: string | null;
+  /** v1.2 */
+  accessRevokedAt?: string | null;
+  revokeReason?: 'admin' | 'refund' | 'dispute' | 'legacy' | null;
+  refundedCents?: number;
+  refundedAt?: string | null;
+  disputedAt?: string | null;
 }
 
 export type TrafficRange = '7d' | '28d' | '90d';

@@ -3,10 +3,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   assessApplicability,
+  chargeGroups,
+  contextOf,
   emptyFee,
   evaluateFees,
+  groupWording,
   summarize,
+  type ChargeGroup,
   type FeeInput,
+  type FeeResult,
   type Intake,
 } from '@/engine';
 import { getRuleset } from '@/rules';
@@ -53,11 +58,15 @@ export function Checker({ slug }: { slug: string }) {
   const firstRender = useRef(true);
 
   const applicability = useMemo(() => assessApplicability(intake, rs), [intake, rs]);
-  const results = useMemo(
-    () => evaluateFees(fees, { location: intake.location, monthlyRent: intake.monthlyRent }, rs),
-    [fees, intake.location, intake.monthlyRent, rs],
-  );
+  const ctx = useMemo(() => contextOf(intake), [intake]);
+  const results = useMemo(() => evaluateFees(fees, ctx, rs), [fees, ctx, rs]);
   const summary = summarize(results);
+  // Charges added up against one limit (same application, same month, same lease).
+  const groups = useMemo(() => chargeGroups(fees, ctx, rs), [fees, ctx, rs]);
+  // Fees still missing a fact the check needs: the ones to point the landlord at next.
+  const gaps = fees
+    .map((fee, i) => ({ fee, r: results[i]! }))
+    .filter(({ fee, r }) => fee.name.trim() && needsFacts(r));
 
   const intakeDone = intake.location !== null && intake.leaseTiming !== null;
   const notCovered = applicability.outcome === 'exempt' || applicability.outcome === 'not_yet_covered';
@@ -104,8 +113,43 @@ export function Checker({ slug }: { slug: string }) {
     top.current?.scrollIntoView({ block: 'start' });
   }, [step]);
 
+  // First answer or fee typed in this visit: counted once, name only.
+  const firstInput = useRef(false);
+  function noteInput() {
+    if (firstInput.current || !loaded) return;
+    firstInput.current = true;
+    track('checker_first_input');
+  }
   function setIntake(patch: Partial<Intake>) {
+    noteInput();
     setState((s) => ({ ...s, intake: { ...s.intake, ...patch } }));
+  }
+  function setSeparate(kind: ChargeGroup, signature: string | null) {
+    setState((s) => {
+      const next = { ...(s.intake.separateCharges ?? {}) };
+      if (signature) next[kind] = signature;
+      else delete next[kind];
+      return { ...s, intake: { ...s.intake, separateCharges: next } };
+    });
+  }
+  /** Unfold the next fee that is missing a fact and put the cursor in it. */
+  function showNextGap() {
+    const next = gaps[0];
+    if (!next) return;
+    setFolded((s) => {
+      const n = new Set(s);
+      n.delete(next.fee.id);
+      return n;
+    });
+    window.setTimeout(() => {
+      const uid = `fee-${next.fee.id}`;
+      const card = document.getElementById(uid);
+      card?.scrollIntoView({ block: 'center' });
+      const flags = next.r.flags;
+      const wanted = flags.includes('amount_missing') ? `${uid}-amount` : flags.includes('frequency_missing') ? `${uid}-freq` : `${uid}-purpose`;
+      const field = document.getElementById(wanted) ?? card?.querySelector<HTMLElement>('input:not([type=hidden]), select');
+      field?.focus({ preventScroll: true });
+    }, 0);
   }
   function go(next: Step) {
     if (next === 'fees' && step === 'intake') track('check_started');
@@ -118,12 +162,14 @@ export function Checker({ slug }: { slug: string }) {
    * so a fee added from the box above lands right under it. New cards are highlighted for a moment.
    */
   function addFees(patches: Partial<FeeInput>[], opts: { focus?: boolean } = {}) {
+    noteInput();
     const added = patches.map((patch) => ({ ...emptyFee(newId()), ...patch }));
     setState((s) => ({ ...s, fees: [...s.fees, ...added] }));
     setFresh(new Set(added.map((f) => f.id)));
     if (opts.focus && added[0]) setFocusId(added[0].id);
   }
   function updateFee(id: string, patch: Partial<FeeInput>) {
+    noteInput();
     setState((s) => ({ ...s, fees: s.fees.map((f) => (f.id === id ? { ...f, ...patch } : f)) }));
   }
   function removeFee(id: string) {
@@ -196,6 +242,20 @@ export function Checker({ slug }: { slug: string }) {
         <div>
           <AddFees presets={PRESETS} onAdd={addFees} />
 
+          {gaps.length > 0 ? (
+            <div className="panel info no-print" role="status" style={{ margin: '0 0 10px' }}>
+              <strong>
+                {gaps.length === 1 ? '1 fee needs' : `${gaps.length} fees need`} more information before the check can
+                finish {gaps.length === 1 ? 'it' : 'them'}
+              </strong>
+              <div className="btn-row" style={{ marginTop: 6 }}>
+                <button type="button" className="btn secondary small" onClick={showNextGap}>
+                  Go to {gaps[0]!.fee.name.trim() || 'the next one'}
+                </button>
+                <span className="hint">You can still see the report now; these show as not checked.</span>
+              </div>
+            </div>
+          ) : null}
           {fees.length > 1 ? (
             <p className="hint" style={{ margin: '0 0 10px' }}>
               Newest first. The report lists your fees in the order you added them.
@@ -218,6 +278,20 @@ export function Checker({ slug }: { slug: string }) {
                 onRemove={() => removeFee(fee.id)}
               />
             ))}
+
+          {groups.map((g) => {
+            const w = groupWording(g, fees, ctx, rs);
+            return (
+              <div key={g.kind} className={`panel ${g.separate ? 'info' : 'warn'}`} role="status">
+                <strong>{g.separate ? `Checked one by one: ${w.headline.toLowerCase()} if charged together` : w.headline}</strong>
+                {w.explanation}
+                <label className="choice" style={{ marginTop: 8 }}>
+                  <input type="checkbox" checked={g.separate} onChange={(e) => setSeparate(g.kind, e.target.checked ? g.signature : null)} />
+                  <span>{w.confirmLabel}</span>
+                </label>
+              </div>
+            );
+          })}
 
           {fees.length > 0 ? (
             <div className="btn-row" style={{ margin: '4px 0 6px' }}>
@@ -272,5 +346,17 @@ export function Checker({ slug }: { slug: string }) {
         any time.
       </p>
     </div>
+  );
+}
+
+/** A fee the check could not finish because a fact is missing (not one it could not classify by law). */
+function needsFacts(r: FeeResult): boolean {
+  return (
+    r.status === 'unknown' &&
+    (r.flags.includes('amount_missing') ||
+      r.flags.includes('frequency_missing') ||
+      r.flags.includes('local_rent_needed') ||
+      r.flags.includes('name_suggests_other_purpose') ||
+      r.actions.some((a) => a.startsWith('Pick ')))
   );
 }

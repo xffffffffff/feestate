@@ -9,6 +9,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-11-19',
+    version: '2026-11-19.1',
+    changes: [
+      'Totals: charges that are each within a limit are now checked together. All application charges in a list are added up against the $50 cap in (c)(1), and in Chicago and suburban Cook County late fees are added up against the monthly late fee limit and deposits against the Cook County deposit cap. A landlord who never charges them together can say so, and each is then checked on its own. Fees that are already prohibited or over a limit keep that result.',
+      'Missing facts: a non-optional fee without an amount or without how often it is charged is now “not enough information”, not a pass, and gets no copy-ready disclosure line. A fee already over a limit stays over it, with the missing fact added.',
+      'Local ordinances: the checker now asks whether the Chicago RLTO or the Cook County RTLO covers the unit. Not sure is checked as if it does. A unit the landlord says is not covered is checked under the state law only, with a note on the ordinance’s exclusions and the provisions that still reach excluded units.',
+      'Documents: the first-page disclosure, the fee addendum and the wording pack now list only fees the check has settled. A fee that is not yet classified, over a limit, missing its amount or frequency, or not yet marked optional or not is left out and listed on screen instead; totals are shown only for a settled list. Section 5 of the addendum is filled in from the check’s own result for the application fee, and the addendum says there are no non-optional fees only when the landlord has confirmed it.',
+      'Documents now state whether the section covers the lease (covered, the effective date itself, not yet covered, exempt, or not confirmed) instead of always saying “required”. The first page comes with a note for the landlord on page order, which says that whether that page is the first page under §35(b) is still unconfirmed; the note is kept in the Word file’s properties, not printed on the page.',
+      'Listing check: each fee now shows the fee check’s own result next to what was found in the listing. Finding the wording no longer gives a pass to a fee the check has not cleared, and a fee over a limit is not suggested for the listing as it is.',
+      'These changes were made after the attorney review of 2026-11-17 and have not been reviewed by an attorney.',
+    ],
+  },
+  {
     date: '2026-11-18',
     version: '2026-11-18.1',
     changes: [
@@ -144,8 +157,14 @@ export const REVIEW_STEPS: ReviewStep[] = [
  * content on a page changes after the review.
  */
 const ATTORNEY_REVIEW_BY_PAGE: Record<string, { covered: string; changedSince?: string }> = {
-  'first-page-disclosure': { covered: 'the first-page placement and document templates' },
-  'landlord-pack': { covered: 'the document templates' },
+  'first-page-disclosure': {
+    covered: 'the first-page placement and document templates',
+    changedSince: 'which fees the page lists, its opening line on whether the section applies, and the page-order note changed on November 19, 2026, after that review',
+  },
+  'landlord-pack': {
+    covered: 'the document templates',
+    changedSince: 'which fees the documents list, section 5 of the addendum and the lines on whether the section applies changed on November 19, 2026, after that review',
+  },
   'chicago-rlto': { covered: 'the Chicago items', changedSince: 'the deposit deadlines were updated after that review' },
   'cook-county-rtlo': { covered: 'the Cook County items', changedSince: 'the deposit deadlines were updated after that review' },
 };

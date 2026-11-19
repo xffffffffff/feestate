@@ -24,8 +24,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 const LEGEND: Record<Status, string> = {
-  prohibited: 'You confirmed what the fee pays for, and it falls under one of the ten prohibited fees in (c)(2)–(11).',
-  conditional: 'Over a limit unless conditions are met: an application fee above $50, or a late fee or deposit above a local cap.',
+  prohibited:
+    'You confirmed what the fee pays for, and it falls under one of the ten prohibited fees in (c)(2)–(11); or it is an application fee above $50 for which the (c)(1) background-check exception does not apply.',
+  conditional:
+    'Over a limit unless conditions are met: an application fee above $50, a late fee or deposit above a local cap, or charges that are within a limit one by one but over it together.',
   disclose: 'Not prohibited, but something is still to do: put it on the first page and in the listing, or complete a local step.',
   unknown: 'The purpose is vague, a key fact is missing, or a local rule we do not cover is in play.',
   clear: 'Only for the rules this tool checks. It never means the whole lease complies.',
@@ -77,6 +79,11 @@ export default async function StateHome({ params }: Props) {
           <li>Built from the enacted text, not the early drafts</li>
           <li>Chicago and Cook County late fee and deposit limits included</li>
         </ul>
+        <p className="small muted" style={{ marginTop: 10 }}>
+          Lease already signed, or a tenant has questioned a fee?{' '}
+          <Link href={`/${state}/faq/#tenant-questioned-fee`}>What to check first</Link> ·{' '}
+          <Link href={`/${state}/faq/#existing-leases`}>Leases signed before the law applies</Link>
+        </p>
       </section>
 
       <Checker slug={state} />

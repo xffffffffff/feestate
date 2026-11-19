@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { RestoreLink } from '@/components/RestoreLink';
 import type { ReactNode } from 'react';
 import { BuyLink } from '@/components/CheckoutHost';
 import { useEntitlement } from '@/lib/entitlements';
@@ -10,10 +11,11 @@ import { Price, PromoNote } from '@/components/Price';
 
 export function BuyBox({ product, includes }: { product: ProductId; includes: string[] }) {
   const p = PRODUCTS[product];
-  const { links, onSale: saleList, loaded } = useSiteConfig();
+  const { links, onSale: saleList, loaded, paymentsEnabled } = useSiteConfig();
   const WAITLIST_URL = links.waitlist;
-  // On sale: a publishable key in the build, and the server listing the product (admin switches).
-  const selling = onSale() && (!loaded || saleList.includes(product));
+  // On sale: a publishable key in the build, payments on (the console's sales switch) and the
+  // server listing the product. The same test as the checkout sheet, so they never disagree.
+  const selling = onSale() && (!loaded || (paymentsEnabled && saleList.includes(product)));
   return (
     <div className="card buybox">
       <div className="buybox-head">
@@ -51,9 +53,9 @@ export function BuyBox({ product, includes }: { product: ProductId; includes: st
             </Link>
           </>
         )}
-        <Link className="btn ghost" href="/unlock/">
+        <RestoreLink className="btn ghost">
           Restore a purchase
-        </Link>
+        </RestoreLink>
       </div>
       <p className="hint" style={{ marginTop: 10 }}>
         One payment, no subscription. Card details are entered on our payment processor’s secure

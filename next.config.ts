@@ -15,7 +15,7 @@ async function publicConfig(): Promise<Record<string, string>> {
     const res = await fetch(new URL(`${api}/config`, site), { signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const config: unknown = await res.json();
-    const banner = bannerFromConfig(config);
+    const banner = bannerFromConfig(config, Date.now());
     return {
       NEXT_PUBLIC_BUILD_PRICES: JSON.stringify(withoutExpiredPromos(pricesFromConfig(config), Date.now())),
       NEXT_PUBLIC_BUILD_BANNER: banner ? JSON.stringify(banner) : '',

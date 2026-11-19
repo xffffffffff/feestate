@@ -21,6 +21,38 @@ export interface Intake {
   leaseTiming: LeaseTiming | null;
   /** Monthly rent. Only used for local late-fee and deposit limits (Chicago, Cook County). */
   monthlyRent: number | null;
+  /**
+   * Charges the landlord confirmed are never charged together, per group (see ChargeGroup). The
+   * value is the group's signature when it was confirmed: adding, removing or re-pricing a fee
+   * in the group withdraws the confirmation.
+   */
+  separateCharges?: Partial<Record<ChargeGroup, string>>;
+  /**
+   * Chicago or Cook County only: whether the local ordinance covers this unit. null (not sure) is
+   * checked as if it does, the cautious course. 'excluded': an excluded unit, or a town with its
+   * own ordinance; the local fee limits are then not applied (the state law is unaffected).
+   */
+  localCoverage?: LocalCoverage | null;
+}
+
+export type LocalCoverage = 'covered' | 'excluded';
+
+/**
+ * Charges that are added up before they are compared with a limit: the application charges of one
+ * application ((c)(1) cap), and, where a local ordinance sets one, the late fees of one month and
+ * the deposits held under one lease.
+ */
+export type ChargeGroup = 'application' | 'late' | 'deposit';
+
+export interface ChargeGroupCheck {
+  kind: ChargeGroup;
+  feeIds: string[];
+  total: number;
+  cap: number;
+  /** Changes whenever a member is added, removed or re-priced. */
+  signature: string;
+  /** The landlord confirmed these are never charged together (for this exact signature). */
+  separate: boolean;
 }
 
 export interface FeeInput {
@@ -46,6 +78,20 @@ export interface FeeInput {
 export interface EvalContext {
   location: Location | null;
   monthlyRent?: number | null;
+  separateCharges?: Partial<Record<ChargeGroup, string>>;
+  localCoverage?: LocalCoverage | null;
+}
+
+/** The evaluation context of a checker intake. Use this rather than building it by hand. */
+export function contextOf(
+  intake: Pick<Intake, 'location' | 'monthlyRent'> & Partial<Pick<Intake, 'separateCharges' | 'localCoverage'>>,
+): EvalContext {
+  return {
+    location: intake.location,
+    monthlyRent: intake.monthlyRent,
+    separateCharges: intake.separateCharges ?? {},
+    localCoverage: intake.localCoverage ?? null,
+  };
 }
 
 export interface FeeResult {
@@ -73,7 +119,10 @@ export type ResultFlag =
   | 'local_limit_exceeded'
   | 'local_rent_needed'
   | 'optional_assumed_non_optional'
-  | 'amount_missing';
+  | 'amount_missing'
+  | 'frequency_missing'
+  /** Within a limit on its own, but over it together with other charges of the same group. */
+  | 'group_total_over';
 
 /** boundary: entered into on the effective date itself; checked as if covered, but not stated as covered. */
 export type ApplicabilityOutcome = 'exempt' | 'not_yet_covered' | 'covered' | 'boundary' | 'unsure';
@@ -234,5 +283,5 @@ export function renamePatch(fee: FeeInput, name: string): Partial<FeeInput> {
 }
 
 export function emptyIntake(): Intake {
-  return { location: null, ownerOccupied: null, sixOrFewerUnits: null, leaseTiming: null, monthlyRent: null };
+  return { location: null, ownerOccupied: null, sixOrFewerUnits: null, leaseTiming: null, monthlyRent: null, separateCharges: {} };
 }

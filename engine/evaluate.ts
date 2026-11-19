@@ -1,6 +1,8 @@
 import { frequencyLabel, longDate, money, ruleById } from './format';
 import { matchName } from './names';
 import type {
+  ChargeGroup,
+  ChargeGroupCheck,
   EvalContext,
   FeeInput,
   FeeResult,
@@ -387,6 +389,12 @@ function disclosure(fee: FeeInput, outcome: Extract<Outcome, { type: 'disclosure
 
 function localNote(ctx: EvalContext, rs: Ruleset): string {
   const layer = ctx.location ? rs.local?.layers[ctx.location] : undefined;
+  if (layer && ctx.localCoverage === 'excluded') {
+    return `You said ${layer.name} does not cover this unit, so its fee limits are not applied here. ${layer.exclusion}`;
+  }
+  if (layer && ctx.localCoverage !== 'covered') {
+    return `${layer.coverageNote} Where a local limit is checked, it is checked as if the ordinance covers this unit; you have not confirmed that it does.`;
+  }
   if (layer) return layer.coverageNote;
   return 'Your city or county may have stricter rules: (d) lets local governments regulate rental fees as long as they do not go below this section. This tool does not check local ordinances.';
 }
@@ -475,7 +483,8 @@ export function evaluateFee(fee: FeeInput, ctx: EvalContext, rs: Ruleset): FeeRe
   }
 
   // Local layer: the main fee limits of the Chicago RLTO and the Cook County RTLO.
-  const local = ctx.location === 'chicago' || ctx.location === 'cook';
+  // A unit the landlord says the ordinance does not cover is checked under the state law only.
+  const local = (ctx.location === 'chicago' || ctx.location === 'cook') && ctx.localCoverage !== 'excluded';
   const layer = ctx.location ? rs.local?.layers[ctx.location] : undefined;
   const ruleIds = [...draft.ruleIds];
   const localCitations: string[] = [];
@@ -502,6 +511,30 @@ export function evaluateFee(fee: FeeInput, ctx: EvalContext, rs: Ruleset): FeeRe
     notes.push(localNote(ctx, rs));
     if (local && !ruleIds.includes(LOCAL_RULE)) ruleIds.push(LOCAL_RULE);
   }
+  // A non-optional fee needs its amount and how often it is charged before it can be written down.
+  // Missing either, it is not a pass; a fee already over a limit stays over it, with the gap added.
+  if (outcome?.type === 'disclosure' && fee.optional !== true) {
+    const missing: string[] = [];
+    if (fee.amount === null) {
+      missing.push('amount');
+      flags.push('amount_missing');
+    }
+    if (fee.frequency === null) {
+      missing.push('how often it is charged');
+      flags.push('frequency_missing');
+    }
+    if (missing.length) {
+      const what = missing.join(' and ');
+      if (status === 'clear' || status === 'disclose') {
+        status = 'unknown';
+        headline = `Enter the ${what} to finish this fee`;
+        explanation = `What this fee covers is not on the prohibited list in (c). As a non-optional fee it has to be disclosed under (b), and we need the ${what} to write a disclosure line for it and to check it against any limit.`;
+      }
+      actions.unshift(`Add the ${what} for this fee.`);
+      draft.disclosureText = null;
+    }
+  }
+
   // No copy-ready disclosure line for a fee that is over a local limit or could not be checked.
   if (status === 'unknown' || flags.includes('local_limit_exceeded')) draft.disclosureText = null;
 
@@ -528,6 +561,108 @@ export function evaluateFee(fee: FeeInput, ctx: EvalContext, rs: Ruleset): FeeRe
   };
 }
 
+const CLEAR_NOTE_START = 'This result covers only the rules this tool checks.';
+
+/**
+ * Charges that are compared with a limit as a total: every application charge of one application
+ * against the (c)(1) cap, and, where the local ordinance sets a limit, the late fees of one month and
+ * the deposits under one lease. A single-property check cannot tell two applications or two months
+ * apart, so it adds them up (the cautious course) unless the landlord confirms they are never
+ * charged together. Only groups with two or more priced members over the limit are returned.
+ */
+export function chargeGroups(fees: FeeInput[], ctx: EvalContext, rs: Ruleset): ChargeGroupCheck[] {
+  const out: ChargeGroupCheck[] = [];
+  const add = (kind: ChargeGroup, members: FeeInput[], cap: number) => {
+    if (members.length < 2) return;
+    const total = round2(members.reduce((n, f) => n + (f.amount ?? 0), 0));
+    if (total <= cap) return;
+    const signature = members.map((f) => `${f.id}:${f.amount}`).sort().join('|');
+    out.push({ kind, feeIds: members.map((f) => f.id), total, cap, signature, separate: ctx.separateCharges?.[kind] === signature });
+  };
+  const priced = fees.filter((f) => f.amount !== null && f.optional !== true);
+
+  add('application', priced.filter((f) => f.purpose === 'application' && f.subPurpose === 'app_fee'), rs.meta.applicationFeeCap);
+
+  const layer =
+    (ctx.location === 'chicago' || ctx.location === 'cook') && ctx.localCoverage !== 'excluded' ? rs.local?.layers[ctx.location] : undefined;
+  const rent = ctx.monthlyRent ?? null;
+  if (layer && rent !== null) {
+    const late = layer.limits.late;
+    if (late?.kind === 'late_formula') {
+      const cap = round2((late.base ?? 0) + (late.rate ?? 0) * Math.max(0, rent - (late.threshold ?? 0)));
+      add('late', priced.filter((f) => f.purpose === 'deposit_movein_late' && f.subPurpose === 'late'), cap);
+    }
+    const deposit = layer.limits.deposit;
+    if (deposit?.kind === 'months_cap') {
+      add('deposit', priced.filter((f) => f.purpose === 'deposit_movein_late' && f.subPurpose === 'deposit'), round2((deposit.months ?? 0) * rent));
+    }
+  }
+  return out;
+}
+
+/** What the result says about a group that is over its limit. Shared by the results and the checker. */
+export function groupWording(g: ChargeGroupCheck, fees: FeeInput[], ctx: EvalContext, rs: Ruleset) {
+  const names = g.feeIds.map((id) => fees.find((f) => f.id === id)?.name.trim() || 'unnamed fee').join(', ');
+  const layer = ctx.location ? rs.local?.layers[ctx.location] : undefined;
+  const rent = money(ctx.monthlyRent ?? null);
+  switch (g.kind) {
+    case 'application':
+      return {
+        headline: `Together over the $${g.cap} application fee cap`,
+        explanation: `Your application charges add up to ${money(g.total)} (${names}). The $${g.cap} cap in (c)(1) covers what an applicant pays to apply, background checks included, so we add up charges made for the same application. A charge above $${g.cap} is allowed only for a third-party background check that meets all three conditions in (c)(1).`,
+        action: `Keep the total for one application at $${g.cap} or less. If these charges are never made for the same application, confirm that under the fee list.`,
+        confirmLabel: 'These charges are never made for the same application.',
+        citations: [] as string[],
+      };
+    case 'late':
+      return {
+        headline: `Together over the ${layer?.shortName ?? 'local'} late fee limit`,
+        explanation: `Your late fees add up to ${money(g.total)} (${names}). Under ${layer?.name ?? 'the local ordinance'}, the late fee limit at ${rent} monthly rent is ${money(g.cap)} per month, and it applies to the total late charge for a month.`,
+        action: `Keep the total late charge for any month at ${money(g.cap)} or less. If these late fees can never apply in the same month, confirm that under the fee list.`,
+        confirmLabel: 'These late fees can never apply in the same month.',
+        citations: layer?.limits.late?.source ? [layer.limits.late.source] : [],
+      };
+    case 'deposit':
+      return {
+        headline: `Together over the ${layer?.shortName ?? 'local'} deposit limit`,
+        explanation: `Your deposits add up to ${money(g.total)} (${names}). Under ${layer?.name ?? 'the local ordinance'}, a security deposit may not be more than ${layer?.limits.deposit?.months ?? ''} times the monthly rent, whatever it is called: ${money(g.cap)} at ${rent} rent.`,
+        action: `Keep the total held as security deposit at ${money(g.cap)} or less. If these are never both held under the same lease, confirm that under the fee list.`,
+        confirmLabel: 'These are never both held under the same lease.',
+        citations: layer?.limits.deposit?.source ? [layer.limits.deposit.source] : [],
+      };
+  }
+}
+
+/** Every fee checked on its own, then the groups in chargeGroups() checked as totals. Same order as `fees`. */
 export function evaluateFees(fees: FeeInput[], ctx: EvalContext, rs: Ruleset): FeeResult[] {
-  return fees.map((f) => evaluateFee(f, ctx, rs));
+  const results = fees.map((f) => evaluateFee(f, ctx, rs));
+  for (const g of chargeGroups(fees, ctx, rs)) {
+    const w = groupWording(g, fees, ctx, rs);
+    for (const id of g.feeIds) {
+      const i = fees.findIndex((f) => f.id === id);
+      const r = results[i];
+      if (!r) continue;
+      if (g.separate) {
+        results[i] = { ...r, notes: [...r.notes, 'You confirmed this charge is never made together with the others in its group, so it is checked on its own.'] };
+        continue;
+      }
+      if (r.status === 'clear' || r.status === 'disclose') {
+        results[i] = {
+          ...r,
+          status: 'conditional',
+          headline: w.headline,
+          explanation: w.explanation,
+          actions: [w.action, ...r.actions],
+          notes: r.notes.filter((n) => !n.startsWith(CLEAR_NOTE_START)),
+          citations: [...new Set([...r.citations, ...w.citations])],
+          disclosureText: null,
+          flags: [...new Set([...r.flags, 'group_total_over' as const])],
+        };
+      } else {
+        // Already prohibited, over a limit or not checkable: that result stands; the total is added.
+        results[i] = { ...r, notes: [...r.notes, w.explanation], flags: [...new Set([...r.flags, 'group_total_over' as const])] };
+      }
+    }
+  }
+  return results;
 }

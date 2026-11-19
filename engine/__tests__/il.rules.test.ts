@@ -3,6 +3,7 @@ import {
   assessApplicability,
   emptyFee,
   evaluateFee,
+  evaluateFees,
   leaseTimingFromDate,
   normalizeLeaseTiming,
   renamePatch,
@@ -145,6 +146,33 @@ for (const group of [...new Set(feeCases.map((c) => c.group))]) {
     }
   });
 }
+
+interface GroupCase {
+  id: string;
+  location: string;
+  rent?: number;
+  separate?: Record<string, string>;
+  localCoverage?: 'covered' | 'excluded';
+  fees: (Partial<FeeInput> & { id: string })[];
+  expect: Record<string, string>;
+  flags?: string[];
+}
+
+describe('IL charge groups — totals against one limit', () => {
+  for (const c of (cases as unknown as { groups: GroupCase[] }).groups) {
+    it(c.id, () => {
+      const fees: FeeInput[] = c.fees.map((f) => ({ ...emptyFee(f.id), ...f }));
+      const results = evaluateFees(fees, { location: c.location as Location, monthlyRent: c.rent ?? null, separateCharges: c.separate ?? {}, localCoverage: c.localCoverage ?? null }, rs);
+      for (const [id, status] of Object.entries(c.expect)) {
+        const r = results.find((x) => x.feeId === id)!;
+        expect(r.status, id).toBe(status);
+        if (status !== 'clear') expect(r.disclosureText, id).toBeNull();
+        if (r.status === 'clear') expect(r.notes.join(' ')).toContain('does not mean the lease as a whole complies');
+      }
+      for (const f of c.flags ?? []) expect(results.some((r) => r.flags.includes(f as never))).toBe(true);
+    });
+  }
+});
 
 describe('IL invariants', () => {
   const statuses: Status[] = ['prohibited', 'conditional', 'disclose', 'unknown', 'clear'];

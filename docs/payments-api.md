@@ -1,4 +1,4 @@
-# Payments and entitlement API — contract (v2.1: restore by email; products on sale)
+# Payments and entitlement API — contract (v2.3, 2026-11-19: quote check, safe retry, access vs refund)
 
 The static site talks to a small backend for two things: taking a payment (Stripe) and
 deciding whether a browser may use a paid tool. This file is the contract between the
@@ -8,6 +8,14 @@ backend (`server/`). Change it first, then both sides.
 v2 replaces license keys with **restore by email**: there is nothing for the buyer to keep.
 The browser that pays is unlocked at once; any other browser is unlocked by a one-time link
 sent to the purchase email (Resend).
+
+v2.3 (2026-11-19) adds, without breaking v2.2 clients:
+- `/api/checkout/intent` also returns `product` and `paymentIntentId`, so the page can check the
+  quote it is about to confirm against what the buyer saw, and can store the order **before**
+  confirming (see "Retrying safely").
+- `/api/checkout/complete` tells "Stripe could not be reached" (`502 upstream_error`, retry) apart
+  from "no such order" (`404`), and a `402` carries the PaymentIntent status.
+- Access, refunds and disputes are recorded separately. Revoking access is not a refund.
 
 ## Principles
 
@@ -27,7 +35,7 @@ sent to the purchase email (Resend).
 - Errors: HTTP status + `{ "error": "<code>", "message": "<human text>" }`.
   Codes: `bad_request`, `not_found`, `unknown_product`, `product_unavailable`, `invalid_email`, `payments_disabled`,
   `restore_disabled`, `order_not_found`, `payment_not_complete`, `invalid_restore_token`,
-  `license_revoked`, `unauthorized`, `rate_limited`, `server_error`.
+  `license_revoked`, `unauthorized`, `rate_limited`, `sales_paused`, `upstream_error`, `server_error`.
 - CORS: only origins listed in `CORS_ORIGINS` (comma separated) get CORS headers; none by default.
 - Products: `pack` (Landlord Pack, 3900 usd cents), `portfolio` (Portfolio, 9900 usd cents).
   Since admin-api v1.1 the amounts are runtime settings with an optional time-limited promotion; the
@@ -68,7 +76,13 @@ Creates a pending order and a Stripe PaymentIntent (`automatic_payment_methods.e
 `receipt_email`, `metadata.order_id`, `metadata.product`; plus `payment_method_configuration` when
 `STRIPE_PAYMENT_METHOD_CONFIGURATION` is set, v2.2).
 
-`200 { "orderId": "ord_…", "clientSecret": "pi_…_secret_…", "amount": 3900, "currency": "usd" }`
+`200 { "orderId": "ord_…", "paymentIntentId": "pi_…", "product": "pack", "clientSecret": "pi_…_secret_…", "amount": 3900, "currency": "usd" }`
+
+`amount`, `currency` and `product` are the order's own values: the server prices the order at
+this moment (effective price, `docs/admin-api.md`) and the order keeps that amount. The page
+compares them with the price the buyer saw and agreed to; when any of the three differs it does
+**not** confirm the payment, shows the new quote and asks the buyer to agree again. The client
+still never sends an amount.
 
 Errors: `400 unknown_product | product_unavailable | invalid_email | bad_request`, `503 payments_disabled`, `429 rate_limited`.
 `unknown_product`: the id is not a product. `product_unavailable`: a known product that is not in
@@ -82,16 +96,43 @@ The server retrieves the PaymentIntent from Stripe and checks that it belongs to
 
 - succeeded → `200 { "status": "paid", "product": "pack", "token": "<jwt>", "entitlements": ["pack"], "expiresAt": "<ISO>" }`
 - still processing → `202 { "status": "processing" }` (the client polls every 2–3 s, up to ~1 min)
-- anything else → `402 payment_not_complete`
+- anything else → `402 { "error": "payment_not_complete", "message": "…", "paymentStatus": "<PaymentIntent status>" }`
+  (v2.3). `requires_payment_method` and `canceled` mean nothing was charged on this order;
+  `requires_action` / `requires_confirmation` mean the buyer has not finished it.
 - unknown order, or a PaymentIntent that is not this order's → `404 order_not_found`
-- refunded → `403 license_revoked`
+- Stripe could not be reached or answered with an error → `502 upstream_error` (v2.3; before, this
+  was reported as `404`). The order may well be paid: the client keeps it and tries again.
+- access revoked (refund, dispute, or revoked by the operator) → `403 license_revoked`
 
 Idempotent: calling it again for a paid order returns a fresh token.
 
 ### `POST /api/webhooks/stripe`
 Stripe-signed (raw body, `STRIPE_WEBHOOK_SECRET`). Source of truth for payment state.
-`payment_intent.succeeded` → order paid (idempotent). `charge.refunded`,
-`charge.dispute.created` → purchase revoked. Anything else → `200`, ignored.
+`payment_intent.succeeded` → order paid (idempotent). Anything else → `200`, ignored.
+
+v2.3, recorded separately on the order (columns in `server/src/storage.js`):
+- `charge.refunded` → `refunded_cents` = the charge's cumulative `amount_refunded` (set, not added,
+  so a repeated or out-of-order event cannot double it), `refunded_at` = event time; access revoked
+  (`access_revoked_at`, reason `refund`), as before.
+- `charge.dispute.created` → `disputed_at`; access revoked (reason `dispute`), as before. A dispute
+  is not a refund and adds nothing to `refunded_cents`.
+- A refund or dispute that arrives before `payment_intent.succeeded` still blocks access: the later
+  success event marks the order paid but does not restore access.
+
+## Retrying safely (v2.3)
+
+One purchase attempt must not turn into two charges.
+- The page stores `{ orderId, paymentIntentId }` (`feestate:pending-order:v1`) as soon as
+  `/checkout/intent` answers, **before** it asks Stripe to confirm. If it cannot store it, it does
+  not confirm.
+- While the checkout sheet stays open, a retry for the same product and email reuses the same
+  order and PaymentIntent (same `clientSecret`) instead of asking for a new one.
+- If the outcome of a confirmation is unknown (network error, page closed), the page asks
+  `/checkout/complete` before offering to pay again: `paid` → unlock; `processing` → wait;
+  `402` with `requires_payment_method` or `canceled` → nothing was charged, a new attempt is safe;
+  `502` → keep the order and check again; never say "you have not been charged" without that answer.
+- While a stored order is unresolved, the sheet offers to check it first and keeps the pay
+  buttons disabled until the buyer has checked it or chosen to start again.
 
 ### `POST /api/restore/request`
 Body `{ "email": "buyer@example.com" }`.
@@ -126,7 +167,7 @@ Header `Authorization: Bearer <token>` (still valid). Returns a new token for th
 Header `Authorization: Bearer <token>`.
 
 `200 { "entitlements": ["pack"], "expiresAt": "…" }` when the token verifies **and** the
-purchase is still good in the database. Otherwise `401 unauthorized` or `403 license_revoked`.
+purchase is still good in the database (paid and `access_revoked_at` empty; v2.3). Otherwise `401 unauthorized` or `403 license_revoked`.
 
 ## Token
 
@@ -152,7 +193,7 @@ did not ask for it. No tracking pixels, no marketing. Server env: `RESEND_API_KE
 
 ## What this does and does not protect
 
-Server-side checks make access per-buyer, revocable on refund, and impossible to obtain
+Server-side checks make access per-buyer, revocable on refund or dispute, and impossible to obtain
 without paying. The paid tools themselves still run in the browser, so someone who edits the
 page's JavaScript can still reach them. A buyer who mistypes their email at checkout cannot
 restore on another device; support can find the order by Stripe's payment reference.

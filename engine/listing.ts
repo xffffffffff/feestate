@@ -1,6 +1,6 @@
 import { extractFeeCandidates, type FeeCandidate } from './extract';
 import { money } from './format';
-import type { FeeInput, FeeResult, Ruleset, Status } from './types';
+import { STATUS_ORDER, type FeeInput, type FeeResult, type Ruleset, type Status } from './types';
 
 export interface ListingItem {
   id: string;
@@ -10,6 +10,16 @@ export interface ListingItem {
   citation: string;
   /** Text found in the listing that the result is based on. */
   evidence: string | null;
+  /**
+   * For a fee: what the fee check says about the fee itself, shown next to what the listing says.
+   * Finding the wording never clears a fee the check has not cleared.
+   */
+  feeCheck?: { status: Status; headline: string };
+}
+
+/** The stricter of two results (prohibited first, clear last). */
+function stricter(a: Status, b: Status): Status {
+  return STATUS_ORDER.indexOf(a) <= STATUS_ORDER.indexOf(b) ? a : b;
 }
 
 export interface ListingReport {
@@ -167,7 +177,19 @@ export function checkListing(
   for (const fee of relevant) {
     const match = matchFee(fee, trimmed);
     const label = `${fee.name.trim()} (${money(fee.amount)})`;
-    if (match.kind === 'paired') {
+    const own = resultById.get(fee.id);
+    const before = items.length;
+    if (match.kind === 'none' && own?.status === 'conditional') {
+      // Over a limit: do not suggest advertising the amount as it is.
+      items.push({
+        id: `fee-${fee.id}`,
+        status: 'conditional',
+        title: `${label} is not in the listing — and the fee check found a problem with the fee`,
+        detail: `Fix the fee in the fee check first (${own.headline}). Once it is settled, disclose the corrected amount clearly in the listing or on a web page the listing links to, from the time the unit is listed.`,
+        citation: listingCite,
+        evidence: null,
+      });
+    } else if (match.kind === 'paired') {
       items.push({
         id: `fee-${fee.id}`,
         status: 'clear',
@@ -234,6 +256,20 @@ export function checkListing(
         citation: listingCite,
         evidence: null,
       });
+    }
+    // What the listing says and what the fee check says, side by side: wording that is found
+    // never turns a fee the check has not cleared into a pass.
+    const item = items[before];
+    if (item && own) {
+      item.feeCheck = { status: own.status, headline: own.headline };
+      if (own.status === 'unknown' || own.status === 'conditional') {
+        const was = item.status;
+        item.status = stricter(item.status, own.status);
+        if (was === 'clear' || match.kind !== 'none') {
+          item.title = `${item.title} — the fee itself still needs attention`;
+          item.detail = `${item.detail} The fee check has not cleared this fee: ${own.headline}. Settle it there before you rely on this listing.`;
+        }
+      }
     }
   }
 

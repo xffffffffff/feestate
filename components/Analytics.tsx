@@ -1,5 +1,6 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import { useEffect } from 'react';
 import { GTM_ID } from '@/lib/site';
 
@@ -31,6 +32,15 @@ const SKIP_PATHS = ['/unlock', '/admin'];
 const LOCAL_HOSTS = /^(localhost|127\.0\.0\.1|\[::1\]|.*\.localhost|.*\.test)$/;
 
 export function Analytics() {
+  // Links to /unlock/ are full page loads (components/RestoreLink.tsx). Should the visitor still
+  // arrive there inside a page that has loaded the container (back/forward, a link missed), the
+  // page is reloaded so it runs without it.
+  const pathname = usePathname();
+  useEffect(() => {
+    if (!pathname || !SKIP_PATHS.some((p) => pathname.startsWith(p))) return;
+    if (document.getElementById('gtm-loader')) window.location.reload();
+  }, [pathname]);
+
   useEffect(() => {
     if (!GTM_ID) return;
     if (LOCAL_HOSTS.test(window.location.hostname)) return;

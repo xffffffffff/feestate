@@ -4,6 +4,7 @@ import {
   addendumIssues,
   buildAddendum,
   checkListing,
+  scopeSentence,
   buildFirstPage,
   buildWordingPack,
   docToText,
@@ -50,8 +51,9 @@ describe('groupFees', () => {
     expect(groups.prohibited.map((f) => f.id)).toEqual(['renew']);
     expect(groups.optional.map((f) => f.id)).toEqual(['park']);
     expect(groups.application.map((f) => f.id)).toEqual(['app']);
-    expect(groups.nonOptional.map((f) => f.id)).toEqual(['movein', 'pet', 'trash', 'admin']);
-    expect(groups.unclear.map((f) => f.id)).toEqual(['admin']);
+    expect(groups.nonOptional.map((f) => f.id)).toEqual(['movein', 'pet', 'trash']);
+    // Not classified by the check: held back from every document, listed on screen instead.
+    expect(groups.held.map((h) => h.fee.id)).toEqual(['admin']);
   });
 });
 
@@ -70,10 +72,15 @@ describe('first-page disclosure', () => {
     expect(text).not.toContain('Lease renewal fee');
     expect(text).not.toContain('Application fee');
   });
-  it('lists non-optional fees with amounts and totals', () => {
+  it('lists non-optional fees with amounts, and totals only for a settled list', () => {
     expect(text).toContain('Move-in fee | $400 | one-time');
     expect(text).toContain('Pet fee | $35 | per month');
-    expect(text).toContain('Total recurring non-optional fees per month: $60');
+    // The administrative fee is still held back, so a total would not be the total.
+    expect(text).not.toContain('Total recurring');
+    expect(text).not.toContain('Administrative fee');
+    const cleanFees = fees.filter((f) => f.id !== 'admin');
+    const g = groupFees(cleanFees, evaluateFees(cleanFees, { location: 'other_il' }, rs));
+    expect(docToText(buildFirstPage({ party, groups: g, utilities, options, rs }))).toContain('Total recurring non-optional fees per month: $60');
   });
   it('keeps optional fees in a separate, labelled section', () => {
     const optionalAt = text.indexOf('Optional fees — not required to rent the unit');
@@ -115,9 +122,11 @@ describe('first-page disclosure', () => {
   it('stays a DRAFT when a fee is over a local limit', () => {
     const late = [{ ...emptyFee('late'), name: 'Late fee', amount: 75, frequency: 'per_occurrence' as const, purpose: 'deposit_movein_late', subPurpose: 'late', optional: false, onFirstPage: true, inListing: true }];
     const g = groupFees(late, evaluateFees(late, { location: 'chicago', monthlyRent: 1500 }, rs));
-    expect(g.overLimit.map((f) => f.id)).toEqual(['late']);
-    expect(firstPageIssues({ groups: g, utilities, options }).join(' ')).toContain('Over a limit');
-    expect(buildFirstPage({ party, groups: g, utilities, options, rs }).watermark).toBe('DRAFT');
+    expect(g.held.map((h) => h.fee.id)).toEqual(['late']);
+    expect(firstPageIssues({ groups: g, utilities, options }).join(' ')).toMatch(/Late fee: Above the .* late fee limit/);
+    const page = buildFirstPage({ party, groups: g, utilities, options, rs });
+    expect(page.watermark).toBe('DRAFT');
+    expect(docToText(page)).not.toContain('$75');
   });
 
   it('says "no non-optional fees" only when the landlord confirmed it', () => {
@@ -317,5 +326,126 @@ describe('Word export', () => {
     const cook = docToText(buildLocalCard({ rs, location: 'cook', monthlyRent: 1000 })!);
     expect(cook).toContain('§ 42-811');
     expect(cook).toContain('At $1,000 rent: $1,500.');
+  });
+});
+
+// The cases from the 2026-11-19 review: a document must never state what the check has not settled.
+describe('documents follow the check (review 2026-11-19)', () => {
+  const opts = { ...emptyFirstPageOptions(), pageOrder: 'summary_first' as const, includeOptional: true };
+  const allDocs = (list: FeeInput[], ctx: { location: 'chicago' | 'cook' | 'other_il'; monthlyRent?: number | null }) => {
+    const g = groupFees(list, evaluateFees(list, ctx, rs));
+    return {
+      g,
+      text: [
+        docToText(buildFirstPage({ party, groups: g, utilities, options: opts, rs })),
+        docToText(buildAddendum({ party, groups: g, utilities, rs })),
+        docToText(buildWordingPack({ groups: g, utilities, rs })),
+      ].join('\n'),
+    };
+  };
+
+  it('an unclassified $75 lockout fee is in no document', () => {
+    const { g, text } = allDocs([{ ...emptyFee('lock'), name: 'Lockout fee', amount: 75 }], { location: 'other_il' });
+    expect(text).not.toContain('$75');
+    expect(text).not.toContain('Lockout');
+    expect(firstPageIssues({ groups: g, utilities, options: opts }).join(' ')).toContain('Lockout fee');
+  });
+
+  it('a Chicago late fee over the limit ($100 at $1,200 rent) is in no document', () => {
+    const late = { ...emptyFee('late'), name: 'Late fee', amount: 100, frequency: 'monthly' as const, purpose: 'deposit_movein_late', subPurpose: 'late', optional: false, onFirstPage: true, inListing: true };
+    const { g, text } = allDocs([late], { location: 'chicago', monthlyRent: 1200 });
+    expect(g.held).toHaveLength(1);
+    expect(text).not.toContain('$100');
+  });
+
+  it('a fee with no frequency is not filed as one-time', () => {
+    const { g, text } = allDocs([{ ...emptyFee('k'), name: 'Key fee', amount: 40, purpose: 'amenities', optional: false, onFirstPage: true, inListing: true }], { location: 'other_il' });
+    expect(g.nonOptional).toHaveLength(0);
+    expect(text).not.toContain('One-time non-optional fees');
+    expect(text).not.toContain('$40');
+  });
+
+  it('a fee with "optional" unanswered is held, not listed as non-optional', () => {
+    const { g } = allDocs([{ ...emptyFee('p'), name: 'Pet fee', amount: 35, frequency: 'monthly', purpose: 'amenities', onFirstPage: true, inListing: true }], { location: 'other_il' });
+    expect(g.nonOptional).toHaveLength(0);
+    expect(g.held[0]?.reason).toContain('optional');
+  });
+
+  it('two $40 application charges: section 5 is left open, not stated', () => {
+    const apps = ['a', 'b'].map((id) => ({ ...emptyFee(id), name: `Charge ${id}`, amount: 40, frequency: 'one_time' as const, purpose: 'application', subPurpose: 'app_fee' }));
+    const { g, text } = allDocs(apps, { location: 'other_il' });
+    expect(g.applicationFacts).toEqual({ kind: 'open', why: 'unresolved' });
+    expect(text).not.toContain('was $80');
+    expect(text).toContain('[State the rental application fee charged');
+  });
+
+  it('$80 charged for a $65 check: the addendum does not claim the exception', () => {
+    const app = { ...emptyFee('app'), name: 'Application fee', amount: 80, frequency: 'one_time' as const, purpose: 'application', subPurpose: 'app_fee', thirdPartyActualCost: 65, landlordPaidUpfront: true, billedWithin14DaysWithReceipt: true };
+    const { g, text } = allDocs([app], { location: 'other_il' });
+    expect(text).not.toContain('charge was for a third-party background check');
+    expect(addendumIssues({ groups: g, utilities, rs }).join(' ')).toContain('Section 5');
+  });
+
+  it('the exception is stated only when the check reports it met and the bill matches the receipt', () => {
+    const app = { ...emptyFee('app'), name: 'Application fee', amount: 65, frequency: 'one_time' as const, purpose: 'application', subPurpose: 'app_fee', thirdPartyActualCost: 65, landlordPaidUpfront: true, billedWithin14DaysWithReceipt: true };
+    const { g, text } = allDocs([app], { location: 'other_il' });
+    expect(g.applicationFacts).toEqual({ kind: 'exception', total: 65 });
+    expect(text).toContain('The $65 charge was for a third-party background check');
+  });
+
+  it('a $30 application charge with "not sure" is not written as charged', () => {
+    const { text } = allDocs([{ ...emptyFee('u'), name: 'Screening', amount: 30, frequency: 'one_time', purpose: 'application', subPurpose: 'app_unsure' }], { location: 'other_il' });
+    expect(text).not.toContain('was $30');
+  });
+
+  it('a prohibited application add-on is in no document', () => {
+    const { g, text } = allDocs([{ ...emptyFee('x'), name: 'Processing add-on', amount: 25, frequency: 'one_time', purpose: 'application', subPurpose: 'app_addon' }], { location: 'other_il' });
+    expect(g.applicationFacts).toEqual({ kind: 'open', why: 'prohibited' });
+    expect(text).not.toContain('$25');
+  });
+
+  it('the addendum says "no non-optional fees" only when the landlord confirmed it', () => {
+    const none = groupFees([], []);
+    expect(docToText(buildAddendum({ party, groups: none, utilities, rs }))).toContain('[List every non-optional fee here');
+    expect(docToText(buildAddendum({ party, groups: none, utilities, rs, noNonOptionalFees: true }))).toContain('There are no non-optional fees under this lease.');
+    // A confirmation does not cover fees still held back.
+    const held = groupFees([{ ...emptyFee('h'), name: 'Mystery fee', amount: 10 }], evaluateFees([{ ...emptyFee('h'), name: 'Mystery fee', amount: 10 }], { location: 'other_il' }, rs));
+    expect(docToText(buildAddendum({ party, groups: held, utilities, rs, noNonOptionalFees: true }))).not.toContain('There are no non-optional fees');
+  });
+
+  it('a list with only an application fee still shows open items', () => {
+    const only = [{ ...emptyFee('app'), name: 'Application fee', amount: 45, frequency: 'one_time' as const, purpose: 'application', subPurpose: 'app_fee' }];
+    const g = groupFees(only, evaluateFees(only, { location: 'other_il' }, rs));
+    expect(addendumIssues({ groups: g, utilities, rs }).join(' ')).toContain('Section 1 lists no non-optional fees');
+  });
+
+  it('states whether the section covers the lease instead of assuming it', () => {
+    const page = (scope: Parameters<typeof scopeSentence>[0]) => docToText(buildFirstPage({ party, groups, utilities, options: opts, rs, scope }));
+    expect(page('covered')).toContain('Required on the first page of the lease by 765 ILCS 705/35(b).');
+    for (const scope of ['exempt', 'not_yet_covered', 'boundary', 'unsure', null] as const) {
+      expect(page(scope), String(scope)).not.toContain('Required on the first page');
+    }
+    expect(page('exempt')).toContain('Prepared voluntarily');
+    expect(page('boundary')).toContain('as if the section applies');
+    expect(docToText(buildAddendum({ party, groups, utilities, rs, scope: 'not_yet_covered' }))).toContain('applies to leases entered into after');
+    expect(docToText(buildWordingPack({ groups, utilities, rs, scope: 'unsure' }))).toContain('has not been confirmed');
+  });
+
+  it('carries the delivery note with the first page, never on it, and never a DRAFT mark in Illinois', () => {
+    const policy = getFirstPagePolicy('il');
+    const doc = buildFirstPage({ party, groups, utilities, options: opts, rs, markDraft: policy.markDraft, deliveryNote: policy.deliveryNote });
+    expect(doc.deliveryNote).toContain('not been confirmed by the Attorney General or a court');
+    expect(docToText(doc)).not.toContain(policy.deliveryNote);
+    expect(doc.watermark).toBeNull();
+  });
+
+  it('never lets a prohibited fee into any document', () => {
+    const list = [
+      { ...emptyFee('r'), name: 'Lease renewal fee', amount: 100, frequency: 'one_time' as const, purpose: 'renewal', subPurpose: 'renewal' },
+      { ...emptyFee('w'), name: 'Walk-through fee', amount: 60, frequency: 'one_time' as const, purpose: 'maintenance', subPurpose: 'walkthrough' },
+    ];
+    const { text } = allDocs(list, { location: 'other_il' });
+    expect(text).not.toContain('$100');
+    expect(text).not.toContain('$60');
   });
 });

@@ -71,13 +71,22 @@ function load(slug: string): CheckerState | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<CheckerState>;
     const base = initialState(slug);
+    const leaseTiming = normalizeLeaseTiming(parsed.intake?.leaseTiming);
+    // An answer that no longer exists (the old "on or after") is cleared: go back to that question
+    // instead of showing a report that rests on it.
+    const timingCleared = leaseTiming === null && parsed.intake?.leaseTiming != null;
+    // One monthly rent for the site: an older first-page draft may hold the only one.
+    const rent = parsed.intake?.monthlyRent ?? parsed.party?.monthlyRent ?? null;
     return {
       ...base,
       ...parsed,
+      ...(timingCleared ? { step: 'intake' as const } : {}),
       intake: {
         ...base.intake,
         ...(parsed.intake ?? {}),
-        leaseTiming: normalizeLeaseTiming(parsed.intake?.leaseTiming),
+        leaseTiming,
+        monthlyRent: rent,
+        separateCharges: { ...(parsed.intake?.separateCharges ?? {}) },
       },
       utilities: { ...base.utilities, ...(parsed.utilities ?? {}) },
       party: { ...base.party, ...(parsed.party ?? {}) },

@@ -50,6 +50,8 @@ export function UnlockForm() {
     const order = fromRedirect ?? readPendingOrder();
     if (fromRedirect) window.history.replaceState(null, '', window.location.pathname);
     if (failed) {
+      // Stripe reported this redirect payment as failed: the stored attempt is over.
+      if (fromRedirect && readPendingOrder()?.orderId === fromRedirect.orderId) clearPendingOrder();
       setError('The payment was not completed. You have not been charged. You can try again from the checkout.');
     } else if (order) {
       setState('working');

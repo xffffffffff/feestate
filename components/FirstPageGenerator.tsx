@@ -4,6 +4,7 @@ import Link from 'next/link';
 import {
   buildFirstPage,
   firstPageIssues,
+  money,
   type FirstPageOptions,
   type PageOrder,
   type PartyInfo,
@@ -84,18 +85,29 @@ export function PartyFields({ value, onChange }: { value: PartyInfo; onChange: (
 // Example data, shown clearly marked while the visitor has no fee list of their own: ./docs/examples.ts
 
 export function FirstPageGenerator({ slug, policy }: { slug: string; policy: FirstPagePolicy }) {
-  const { rs, state, setState, loaded, groups } = useDocs(slug);
-  const { party, utilities, firstPage: options } = state;
+  const { rs, state, setState, loaded, groups, scope, party, rentConflict, setRent } = useDocs(slug);
+  const { utilities, firstPage: options } = state;
 
-  const setParty = (patch: Partial<PartyInfo>) => setState((s) => ({ ...s, party: { ...s.party, ...patch } }));
+  // The rent is shared with the fee check (it sets the local limits): writing it here writes both.
+  const setParty = (patch: Partial<PartyInfo>) => {
+    const { monthlyRent, ...rest } = patch;
+    if (monthlyRent !== undefined) setRent(monthlyRent);
+    if (Object.keys(rest).length) setState((s) => ({ ...s, party: { ...s.party, ...rest } }));
+  };
   const setUtilities = (patch: Partial<UtilitiesInfo>) => setState((s) => ({ ...s, utilities: { ...s.utilities, ...patch } }));
   const setOptions = (patch: Partial<FirstPageOptions>) => setState((s) => ({ ...s, firstPage: { ...s.firstPage, ...patch } }));
 
-  const doc = buildFirstPage({ party, groups, utilities, options, rs, markDraft: policy.markDraft });
+  const doc = buildFirstPage({ party, groups, utilities, options, rs, scope, markDraft: policy.markDraft, deliveryNote: policy.deliveryNote });
   const issues = firstPageIssues({ groups, utilities, options });
   // Nothing of the visitor's own to show yet: preview an example instead of an empty page.
-  const confirmedNone = groups.nonOptional.length === 0 && options.noNonOptionalFees;
-  const showExample = loaded && groups.nonOptional.length === 0 && groups.optional.length === 0 && !confirmedNone;
+  const confirmedNone = groups.nonOptional.length === 0 && groups.held.length === 0 && options.noNonOptionalFees;
+  const showExample =
+    loaded && groups.nonOptional.length === 0 && groups.optional.length === 0 && groups.held.length === 0 && !confirmedNone;
+  // Ways to bring an overlong page back onto one sheet, offered next to the warning.
+  const fixes = [
+    ...(options.includeOptional && groups.optional.length ? [{ label: 'Leave out the optional fees', run: () => setOptions({ includeOptional: false }) }] : []),
+    ...(options.includeAck ? [{ label: 'Leave out the signature lines', run: () => setOptions({ includeAck: false }) }] : []),
+  ];
   const exampleDoc = buildFirstPage({
     party: EXAMPLE_PARTY,
     groups: EXAMPLE_GROUPS,
@@ -116,6 +128,13 @@ export function FirstPageGenerator({ slug, policy }: { slug: string; policy: Fir
 
         {!loaded ? (
           <p className="muted">Looking for a saved fee list…</p>
+        ) : groups.nonOptional.length === 0 && groups.held.length > 0 ? (
+          <p>
+            None of your non-optional fees is ready for this page yet. The fee check has not settled{' '}
+            {groups.held.length === 1 ? 'one fee' : `${groups.held.length} fees`} (listed below), so{' '}
+            {groups.held.length === 1 ? 'it is' : 'they are'} left out until you settle {groups.held.length === 1 ? 'it' : 'them'}.{' '}
+            <Link href={`/${slug}/#checker`}>Open the fee checker</Link>.
+          </p>
         ) : groups.nonOptional.length === 0 ? (
           <>
             <p>
@@ -137,7 +156,8 @@ export function FirstPageGenerator({ slug, policy }: { slug: string; policy: Fir
           </>
         ) : (
           <p className="muted">
-            Built from the {groups.nonOptional.length} non-optional {groups.nonOptional.length === 1 ? 'fee' : 'fees'} in your fee check.{' '}
+            Built from the {groups.nonOptional.length} non-optional {groups.nonOptional.length === 1 ? 'fee' : 'fees'} in your fee check
+            {groups.held.length ? `; ${groups.held.length} more ${groups.held.length === 1 ? 'is' : 'are'} left out until settled (listed below)` : ''}.{' '}
             <Link href={`/${slug}/#checker`}>Edit the list</Link>.
           </p>
         )}
@@ -150,6 +170,21 @@ export function FirstPageGenerator({ slug, policy }: { slug: string; policy: Fir
         ) : null}
 
         <h3>Parties and premises</h3>
+        {rentConflict ? (
+          <div className="panel warn" role="status">
+            <strong>Two different monthly rents</strong>
+            Your fee check uses {money(rentConflict.checker)} and this page had {money(rentConflict.draft)}. The rent sets the
+            local late fee and deposit limits, so the site uses one. Which is right?
+            <div className="btn-row" style={{ marginTop: 8 }}>
+              <button type="button" className="btn secondary small" onClick={() => setRent(rentConflict.checker)}>
+                {money(rentConflict.checker)}
+              </button>
+              <button type="button" className="btn secondary small" onClick={() => setRent(rentConflict.draft)}>
+                {money(rentConflict.draft)}
+              </button>
+            </div>
+          </div>
+        ) : null}
         <PartyFields value={party} onChange={setParty} />
 
         <UtilitiesFields value={utilities} onChange={setUtilities} />
@@ -216,6 +251,7 @@ export function FirstPageGenerator({ slug, policy }: { slug: string; policy: Fir
           </div>
         )}
 
+        {!showExample ? <p className="hint" style={{ margin: '0 0 8px' }}>{policy.deliveryNote}</p> : null}
         <div className="btn-row">
           <button
             type="button"
@@ -248,7 +284,7 @@ export function FirstPageGenerator({ slug, policy }: { slug: string; policy: Fir
         </p>
       ) : null}
       <div style={{ marginTop: showExample ? 8 : 20 }} className={showExample ? 'no-print' : undefined}>
-        <DocPreview doc={showExample ? exampleDoc : doc} />
+        <DocPreview doc={showExample ? exampleDoc : doc} fixes={showExample ? undefined : fixes} />
       </div>
     </div>
   );

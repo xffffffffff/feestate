@@ -1,7 +1,7 @@
 import { assessApplicability } from './applicability';
 import { evaluateFees } from './evaluate';
 import { frequencyLabel, STATUS_LABEL } from './format';
-import { emptyFee, emptyIntake, STATUS_ORDER } from './types';
+import { contextOf, emptyFee, emptyIntake, STATUS_ORDER } from './types';
 import type { Applicability, ApplicabilityOutcome, FeeInput, FeeResult, Intake, Ruleset, Status } from './types';
 
 // Portfolio (multi-property) data. Lives in the browser only; "sync" is an exported
@@ -64,7 +64,7 @@ export interface PropertySummary {
 }
 
 export function summarizeProperty(p: PropertyRecord, rs: Ruleset): PropertySummary {
-  const results = evaluateFees(p.fees, { location: p.intake.location, monthlyRent: p.intake.monthlyRent }, rs);
+  const results = evaluateFees(p.fees, contextOf(p.intake), rs);
   const applicability = assessApplicability(p.intake, rs);
   const inScope = ['covered', 'boundary', 'unsure'].includes(applicability.outcome);
   const counts: Record<Status, number> = { prohibited: 0, conditional: 0, disclose: 0, unknown: 0, clear: 0 };
@@ -317,6 +317,7 @@ export function parseProject(text: string, state: string, newId: () => string): 
         sixOrFewerUnits: tri(intake.sixOrFewerUnits),
         leaseTiming: oneOf(intake.leaseTiming, ['after', 'on_effective_date', 'before', 'unsure'] as const),
         monthlyRent: num((intake as { monthlyRent?: unknown }).monthlyRent),
+        localCoverage: oneOf((intake as { localCoverage?: unknown }).localCoverage, ['covered', 'excluded'] as const),
       },
       fees,
       todos,

@@ -78,8 +78,10 @@ export function PortfolioTool({ slug }: { slug: string }) {
 
   const site = useSiteConfig();
 
-  // Held back until the admin console switches Portfolio on (runtime, no rebuild needed).
-  if (site.loaded && !site.portfolioVisible) {
+  // A buyer keeps the workspace whatever the console shows: their access is checked first.
+  if (!entitlementLoaded) return <p className="muted">Checking access…</p>;
+  // Held back from everyone else until the admin console switches Portfolio on (runtime, no rebuild needed).
+  if (!unlocked && site.loaded && !site.portfolioVisible) {
     return (
       <div id="tool" className="card">
         <h2>Portfolio is not available yet</h2>
@@ -100,8 +102,7 @@ export function PortfolioTool({ slug }: { slug: string }) {
       </div>
     );
   }
-  if (!site.loaded) return <p className="muted">Loading…</p>;
-  if (!entitlementLoaded) return <p className="muted">Checking access…</p>;
+  if (!unlocked && !site.loaded) return <p className="muted">Loading…</p>;
   if (!unlocked) {
     return (
       <div id="tool">

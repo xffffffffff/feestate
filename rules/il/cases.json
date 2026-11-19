@@ -743,6 +743,7 @@
    "fee": {
     "name": "Lease renewal fee",
     "amount": 100,
+    "frequency": "one_time",
     "purpose": "amenities",
     "optional": false,
     "onFirstPage": true,
@@ -751,6 +752,69 @@
    },
    "expect": {
     "status": "clear"
+   }
+  },
+  {
+   "id": "disclosure-missing-amount-and-frequency",
+   "group": "missing-facts",
+   "location": "other_il",
+   "note": "Both disclosures answered yes, but no amount and no frequency: no pass and no copy-ready line with placeholders.",
+   "fee": {
+    "name": "Parking",
+    "purpose": "amenities",
+    "optional": false,
+    "onFirstPage": true,
+    "inListing": true
+   },
+   "expect": {
+    "status": "unknown",
+    "flags": [
+     "amount_missing",
+     "frequency_missing"
+    ],
+    "headlineIncludes": "Enter the amount and how often"
+   }
+  },
+  {
+   "id": "disclosure-missing-frequency",
+   "group": "missing-facts",
+   "location": "other_il",
+   "fee": {
+    "name": "Pet fee",
+    "amount": 35,
+    "purpose": "amenities",
+    "optional": false,
+    "onFirstPage": true,
+    "inListing": true
+   },
+   "expect": {
+    "status": "unknown",
+    "flags": [
+     "frequency_missing"
+    ]
+   }
+  },
+  {
+   "id": "late-over-chicago-limit-missing-frequency",
+   "group": "missing-facts",
+   "location": "chicago",
+   "rent": 1200,
+   "note": "Already over the local limit: the over-limit result stands and the missing frequency is added.",
+   "fee": {
+    "name": "Late fee",
+    "amount": 100,
+    "purpose": "deposit_movein_late",
+    "subPurpose": "late",
+    "optional": false,
+    "onFirstPage": true,
+    "inListing": true
+   },
+   "expect": {
+    "status": "conditional",
+    "flags": [
+     "local_limit_exceeded",
+     "frequency_missing"
+    ]
    }
   },
   {
@@ -1130,6 +1194,362 @@
    "expect": {
     "timing": "after",
     "boundary": false
+   }
+  }
+ ],
+ "groups": [
+  {
+   "id": "group-application-40-40",
+   "location": "other_il",
+   "note": "Each within the $50 cap, together $80 for one application.",
+   "fees": [
+    {
+     "id": "a1",
+     "name": "Application fee",
+     "amount": 40,
+     "frequency": "one_time",
+     "purpose": "application",
+     "subPurpose": "app_fee"
+    },
+    {
+     "id": "a2",
+     "name": "Screening fee",
+     "amount": 40,
+     "frequency": "one_time",
+     "purpose": "application",
+     "subPurpose": "app_fee"
+    }
+   ],
+   "expect": {
+    "a1": "conditional",
+    "a2": "conditional"
+   },
+   "flags": [
+    "group_total_over"
+   ]
+  },
+  {
+   "id": "group-application-20-30-at-cap",
+   "location": "other_il",
+   "note": "Exactly $50 together: within the cap.",
+   "fees": [
+    {
+     "id": "a1",
+     "name": "Application fee",
+     "amount": 20,
+     "frequency": "one_time",
+     "purpose": "application",
+     "subPurpose": "app_fee"
+    },
+    {
+     "id": "a2",
+     "name": "Background check",
+     "amount": 30,
+     "frequency": "one_time",
+     "purpose": "application",
+     "subPurpose": "app_fee"
+    }
+   ],
+   "expect": {
+    "a1": "clear",
+    "a2": "clear"
+   }
+  },
+  {
+   "id": "group-application-separate-confirmed",
+   "location": "other_il",
+   "note": "Confirmed never charged for the same application: each checked on its own.",
+   "separate": {
+    "application": "a1:40|a2:40"
+   },
+   "fees": [
+    {
+     "id": "a1",
+     "name": "Application fee",
+     "amount": 40,
+     "frequency": "one_time",
+     "purpose": "application",
+     "subPurpose": "app_fee"
+    },
+    {
+     "id": "a2",
+     "name": "Screening fee",
+     "amount": 40,
+     "frequency": "one_time",
+     "purpose": "application",
+     "subPurpose": "app_fee"
+    }
+   ],
+   "expect": {
+    "a1": "clear",
+    "a2": "clear"
+   }
+  },
+  {
+   "id": "group-application-separate-stale",
+   "location": "other_il",
+   "note": "Confirmation given for other amounts no longer counts.",
+   "separate": {
+    "application": "a1:40|a2:30"
+   },
+   "fees": [
+    {
+     "id": "a1",
+     "name": "Application fee",
+     "amount": 40,
+     "frequency": "one_time",
+     "purpose": "application",
+     "subPurpose": "app_fee"
+    },
+    {
+     "id": "a2",
+     "name": "Screening fee",
+     "amount": 40,
+     "frequency": "one_time",
+     "purpose": "application",
+     "subPurpose": "app_fee"
+    }
+   ],
+   "expect": {
+    "a1": "conditional",
+    "a2": "conditional"
+   }
+  },
+  {
+   "id": "group-application-prohibited-stays",
+   "location": "other_il",
+   "note": "A prohibited add-on is never softened by the group check.",
+   "fees": [
+    {
+     "id": "a1",
+     "name": "Application fee",
+     "amount": 45,
+     "frequency": "one_time",
+     "purpose": "application",
+     "subPurpose": "app_fee"
+    },
+    {
+     "id": "a2",
+     "name": "Background check",
+     "amount": 60,
+     "frequency": "one_time",
+     "purpose": "application",
+     "subPurpose": "app_fee",
+     "thirdPartyActualCost": 40
+    }
+   ],
+   "expect": {
+    "a1": "conditional",
+    "a2": "prohibited"
+   }
+  },
+  {
+   "id": "group-chicago-late-30-30",
+   "location": "chicago",
+   "rent": 1000,
+   "note": "Chicago limit at $1,000 rent is $35 a month; two $30 late fees are $60.",
+   "fees": [
+    {
+     "id": "l1",
+     "name": "Late fee",
+     "amount": 30,
+     "frequency": "per_occurrence",
+     "purpose": "deposit_movein_late",
+     "subPurpose": "late",
+     "optional": false,
+     "onFirstPage": true,
+     "inListing": true
+    },
+    {
+     "id": "l2",
+     "name": "Additional late fee",
+     "amount": 30,
+     "frequency": "per_occurrence",
+     "purpose": "deposit_movein_late",
+     "subPurpose": "late",
+     "optional": false,
+     "onFirstPage": true,
+     "inListing": true
+    }
+   ],
+   "expect": {
+    "l1": "conditional",
+    "l2": "conditional"
+   },
+   "flags": [
+    "group_total_over"
+   ]
+  },
+  {
+   "id": "group-chicago-late-within",
+   "location": "chicago",
+   "rent": 1000,
+   "fees": [
+    {
+     "id": "l1",
+     "name": "Late fee",
+     "amount": 20,
+     "frequency": "per_occurrence",
+     "purpose": "deposit_movein_late",
+     "subPurpose": "late",
+     "optional": false,
+     "onFirstPage": true,
+     "inListing": true
+    },
+    {
+     "id": "l2",
+     "name": "Additional late fee",
+     "amount": 15,
+     "frequency": "per_occurrence",
+     "purpose": "deposit_movein_late",
+     "subPurpose": "late",
+     "optional": false,
+     "onFirstPage": true,
+     "inListing": true
+    }
+   ],
+   "expect": {
+    "l1": "clear",
+    "l2": "clear"
+   }
+  },
+  {
+   "id": "group-other-il-late-no-state-cap",
+   "location": "other_il",
+   "note": "No statewide late fee limit: late fees are not added up outside Chicago and Cook County.",
+   "fees": [
+    {
+     "id": "l1",
+     "name": "Late fee",
+     "amount": 30,
+     "frequency": "per_occurrence",
+     "purpose": "deposit_movein_late",
+     "subPurpose": "late",
+     "optional": false,
+     "onFirstPage": true,
+     "inListing": true
+    },
+    {
+     "id": "l2",
+     "name": "Additional late fee",
+     "amount": 30,
+     "frequency": "per_occurrence",
+     "purpose": "deposit_movein_late",
+     "subPurpose": "late",
+     "optional": false,
+     "onFirstPage": true,
+     "inListing": true
+    }
+   ],
+   "expect": {
+    "l1": "clear",
+    "l2": "clear"
+   }
+  },
+  {
+   "id": "group-cook-deposit-over",
+   "location": "cook",
+   "rent": 1000,
+   "note": "Cook County: at most 1.5 months' rent ($1,500) in deposits, whatever they are called.",
+   "fees": [
+    {
+     "id": "d1",
+     "name": "Security deposit",
+     "amount": 1000,
+     "frequency": "one_time",
+     "purpose": "deposit_movein_late",
+     "subPurpose": "deposit",
+     "optional": false,
+     "onFirstPage": true,
+     "inListing": true
+    },
+    {
+     "id": "d2",
+     "name": "Pet deposit",
+     "amount": 600,
+     "frequency": "one_time",
+     "purpose": "deposit_movein_late",
+     "subPurpose": "deposit",
+     "optional": false,
+     "onFirstPage": true,
+     "inListing": true
+    }
+   ],
+   "expect": {
+    "d1": "conditional",
+    "d2": "conditional"
+   },
+   "flags": [
+    "group_total_over"
+   ]
+  },
+  {
+   "id": "group-cook-deposit-excluded-unit",
+   "location": "cook",
+   "rent": 1000,
+   "localCoverage": "excluded",
+   "note": "The landlord says the RTLO does not cover the unit: no local cap, the state result alone.",
+   "fees": [
+    {
+     "id": "d1",
+     "name": "Security deposit",
+     "amount": 1000,
+     "frequency": "one_time",
+     "purpose": "deposit_movein_late",
+     "subPurpose": "deposit",
+     "optional": false,
+     "onFirstPage": true,
+     "inListing": true
+    },
+    {
+     "id": "d2",
+     "name": "Pet deposit",
+     "amount": 600,
+     "frequency": "one_time",
+     "purpose": "deposit_movein_late",
+     "subPurpose": "deposit",
+     "optional": false,
+     "onFirstPage": true,
+     "inListing": true
+    }
+   ],
+   "expect": {
+    "d1": "clear",
+    "d2": "clear"
+   }
+  },
+  {
+   "id": "group-chicago-late-1500-limit-60",
+   "location": "chicago",
+   "rent": 1500,
+   "note": "At $1,500 rent the Chicago limit is $60 a month: $40 + $25 is over it.",
+   "fees": [
+    {
+     "id": "l1",
+     "name": "Late fee",
+     "amount": 40,
+     "frequency": "per_occurrence",
+     "purpose": "deposit_movein_late",
+     "subPurpose": "late",
+     "optional": false,
+     "onFirstPage": true,
+     "inListing": true
+    },
+    {
+     "id": "l2",
+     "name": "Additional late fee",
+     "amount": 25,
+     "frequency": "per_occurrence",
+     "purpose": "deposit_movein_late",
+     "subPurpose": "late",
+     "optional": false,
+     "onFirstPage": true,
+     "inListing": true
+    }
+   ],
+   "expect": {
+    "l1": "conditional",
+    "l2": "conditional"
    }
   }
  ]

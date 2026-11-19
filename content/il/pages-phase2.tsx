@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { PackTool } from '@/components/PackTool';
+import { RestoreLink } from '@/components/RestoreLink';
 import { PortfolioTool } from '@/components/PortfolioTool';
 import { BuyLink } from '@/components/CheckoutHost';
 import { IL_ITEM_DETAIL } from './items-detail';
@@ -511,7 +512,7 @@ export const packPage: ContentPage = {
       <p>
         You pay once on our <BuyLink product="pack">checkout</BuyLink>; card details go
         straight to our payment processor. This browser is unlocked the moment you pay. On another
-        browser or device, open <Link href="/unlock/">Restore a purchase</Link>, enter the email you
+        browser or device, open <RestoreLink>Restore a purchase</RestoreLink>, enter the email you
         paid with, and use the one-time link we send. Your fee list is not sent with the purchase and
         stays in your browser.
       </p>

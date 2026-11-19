@@ -1,14 +1,26 @@
 'use client';
 
 import Link from 'next/link';
-import type { Stripe, StripeElements } from '@stripe/stripe-js';
+import { RestoreLink } from '@/components/RestoreLink';
+import type { Stripe, StripeElements, StripeExpressCheckoutElementConfirmEvent } from '@stripe/stripe-js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { track } from '@/lib/analytics';
 import { saveGrant } from '@/lib/entitlements';
-import { ApiError, completeCheckout, createIntent, getConfig, NetworkError, type Paid, type ServerConfig } from '@/lib/payments';
+import {
+  ApiError,
+  checkOrder,
+  completeCheckout,
+  createIntent,
+  getConfig,
+  intentIdOf,
+  NetworkError,
+  type Intent,
+  type Paid,
+  type ServerConfig,
+} from '@/lib/payments';
 import { isEmail } from '@/lib/license';
 import { clearPendingOrder, readPendingOrder, rememberPendingOrder, type PendingOrder } from '@/lib/pendingOrder';
-import { PRODUCTS, STATES, STRIPE_PUBLISHABLE_KEY, SUPPORT_EMAIL, type ProductId } from '@/lib/site';
+import { PRODUCTS, SELLER_NAME, STATES, STRIPE_PUBLISHABLE_KEY, SUPPORT_EMAIL, type ProductId } from '@/lib/site';
 import { priceOf, siteConfigNow } from '@/lib/siteConfig';
 import { ExpressSkeleton, PaymentSkeleton, StripeSlot, type SlotState } from './StripeSlot';
 
@@ -29,8 +41,15 @@ const endsAtText = (iso: string) =>
 
 const FONT = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 
-/** 'unlocking': the payment went through but the purchase is not unlocked yet. Never pay again from here. */
-type Phase = 'idle' | 'paying' | 'unlocking' | 'done';
+/**
+ * 'unlocking': the payment went through but the purchase is not unlocked yet. Never pay again from here.
+ * 'checking': the outcome of a payment is not known (lost connection, unanswered check). The pay
+ * buttons stay off until the order has been checked: it may well be paid.
+ */
+type Phase = 'idle' | 'paying' | 'checking' | 'unlocking' | 'done';
+
+/** Stripe errors that are Stripe's own final answer for this attempt: the card or details were refused. */
+const DECLINED = new Set(['card_error', 'validation_error']);
 
 /**
  * The payment sheet, shown as a dialog over the page the visitor is on (see CheckoutHost).
@@ -48,9 +67,16 @@ export function Checkout({ initialProduct, onClose }: { initialProduct: ProductI
   const [paidEmail, setPaidEmail] = useState('');
   /** A payment that went through and still has to be turned into an unlock. */
   const [charged, setCharged] = useState<PendingOrder | null>(null);
-  /** A payment from an earlier visit in this browser that was never finished. */
-  const [earlierOrder, setEarlierOrder] = useState(false);
-  useEffect(() => setEarlierOrder(readPendingOrder() !== null), []);
+  /**
+   * An order from an earlier attempt in this browser whose outcome is not known. While it is
+   * unresolved the pay buttons stay off: it is checked first (automatically, and on request).
+   */
+  const [earlierOrder, setEarlierOrder] = useState<PendingOrder | null>(null);
+  const [earlierState, setEarlierState] = useState<'checking' | 'unknown' | null>(null);
+  /** The order of this sheet's last attempt, reused for a retry with the same product and email. */
+  const intentRef = useRef<{ product: ProductId; email: string; intent: Intent } | null>(null);
+  /** The order whose outcome is being checked in this sheet (phase 'checking'). */
+  const [unknownOrder, setUnknownOrder] = useState<PendingOrder | null>(null);
   /** Express buttons: 'empty' when Stripe has none for this buyer (or they failed to load). */
   const [expressState, setExpressState] = useState<SlotState>('loading');
   /** The payment form: 'failed' when Stripe could not load it. */
@@ -111,12 +137,15 @@ export function Checkout({ initialProduct, onClose }: { initialProduct: ProductI
     [config, shownBefore],
   );
   const amount = amountOf(product);
-  const live = Boolean(STRIPE_PUBLISHABLE_KEY) && configState === 'ok' && config?.paymentsEnabled === true;
+  // The product asked for stays the product: if it is not on sale, nothing is charged and the
+  // buyer chooses another one themselves (never switched behind their back).
+  const unavailable = config !== null && !config.products.some((p) => p.id === product);
+  const live = Boolean(STRIPE_PUBLISHABLE_KEY) && configState === 'ok' && config?.paymentsEnabled === true && !unavailable;
   // While the server has not answered yet, the payment area already holds its placeholders,
   // so the sheet keeps its height when Stripe starts loading.
   const showSlots = live || (Boolean(STRIPE_PUBLISHABLE_KEY) && configState === 'loading');
 
-  const payRef = useRef<(emailFromWallet?: string) => Promise<void>>(async () => {});
+  const payRef = useRef<(emailFromWallet?: string, wallet?: StripeExpressCheckoutElementConfirmEvent) => Promise<void>>(async () => {});
 
   // Which payment methods appear is decided entirely by Stripe: the Express Checkout Element
   // shows the wallets this buyer's device supports, and the Payment Element shows the methods
@@ -179,7 +208,16 @@ export function Checkout({ initialProduct, onClose }: { initialProduct: ProductI
       // No buttons for this buyer: the placeholder eases shut instead of leaving a gap.
       express.on('ready', (e) => !cancelled && setExpressState(e.availablePaymentMethods ? 'ready' : 'empty'));
       express.on('loaderror', () => !cancelled && setExpressState('empty'));
-      express.on('confirm', (e) => void payRef.current(e.billingDetails?.email));
+      // The wallet sheet shows the same product and amount as this page, and opens only while
+      // nothing else is pending (an earlier order being checked, a payment in progress).
+      express.on('click', (e) => {
+        if (!clickRef.current.ok) {
+          e.reject();
+          return;
+        }
+        e.resolve({ lineItems: [{ name: clickRef.current.name, amount: clickRef.current.amount }] });
+      });
+      express.on('confirm', (e) => void payRef.current(e.billingDetails?.email, e));
       express.mount(expressBox.current);
 
       const payment = elements.create('payment', {
@@ -209,24 +247,64 @@ export function Checkout({ initialProduct, onClose }: { initialProduct: ProductI
     elementsRef.current?.update({ amount });
   }, [amount]);
 
-  payRef.current = async (emailFromWallet?: string) => {
+  const currency = config?.products.find((p) => p.id === product)?.currency ?? 'usd';
+  // What the express button may show and charge right now (read by its click handler).
+  const clickRef = useRef({ ok: false, name: '', amount: 0 });
+  clickRef.current = { ok: phase === 'idle' && !earlierOrder && live, name: PRODUCTS[product].name, amount };
+
+  payRef.current = async (emailFromWallet?: string, wallet?: StripeExpressCheckoutElementConfirmEvent) => {
     const stripe = stripeRef.current;
     const elements = elementsRef.current;
-    if (!stripe || !elements || phase !== 'idle') return;
+    const stop = (message: string | null) => {
+      wallet?.paymentFailed({ reason: 'fail' });
+      setPhase('idle');
+      setError(message);
+    };
+    if (!stripe || !elements || phase !== 'idle' || earlierOrder) return stop(null);
     const mail = (email.trim() || emailFromWallet || '').trim();
     setError(null);
     if (!isEmail(mail)) {
-      setError('Enter your email address. It is how you get your receipt and how you restore the purchase on another device.');
+      stop('Enter your email address. It is how you get your receipt and how you restore the purchase on another device.');
       emailInput.current?.focus();
       return;
     }
+    // The quote the buyer agreed to: this product at the amount and currency shown in the sheet.
+    const agreed = { product, amount, currency };
     setPhase('paying');
-    let order: PendingOrder;
+
+    // Before anything is confirmed, nothing can have been charged.
+    let intent: Intent;
     try {
       const submitted = await elements.submit();
       if (submitted.error) throw new Error(submitted.error.message ?? 'Check the payment details and try again.');
+      const reuse = intentRef.current;
+      intent = reuse && reuse.product === product && reuse.email === mail.toLowerCase() ? reuse.intent : await createIntent(product, mail);
+      intentRef.current = { product, email: mail.toLowerCase(), intent };
+    } catch (e) {
+      stop(e instanceof Error ? e.message : 'Something went wrong before the payment was made. You have not been charged; try again.');
+      return;
+    }
+    if ((intent.product ?? product) !== agreed.product || intent.amount !== agreed.amount || intent.currency !== agreed.currency) {
+      // The price changed since the sheet opened (a promotion ended, say). Show the new quote and
+      // ask again: the order keeps that new price, so agreeing again reuses it.
+      setConfig((c) =>
+        c ? { ...c, products: c.products.map((p) => (p.id === product ? { ...p, amount: intent.amount, currency: intent.currency } : p)) } : c,
+      );
+      stop(
+        `The price is now ${usd(intent.amount, true)}${intent.currency !== 'usd' ? ` ${intent.currency.toUpperCase()}` : ''}, not ${usd(agreed.amount, true)}. Nothing was charged. Check the new total and pay again if you agree.`,
+      );
+      return;
+    }
 
-      const intent = await createIntent(product, mail);
+    const order: PendingOrder = { orderId: intent.orderId, paymentIntentId: intentIdOf(intent) };
+    // Kept before confirming, so a lost answer can never lead to a second payment.
+    if (!rememberPendingOrder(order)) {
+      stop('This browser would not let us keep a note of the order, so we stopped before taking a payment. Nothing was charged. Allow site storage, or try another browser.');
+      return;
+    }
+
+    let confirmed: { ok: true } | { ok: false; declined: boolean; message: string };
+    try {
       const result = await stripe.confirmPayment({
         elements,
         clientSecret: intent.clientSecret,
@@ -237,34 +315,82 @@ export function Checkout({ initialProduct, onClose }: { initialProduct: ProductI
         },
         redirect: 'if_required',
       });
-      if (result.error) throw new Error(result.error.message ?? 'The payment did not go through. You have not been charged.');
-      order = { orderId: intent.orderId, paymentIntentId: result.paymentIntent.id };
-    } catch (e) {
-      // Nothing was charged: the buyer can correct the details and pay.
-      setPhase('idle');
-      setError(e instanceof Error ? e.message : 'Something went wrong before the payment was made. You have not been charged; try again.');
-      return;
+      confirmed = result.error
+        ? { ok: false, declined: DECLINED.has(result.error.type), message: result.error.message ?? 'The payment did not go through.' }
+        : { ok: true };
+    } catch {
+      confirmed = { ok: false, declined: false, message: '' };
     }
 
-    // Paid. From here on the only thing left is the unlock, and it must never lead to a second payment.
-    rememberPendingOrder(order);
-    setCharged(order);
     setPaidEmail(mail);
-    await finishOrder(order);
+    if (confirmed.ok) {
+      // Paid. From here on the only thing left is the unlock, and it must never lead to a second payment.
+      setCharged(order);
+      await finishOrder(order);
+      return;
+    }
+    if (confirmed.declined) {
+      // Stripe's own answer: refused. The same order is reused for the next try.
+      clearPendingOrder();
+      stop(`${confirmed.message} You have not been charged.`);
+      return;
+    }
+    // Not known whether it went through: ask the server before anything else.
+    await settleUnknown(order);
   };
+
+  /** The outcome of a payment on `order` is not known: check it, never offer to pay again blindly. */
+  async function settleUnknown(order: PendingOrder) {
+    setPhase('checking');
+    setUnknownOrder(order);
+    setError(null);
+    const check = await checkOrder(order.orderId, order.paymentIntentId);
+    if (check.kind === 'paid' || check.kind === 'processing') {
+      setUnknownOrder(null);
+      setCharged(order);
+      if (check.kind === 'paid') return unlocked(check.paid);
+      return void finishOrder(order);
+    }
+    if (check.kind === 'not_charged' || check.kind === 'unfinished') {
+      // Nothing was charged on this order. A canceled order cannot be reused.
+      setUnknownOrder(null);
+      clearPendingOrder();
+      if (check.paymentStatus === 'canceled') intentRef.current = null;
+      setPhase('idle');
+      setError(
+        check.kind === 'unfinished'
+          ? 'The payment was not finished. Nothing was charged. You can try again.'
+          : 'The payment did not go through. Nothing was charged. You can try again.',
+      );
+      return;
+    }
+    if (check.kind === 'revoked' || check.kind === 'not_found') {
+      setUnknownOrder(null);
+      clearPendingOrder();
+      intentRef.current = null;
+      setPhase('idle');
+      setError('We could not find a payment for this order. Nothing to unlock here; you can try again.');
+      return;
+    }
+    // Still unknown: the order may be paid. Keep it, and keep the pay buttons off.
+    setError('We could not confirm whether your payment went through. Do not pay again yet: check again in a moment.');
+  }
+
+  function unlocked(done: Paid) {
+    saveGrant(done);
+    clearPendingOrder();
+    setEarlierOrder(null);
+    setCharged(null);
+    setPaid(done);
+    setPhase('done');
+    track('purchase_completed');
+  }
 
   async function finishOrder(order: PendingOrder) {
     setPhase('unlocking');
     setError(null);
     try {
-      const done = await completeCheckout(order.orderId, order.paymentIntentId);
-      saveGrant(done);
-      clearPendingOrder();
-      setEarlierOrder(false);
-      setCharged(null);
-      setPaid(done);
-      setPhase('done');
-      track('purchase_completed');
+      unlocked(await completeCheckout(order.orderId, order.paymentIntentId));
     } catch (e) {
       const why = e instanceof ApiError || e instanceof NetworkError || e instanceof Error ? ` (${e.message})` : '';
       setError(
@@ -275,10 +401,43 @@ export function Checkout({ initialProduct, onClose }: { initialProduct: ProductI
 
   // Plans offered: what the server has on sale (admin switches). Until it answers, the one asked for.
   const planIds: ProductId[] = config ? config.products.map((p) => p.id) : [product];
+
+  // An order left from an earlier attempt in this browser: check it before anything else.
+  async function checkEarlier(order: PendingOrder) {
+    setEarlierState('checking');
+    const check = await checkOrder(order.orderId, order.paymentIntentId);
+    if (check.kind === 'paid') {
+      setEarlierState(null);
+      return unlocked(check.paid);
+    }
+    if (check.kind === 'processing') {
+      setEarlierState(null);
+      setEarlierOrder(null);
+      setCharged(order);
+      return void finishOrder(order);
+    }
+    if (check.kind === 'unknown') return setEarlierState('unknown');
+    // Not charged, not found or no longer active: nothing to finish here.
+    clearPendingOrder();
+    setEarlierOrder(null);
+    setEarlierState(null);
+  }
   useEffect(() => {
-    if (config && planIds.length && !planIds.includes(product)) setProduct(planIds[0]!);
+    const earlier = readPendingOrder();
+    if (!earlier) return;
+    setEarlierOrder(earlier);
+    void checkEarlier(earlier);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [config]);
+  }, []);
+
+  // Counted once per sheet, when it can actually take a payment.
+  const payableSent = useRef(false);
+  useEffect(() => {
+    if (live && formReady && !payableSent.current) {
+      payableSent.current = true;
+      track('checkout_payable');
+    }
+  }, [live, formReady]);
   const info = PRODUCTS[product];
   // Regular price and any running promotion, as the server reports them (admin console settings).
   const serverProduct = config?.products.find((p) => p.id === product);
@@ -289,6 +448,8 @@ export function Checkout({ initialProduct, onClose }: { initialProduct: ProductI
   const notice =
     configState === 'loading'
       ? null
+      : unavailable
+        ? `${info.name} is not on sale right now, so nothing can be charged.${planIds.length ? ' You can choose another plan below.' : ''}`
       : !STRIPE_PUBLISHABLE_KEY || (configState === 'ok' && !config?.paymentsEnabled)
         ? 'Not on sale yet. Once payments are switched on, the payment methods available to you appear here.'
         : configState === 'unreachable'
@@ -351,7 +512,28 @@ export function Checkout({ initialProduct, onClose }: { initialProduct: ProductI
             />
           </div>
 
+          {/* Said once, above every way to pay (wallet buttons and the form alike): on a phone this
+              comes before the buttons, so nobody pays without having seen it. */}
+          {live ? (
+            <p className="co-consent">
+              {SELLER_NAME} · {info.name}, one-time {usd(amount, true)}
+              {currency !== 'usd' ? ` ${currency.toUpperCase()}` : ''}. By paying with any method on this page you agree to the{' '}
+              <Link href="/terms/">Terms of Sale</Link> and ask for access to start immediately; the purchase is then not refundable,
+              except as the Terms say. Access is linked to the email above.
+            </p>
+          ) : null}
+
           <h2 className="co-h">Pay with</h2>
+
+          {unavailable && planIds.length ? (
+            <div className="btn-row" style={{ marginBottom: 12 }}>
+              {planIds.map((id) => (
+                <button key={id} type="button" className="btn secondary small" onClick={() => setProduct(id)}>
+                  Choose {PRODUCTS[id].name} instead
+                </button>
+              ))}
+            </div>
+          ) : null}
 
           {notice ? (
             <p className="co-notice" role="status">
@@ -395,7 +577,26 @@ export function Checkout({ initialProduct, onClose }: { initialProduct: ProductI
 
         {/* ---------------- right: summary ---------------- */}
         <div className="co-right">
-          {phase === 'unlocking' && charged ? (
+          {phase === 'checking' && unknownOrder ? (
+            <div className="co-done">
+              <p className="co-product">Checking your payment</p>
+              <p className="co-amount">Checking payment status…</p>
+              <p className="co-note">
+                We did not get a clear answer from the payment step. Do not pay again: we are asking whether this payment went through.
+              </p>
+              {error ? (
+                <p className="co-error" role="alert">
+                  {error}
+                </p>
+              ) : null}
+              <button type="button" className="co-pay" disabled={!error} onClick={() => void settleUnknown(unknownOrder)}>
+                {error ? 'Check again' : 'Checking…'}
+              </button>
+              <p className="co-have">
+                <RestoreLink>Finish on the Restore a purchase page</RestoreLink>
+              </p>
+            </div>
+          ) : phase === 'unlocking' && charged ? (
             <div className="co-done">
               <p className="co-product">Payment received</p>
               <p className="co-amount">Finishing your purchase…</p>
@@ -411,7 +612,7 @@ export function Checkout({ initialProduct, onClose }: { initialProduct: ProductI
                 {error ? 'Try unlocking again' : 'Unlocking…'}
               </button>
               <p className="co-have">
-                <Link href="/unlock/">Finish on the Restore a purchase page</Link>
+                <RestoreLink>Finish on the Restore a purchase page</RestoreLink>
               </p>
               <div className="co-spacer" />
               <div className="co-terms" style={{ marginBottom: 0 }}>
@@ -449,7 +650,7 @@ export function Checkout({ initialProduct, onClose }: { initialProduct: ProductI
 
               <div className="co-terms" style={{ marginBottom: 0 }}>
                 <strong style={{ color: '#0f1419' }}>Using another browser or device later?</strong> Go to{' '}
-                <Link href="/unlock/">Restore a purchase</Link> there and enter <strong style={{ color: '#0f1419' }}>{paidEmail}</strong>.
+                <RestoreLink>Restore a purchase</RestoreLink> there and enter <strong style={{ color: '#0f1419' }}>{paidEmail}</strong>.
                 We email a one-time link that unlocks that browser. Your receipt goes to the same address.
               </div>
             </div>
@@ -494,10 +695,30 @@ export function Checkout({ initialProduct, onClose }: { initialProduct: ProductI
               <div className="co-spacer" />
 
               {earlierOrder ? (
-                <p className="co-notice" role="status">
-                  A payment made in this browser earlier has not been unlocked yet.{' '}
-                  <Link href="/unlock/">Finish it on the Restore a purchase page</Link> before paying again.
-                </p>
+                <div className="co-notice" role="status">
+                  {earlierState === 'unknown' ? (
+                    <>
+                      A payment started in this browser earlier could not be checked just now. It may have gone through.{' '}
+                      <button type="button" className="co-link" onClick={() => void checkEarlier(earlierOrder)}>
+                        Check it again
+                      </button>
+                      , <RestoreLink>finish it on the Restore a purchase page</RestoreLink>, or{' '}
+                      <button
+                        type="button"
+                        className="co-link"
+                        onClick={() => {
+                          setEarlierOrder(null);
+                          setEarlierState(null);
+                        }}
+                      >
+                        start a new payment anyway
+                      </button>
+                      .
+                    </>
+                  ) : (
+                    <>Checking a payment started in this browser earlier…</>
+                  )}
+                </div>
               ) : null}
 
               {error ? (
@@ -507,7 +728,8 @@ export function Checkout({ initialProduct, onClose }: { initialProduct: ProductI
               ) : null}
 
               <div className="co-terms">
-                By clicking “Agree &amp; Pay” below, I agree to the <Link href="/terms/">Terms of Sale</Link> and the{' '}
+                By paying with any method on this page, including “Agree &amp; Pay” below, I agree to the{' '}
+                <Link href="/terms/">Terms of Sale</Link> and the{' '}
                 <Link href="/privacy/">Privacy Policy</Link>, and to a one-time charge of {usd(amount, true)}. I ask for access to
                 start immediately and understand that the purchase is then not refundable, except as the Terms say. {info.name} is
                 general information for self-checking rental fees, not legal advice.
@@ -518,11 +740,16 @@ export function Checkout({ initialProduct, onClose }: { initialProduct: ProductI
                   </>
                 ) : null}
               </div>
-              <button type="button" className="co-pay" disabled={!live || !formReady || phase !== 'idle'} onClick={() => void payRef.current()}>
+              <button
+                type="button"
+                className="co-pay"
+                disabled={!live || !formReady || phase !== 'idle' || earlierOrder !== null}
+                onClick={() => void payRef.current()}
+              >
                 {phase === 'paying' ? 'Processing…' : `Agree & Pay ${usd(amount)}`}
               </button>
               <p className="co-have">
-                <Link href="/unlock/">Already bought? Restore a purchase</Link>
+                <RestoreLink>Already bought? Restore a purchase</RestoreLink>
               </p>
             </>
           )}

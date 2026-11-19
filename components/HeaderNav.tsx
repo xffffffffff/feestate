@@ -146,9 +146,10 @@ export function HeaderNav({
               </Link>
             ))}
             {guideColumns}
-            <Link className="hdr-menu-quiet" href={restoreHref} onClick={() => setOpen(null)}>
+            {/* A full page load: the restore page never runs analytics (components/RestoreLink.tsx). */}
+            <a className="hdr-menu-quiet" href={restoreHref} onClick={() => setOpen(null)}>
               Restore a purchase
-            </Link>
+            </a>
           </nav>
         </div>
       ) : null}

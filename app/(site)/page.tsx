@@ -14,7 +14,7 @@ import { IL_KEY_FACTS, localLimitsAt } from '@/content/il/facts';
 import { Cite } from '@/content/il/pages-law';
 import { IL_FAQS } from '@/content/il/pages-ref';
 import { sampleResult, shortCite } from '@/content/il/pages-sample';
-import { frequencyLabel, money, STATUS_LABEL } from '@/engine/format';
+import { frequencyLabel, longDate, money, STATUS_LABEL } from '@/engine/format';
 import { PACK_INCLUDES } from '@/lib/products';
 import { BRAND, PRODUCTS, SELLER_NAME } from '@/lib/site';
 import { jsonLd, shareMetadata, siteGraph } from '@/lib/structuredData';
@@ -101,6 +101,10 @@ export default function Home() {
           <div>
             <span className="eyebrow">For Illinois landlords</span>
             <h1>Check the fees in your next lease.</h1>
+            {/* The date the reader is here for, next to the button: same wording as the law pages. */}
+            <p className="home-date">
+              New fee rules for lease agreements entered into after {longDate(rs.meta.statute.effectiveDate)}.
+            </p>
             <p className="lede">
               Tell {BRAND} what each fee pays for and see the rule behind the result. The check is free,
               and your fee list stays in your browser.
