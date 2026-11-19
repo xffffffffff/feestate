@@ -72,7 +72,7 @@ bash deploy/tests/run.sh  # 部署脚本桩测试
 - 样式只有一个文件 `app/globals.css`，没有 CSS 框架。颜色用文件顶部的变量。
 - 页眉导航的数据在 `content/il/menu.ts`；新增指南页要加进去，否则 `tests/menu.test.ts` 会失败。
 - 新增页面要同时加进 `deploy/smoke.txt`。
-- 首页截图和录屏由 `scripts/capture-home-media.mjs` 生成（Playwright 驱动本机 Chrome，ffmpeg 转码；先按 `NEXT_PUBLIC_UNLOCK_ALL=0` 构建并请用户开预览，脚本不启动服务），文件在 `public/media/home/`，尺寸写进 `content/il/home-media.json`。检查器卡片、报告或文档模板改了要重跑，跑完恢复正常构建。素材只用虚构数据并标 Fictional example，不得拍到 Portfolio、支付界面或横幅。
+- 首页“怎么用”的演示是 HTML/CSS 动画（`components/CheckerDemo.tsx`，样式在 globals.css 的 “Checker demo” 一节），文字取自规则数据；检查器卡片样式大改时同步改它的外观。首页的费用附件截图由 `scripts/capture-home-media.mjs` 生成（Playwright 驱动本机 Chrome；先按 `NEXT_PUBLIC_UNLOCK_ALL=0` 构建并请用户开预览，脚本不启动服务），文件在 `public/media/home/`，尺寸写进 `content/il/home-media.json`。文档模板改了要重跑，跑完恢复正常构建。素材只用虚构数据并标 Fictional example，不得拍到 Portfolio、支付界面或横幅。
 - 法条引用用 `Cite`，链接规则在 `content/il/citations.ts`；结构化数据共用 `lib/structuredData.ts`。`/llms.txt` 由页面数据生成（`content/llms.ts`），不要手写法律结论。
 - `'use client'` 文件里导出的普通常量，服务端组件拿不到值。共享数据放非 client 模块（例：`lib/products.ts`）。
 - 生成的文档（第一页披露、附件、文案包、要点卡）共用 `engine/documents.ts` 的块模型，屏幕、打印、Word 三种输出都从它来。改内容改这里，不要分别改三处。

@@ -2,10 +2,12 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { DocBlocks } from '@/components/DocBlocks';
 import { AlertsLink } from '@/components/FormLinks';
-import { HomeDemo } from '@/components/HomeDemo';
+import { CheckerDemo, type CheckerDemoText } from '@/components/CheckerDemo';
 import { firstPageExcerpt } from '@/content/il/home-media';
-// Sizes of the screenshots and the demo, written by scripts/capture-home-media.mjs.
+// Sizes of the screenshots, written by scripts/capture-home-media.mjs.
 import media from '@/content/il/home-media.json';
+import { HEADLINE, STATUS_SHORT } from '@/engine';
+import { ilRuleset as rs } from '@/rules/il';
 import { Price, PromoNote } from '@/components/Price';
 import { SiteFooter, SiteHeader } from '@/components/SiteChrome';
 import { IL_KEY_FACTS, localLimitsAt } from '@/content/il/facts';
@@ -61,6 +63,28 @@ const PRINCIPLES = [
 ];
 
 const FAQ_IDS = ['late-fee-cap', 'move-in-fee', 'renewal-fee', 'exempt', 'reusable-screening-report'];
+
+/** The words in the animated demo, taken from the checker's own data so they match the tool. */
+function demoText(sample: ReturnType<typeof sampleResult>): CheckerDemoText {
+  const purposes = rs.purposes.slice(0, 5);
+  const renewal = rs.purposes.find((p) => p.id === sample.input.purpose)!;
+  const freq = frequencyLabel(sample.input.frequency);
+  return {
+    fee: sample.input.name,
+    amount: money(sample.input.amount ?? 0),
+    frequency: freq.charAt(0).toUpperCase() + freq.slice(1),
+    purposes: purposes.map((p) => p.label.replace(/\s*\(.*\)\s*$/, '')),
+    chosen: purposes.findIndex((p) => p.id === renewal.id),
+    question: renewal.question ?? 'What does this charge cover?',
+    options: renewal.options.map((o) => o.label),
+    before: { badge: STATUS_SHORT.unknown, headline: HEADLINE.unknown },
+    after: {
+      badge: STATUS_SHORT[sample.result.status],
+      headline: sample.result.headline,
+      cite: shortCite(sample.result.citations[0] ?? ''),
+    },
+  };
+}
 
 export default function Home() {
   const sample = sampleResult('illinois', 'renewal');
@@ -178,20 +202,13 @@ export default function Home() {
               </p>
             </div>
             <figure className="home-figure">
-              <HomeDemo
-                desktop={media.checkerDesktop}
-                mobile={media.checkerMobile}
-                alt="Fictional example. The checker asks what a $150 lease renewal fee pays for before it can classify the charge."
-                video={{
-                  ...media.demo,
-                  label:
-                    'Fictional example. Choosing what a $150 renewal fee pays for changes the result to Prohibited, and the report gives the next step and the statute section.',
-                }}
+              <CheckerDemo
+                text={demoText(sample)}
+                label="Fictional example. A cursor chooses what a $150 lease renewal fee pays for: Lease renewal or changes to the lease, then Renewing the lease. The result changes from Unclear to Prohibited, citing §35(c)(3)."
               />
               <figcaption>
                 Fictional example. The fee stays “Unclear” until you say what it pays for. Choose
-                “Renewing the lease” and it becomes “Prohibited”; the report then says what to do and
-                cites §35(c)(3).
+                “Renewing the lease” and it becomes “Prohibited”, with the section it comes from.
               </figcaption>
             </figure>
           </div>
