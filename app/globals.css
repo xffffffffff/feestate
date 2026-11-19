@@ -1934,16 +1934,9 @@ table.data th {
 }
 .co-panel {
   width: min(calc(100vw - 48px), max(48vw, 700px));
-  /* Placed as if the sheet were 760px tall (about its usual height once the payment form is
-     in) and centred, rather than centred on its actual height: when the payment form turns
-     out taller or shorter than its placeholder, the sheet grows or shrinks at the bottom and
-     its top edge stays where it is. */
-  --co-top: max(0px, calc((100dvh - 48px - 760px) / 2));
-  align-self: start;
-  margin-top: var(--co-top);
   /* --co-max is the tallest the sheet may get; the columns use it as their own cap so the
      sheet never grows past the window: the column that is too tall scrolls instead. */
-  --co-max: calc(100dvh - 48px - var(--co-top));
+  --co-max: calc(100dvh - 48px);
   max-height: var(--co-max);
   min-height: min(var(--co-max), 540px);
   background: #fff;
@@ -2135,11 +2128,13 @@ table.data th {
 
 /* Stripe element slots (components/StripeSlot.tsx). Until Stripe's element has finished
    appearing, a grey placeholder holds its room and the element sizes itself unseen underneath;
-   then the placeholder fades out over it while the slot's height eases once to the element's,
-   or eases shut when there is nothing to show. 240ms matches EASE_MS there. */
+   then the element is shown at once beneath the still-opaque placeholder, the placeholder fades
+   off the top of it, and the slot's height eases once to the element's (or eases shut when
+   there is nothing to show). Only the placeholder fades: fading both at once lets the column's
+   background show through half way, which reads as a flash. 240ms matches EASE_MS there. */
 .co-slot {
   container-type: inline-size; /* the placeholder follows the slot's width, as Stripe's form does */
-  transition: height 240ms ease;
+  transition: height 240ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 .co-slot:not([data-phase='done']),
 .co-slot[data-state='empty'] {
@@ -2151,9 +2146,6 @@ table.data th {
 .co-slot-stack {
   position: relative;
 }
-.co-slot-mount {
-  transition: opacity 240ms ease;
-}
 .co-slot:is([data-phase='loading'], [data-phase='waiting'], [data-state='empty']) .co-slot-mount {
   position: absolute;
   inset: 0 0 auto 0;
@@ -2163,7 +2155,8 @@ table.data th {
 .co-slot-skeleton {
   position: relative;
   z-index: 1;
-  transition: opacity 240ms ease;
+  background: #f2f2f2; /* the column's own colour (.co-left), so nothing shows through it */
+  transition: opacity 240ms ease-out;
 }
 .co-slot[data-phase='easing'] .co-slot-skeleton {
   opacity: 0;
@@ -2291,7 +2284,6 @@ table.data th {
 }
 @media (prefers-reduced-motion: reduce) {
   .co-slot,
-  .co-slot-mount,
   .co-slot-skeleton {
     transition: none;
   }
@@ -2474,7 +2466,6 @@ table.data th {
   .co-panel {
     width: 100vw;
     height: 100dvh;
-    margin-top: 0;
     max-height: none;
     min-height: 0;
     display: block;
