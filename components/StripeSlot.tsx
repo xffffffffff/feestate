@@ -1,6 +1,6 @@
 'use client';
 
-import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 
 /** 'loading': Stripe has not said yet. 'ready': the element is showing. 'empty': it has nothing to show. */
 export type SlotState = 'loading' | 'ready' | 'empty';
@@ -128,6 +128,36 @@ export function StripeSlot({
     return () => {
       window.clearTimeout(timer);
       follow?.disconnect();
+    };
+  }, [phase, state]);
+
+  // After the page has been hidden (another app or window in front), Chrome may stop drawing the
+  // frames nested inside Stripe's frame (the Google Pay and PayPal buttons) until Stripe's frame
+  // itself repaints: they show as an empty outline until the pointer passes over the Link button.
+  // Nothing in the page changes meanwhile. Making the frame 1px narrower for two frames makes
+  // Stripe repaint, which brings them back; too brief and too small to see. Found and checked
+  // in Chrome on macOS, 2026-11-19.
+  useEffect(() => {
+    const mount = body.current?.querySelector<HTMLElement>('.co-slot-mount');
+    if (phase !== 'done' || state !== 'ready' || !mount) return;
+    let frame = 0;
+    const repaint = () => {
+      if (document.visibilityState !== 'visible') return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        mount.style.paddingRight = '1px';
+        frame = requestAnimationFrame(() => {
+          frame = requestAnimationFrame(() => {
+            mount.style.paddingRight = '';
+          });
+        });
+      });
+    };
+    document.addEventListener('visibilitychange', repaint);
+    return () => {
+      document.removeEventListener('visibilitychange', repaint);
+      cancelAnimationFrame(frame);
+      mount.style.paddingRight = '';
     };
   }, [phase, state]);
 
