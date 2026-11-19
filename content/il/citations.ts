@@ -14,7 +14,7 @@ export function citationUrl(citation: string): string | null {
     return sources.find((s) => section && s.label.includes(`§ ${section}`))?.url ?? sources[0]?.url ?? null;
   }
   if (citation.startsWith('Cook County Code')) {
-    return rs.local?.layers.cook?.sources.find((s) => s.label.includes('full text'))?.url ?? null;
+    return rs.local?.layers.cook?.sources.find((s) => s.label.startsWith('Cook County Code of Ordinances'))?.url ?? null;
   }
   return null;
 }

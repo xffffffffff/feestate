@@ -12,7 +12,7 @@ describe('citations', () => {
     expect(citationUrl('765 ILCS 705/30')).toContain('076507050K30');
     expect(citationUrl('Chicago Municipal Code § 5-12-140(h)')).toContain('2639257');
     expect(citationUrl('Chicago Municipal Code § 5-12-080, § 5-12-081')).toContain('2639124');
-    expect(citationUrl('Cook County Code § 42-811')).toContain('cookcountyil.gov');
+    expect(citationUrl('Cook County Code § 42-111(a)')).toContain('library.municode.com/il/cook_county');
   });
 
   it('stay plain text when no official link is on file', () => {

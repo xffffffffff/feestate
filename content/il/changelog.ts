@@ -10,6 +10,17 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-11-19',
+    version: '2026-11-19.2',
+    changes: [
+      'Cook County RTLO citations now use the section numbers of the codified Cook County Code, chapter 42, article IV, §§ 42-101 to 42-116. The ordinance was enacted as §§ 42-801 to 42-816 (Ord. No. 20-3562), and the site used those numbers until now: for example, the late fee limit is § 42-104(f)(9) and the deposit cap § 42-111(a).',
+      'Cook County: the 48-hour return of all security deposits after a termination for fire or casualty is cited as § 42-106(f)(4). The site had cited subsection (E), taken from a draft of the ordinance; the enacted text puts it in subsection (f).',
+      'Cook County: the notice an excluded owner must give is now stated as the ordinance words it: in marketing materials, and prominently on application materials, before accepting any application, credit check or holding fee (§ 42-102(b)).',
+      'The link to the County’s PDF of the ordinance was replaced by the codified text in the Cook County Code of Ordinances. That PDF, although posted in June 2026, is a January 2021 draft of the ordinance, not the text as enacted and amended.',
+      'No result changed. The section numbers were checked with AI assistance against the enacted ordinance and a copy of the codified code; these changes were made after the attorney review of 2026-11-17 and have not been reviewed by an attorney.',
+    ],
+  },
+  {
+    date: '2026-11-19',
     version: '2026-11-19.1',
     changes: [
       'Totals: charges that are each within a limit are now checked together. All application charges in a list are added up against the $50 cap in (c)(1), and in Chicago and suburban Cook County late fees are added up against the monthly late fee limit and deposits against the Cook County deposit cap. A landlord who never charges them together can say so, and each is then checked on its own. Fees that are already prohibited or over a limit keep that result.',
@@ -144,6 +155,13 @@ export const REVIEW_STEPS: ReviewStep[] = [
     note: 'Changes are in version 2026-11-18.1. They were made after the attorney review above and have not been reviewed by an attorney.',
   },
   {
+    step: 'Cook County RTLO section numbers checked against the codified Cook County Code, AI-assisted',
+    state: 'done',
+    date: '2026-11-19',
+    by: 'ai',
+    note: 'Codified as Cook County Code ch. 42, art. IV, §§ 42-101 to 42-116 (enacted as §§ 42-801 to 42-816). Checked against the enacted ordinance and a copy of the codified code; the current online supplement could not be opened from here. Changes are in version 2026-11-19.2 and have not been reviewed by an attorney.',
+  },
+  {
     step: 'Review by an Illinois-licensed landlord-tenant attorney',
     state: 'pending',
     by: 'attorney_il',
@@ -166,7 +184,10 @@ const ATTORNEY_REVIEW_BY_PAGE: Record<string, { covered: string; changedSince?: 
     changedSince: 'which fees the documents list, section 5 of the addendum and the lines on whether the section applies changed on November 19, 2026, after that review',
   },
   'chicago-rlto': { covered: 'the Chicago items', changedSince: 'the deposit deadlines were updated after that review' },
-  'cook-county-rtlo': { covered: 'the Cook County items', changedSince: 'the deposit deadlines were updated after that review' },
+  'cook-county-rtlo': {
+    covered: 'the Cook County items',
+    changedSince: 'the section numbers were changed to those of the codified County Code, and the deposit deadlines were updated after that review',
+  },
 };
 
 /**

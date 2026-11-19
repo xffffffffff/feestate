@@ -274,7 +274,7 @@ export const cookPage: ContentPage = {
   group: 'local',
   title: 'Cook County RTLO and the 2027 Illinois Fee Law',
   description:
-    'How the Cook County RTLO adds to the 2027 Illinois fee law: the § 42-804(F)(9) late fee limit, the 1.5-month deposit cap, and itemized move-in fees.',
+    'How the Cook County RTLO adds to the 2027 Illinois fee law: the § 42-104(f)(9) late fee limit, the 1.5-month deposit cap, and itemized move-in fees.',
   h1: 'Suburban Cook County: the RTLO on top of the state fee law',
   lede: 'Outside Chicago, most Cook County rentals are covered by the county’s Residential Tenant and Landlord Ordinance as well as the state fee section. The RTLO caps late fees and deposits and sets conditions on move-in fees.',
   short: 'Cook County RTLO',

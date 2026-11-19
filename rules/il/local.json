@@ -1,5 +1,5 @@
 {
-  "version": "2026-11-19.1",
+  "version": "2026-11-19.2",
   "lastVerified": "2026-11-18",
   "layers": {
     "chicago": {
@@ -47,42 +47,42 @@
       "id": "cook-rtlo",
       "name": "the Cook County Residential Tenant and Landlord Ordinance (RTLO)",
       "shortName": "Cook County RTLO",
-      "citation": "Cook County RTLO §§ 42-801 to 42-816 (section numbers as enacted; the codified County Code may number them differently)",
-      "exclusion": "Owner-occupied buildings with six or fewer units are excluded by § 42-802(A)(6); single-family homes and single condo units are excluded only on the conditions in § 42-802(A)(7). An excluded landlord must tell applicants so before taking any fee (§ 42-802(B)), and the lockout rules still apply (§ 42-802(C)).",
-      "coverageNote": "For suburban Cook County this tool checks the RTLO late fee limit and deposit cap and lists the move-in fee steps. Other parts of the ordinance are not checked. The RTLO does not apply in a municipality that has its own qualifying ordinance (§ 42-801(D)) — Chicago, Evanston, Mount Prospect and Oak Park are known examples; check yours.",
+      "citation": "Cook County Code ch. 42, art. IV, §§ 42-101 to 42-116 (the RTLO; enacted as §§ 42-801 to 42-816, Ord. No. 20-3562)",
+      "exclusion": "Owner-occupied buildings with six or fewer units are excluded by § 42-102(a)(6); single-family homes and single condo units are excluded only on the conditions in § 42-102(a)(7). An excluded owner must say so in marketing materials, and prominently on application materials, before accepting any application, credit check or holding fee (§ 42-102(b)); the lockout rules still apply to those units (§ 42-102(c)).",
+      "coverageNote": "For suburban Cook County this tool checks the RTLO late fee limit and deposit cap and lists the move-in fee steps. Other parts of the ordinance are not checked. The RTLO does not apply in a municipality that has its own qualifying ordinance (§ 42-101(d)) — Chicago, Evanston, Mount Prospect and Oak Park are known examples; check yours.",
       "limits": {
         "late": {
           "kind": "late_formula",
-          "source": "Cook County Code § 42-804(F)(9)",
+          "source": "Cook County Code § 42-104(f)(9)",
           "base": 10,
           "threshold": 1000,
           "rate": 0.05
         },
         "deposit": {
           "kind": "months_cap",
-          "source": "Cook County Code § 42-811",
+          "source": "Cook County Code § 42-111(a)",
           "months": 1.5,
           "confirm": [
-            "The part of a deposit above one month's rent can be paid, at the tenant's choice, in up to six equal installments (§ 42-811(B)).",
-            "The deposit is returned within 30 days after the tenant moves out (§ 42-811(C)). Some terminations have shorter deadlines: after a termination for fire or casualty, all security deposits are returned within 48 hours (§ 42-806(E)(4)).",
-            "Damage deductions need an itemized statement, delivered or mailed to the tenant's last known address within 30 days, with the estimated or actual cost of each repair or replacement. Attach paid receipts for actual costs. If costs are estimated, provide paid receipts, or a certification of actual costs for work by the landlord's employees, within 30 days after the estimate was furnished (§ 42-811(C)(2))."
+            "The part of a deposit above one month's rent can be paid, at the tenant's choice, in up to six equal installments (§ 42-111(b)).",
+            "The deposit is returned within 30 days after the tenant moves out (§ 42-111(c)). Some terminations have shorter deadlines: after a termination for fire or casualty, all security deposits are returned within 48 hours (§ 42-106(f)(4)).",
+            "Damage deductions need an itemized statement, delivered or mailed to the tenant's last known address within 30 days, with the estimated or actual cost of each repair or replacement. Attach paid receipts for actual costs. If costs are estimated, provide paid receipts, or a certification of actual costs for work by the landlord's employees, within 30 days after the estimate was furnished (§ 42-111(c)(2))."
           ]
         },
         "move_in": {
           "kind": "actions",
-          "source": "Cook County Code § 42-803(A)(4), § 42-804(F)(12), § 42-805(B)(4)",
+          "source": "Cook County Code § 42-103(a)(4), § 42-104(f)(12), § 42-105(b)(4)",
           "actions": [
-            "Give the tenant an itemized list of the reasonable estimate of the costs that make up the move-in fee (§ 42-805(B)(4))."
+            "Give the tenant an itemized list of the reasonable estimate of the costs that make up the move-in fee (§ 42-105(b)(4))."
           ],
           "confirm": [
-            "The move-in fee is not more than the reasonable cost of the move-in expenses it covers, and does not include routine maintenance or upkeep (§ 42-804(F)(12), § 42-805(B)(4)).",
-            "The fee is not a security deposit under another name: the 1.5-month deposit cap cannot be avoided by relabelling (§ 42-811(A))."
+            "The move-in fee is not more than the reasonable cost of the move-in expenses it covers, and does not include routine maintenance or upkeep (§ 42-104(f)(12), § 42-105(b)(4)).",
+            "The fee is not a security deposit under another name: the 1.5-month deposit cap cannot be avoided by relabelling (§ 42-111(a))."
           ]
         }
       },
       "sources": [
         { "label": "Cook County — Residential Tenant Landlord Ordinance", "url": "https://www.cookcountyil.gov/rtlo" },
-        { "label": "Cook County RTLO, full text as published by the County (June 2026 PDF, file no. 20-3562)", "url": "https://www.cookcountyil.gov/sites/g/files/ywwepo161/files/documents/2026-06/Cook%20County%20RTLO%20Code%20Section%2020-3562_20260611.pdf" }
+        { "label": "Cook County Code of Ordinances, ch. 42, art. IV (the RTLO as codified, §§ 42-101 to 42-116; Municode)", "url": "https://library.municode.com/il/cook_county/codes/code_of_ordinances?nodeId=PTIGEOR_CH42HURE_ARTIVRETELAOR" }
       ]
     }
   }

@@ -910,7 +910,7 @@
    "group": "local",
    "location": "cook",
    "rent": 1500,
-   "note": "RTLO 42-804(F)(9): $10 + 5% x (1500-1000) = $35",
+   "note": "RTLO § 42-104(f)(9): $10 + 5% x (1500-1000) = $35",
    "fee": {
     "name": "Late fee",
     "amount": 50,
@@ -927,7 +927,7 @@
      "local_limit_exceeded"
     ],
     "citations": [
-     "Cook County Code § 42-804(F)(9)"
+     "Cook County Code § 42-104(f)(9)"
     ],
     "explanationIncludes": "$35 per month"
    }
@@ -953,7 +953,7 @@
      "local_limit_exceeded"
     ],
     "citations": [
-     "Cook County Code § 42-811"
+     "Cook County Code § 42-111(a)"
     ],
     "explanationIncludes": "$1,500"
    }
@@ -976,7 +976,7 @@
    "expect": {
     "status": "clear",
     "citations": [
-     "Cook County Code § 42-811"
+     "Cook County Code § 42-111(a)"
     ]
    }
   },

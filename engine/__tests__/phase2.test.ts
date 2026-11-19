@@ -324,7 +324,7 @@ describe('Word export', () => {
     expect(chi).toContain('§ 5-12-140(h)');
     expect(chi).toContain('At $1,500 rent: $60 per month.');
     const cook = docToText(buildLocalCard({ rs, location: 'cook', monthlyRent: 1000 })!);
-    expect(cook).toContain('§ 42-811');
+    expect(cook).toContain('§ 42-111');
     expect(cook).toContain('At $1,000 rent: $1,500.');
   });
 });
