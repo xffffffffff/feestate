@@ -62,6 +62,7 @@ bash deploy/tests/run.sh  # 部署脚本桩测试
 
 - 后台 `/admin/`（`app/admin/`、`components/admin/`），用 Astryx 组件库，**只在后台用**；网站页面不引入它。网站页面都在 `app/(site)/` 下，网站样式由 `app/(site)/layout.tsx` 加载，新页面放这里。
 - 接口契约 `docs/admin-api.md`，后端由 Codex 实现。登录只靠 Cloudflare Access，后端校验 JWT，不要加任何绕过开关。
+- 横幅另有构建时快照：`next.config.ts` 构建时读一次 `/api/config`，把当前横幅写进静态 HTML（`lib/buildBanner.ts`），首屏就有；浏览器加载后仍以 `/api/config` 为准。后台改了横幅要重新构建，静态页才同步。
 - 横幅、表单链接、物业版可见、在售商品是**运行时设置**（`lib/siteConfig.ts` 读 `/api/config`），不要再写成构建时常量。
 - 统计用 GTM（`components/Analytics.tsx`）。同意按地区：EEA、英国、瑞士默认 denied（无 Cookie），其他地区 analytics_storage granted（设 `_ga` Cookie），广告类一律 denied；隐私页写的是同一套，改其一必须同改另一。不得在 `/unlock/` 加载；事件不带任何用户输入。
 

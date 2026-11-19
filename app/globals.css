@@ -2125,12 +2125,122 @@ table.data th {
   height: 1px;
   background: #cfd4d9;
 }
-.co-loading {
-  color: #536471;
-  font-size: 0.92rem;
+
+/* Stripe element slots (components/StripeSlot.tsx). The element is mounted underneath a grey
+   placeholder; when Stripe says it is ready the two cross-fade and the slot's height eases from
+   one to the other, or eases shut when there is nothing to show. 240ms matches EASE_MS there. */
+.co-slot {
+  transition: height 240ms ease;
 }
-.co-payment[aria-busy='true'] {
-  min-height: 220px;
+.co-slot:not([data-settled]) {
+  overflow: hidden;
+}
+.co-slot-body {
+  display: flow-root; /* keeps the OR line's margins inside, so the measured height is the real one */
+}
+.co-slot-stack {
+  display: grid;
+  position: relative; /* the placeholder floats over the element here while it fades */
+}
+.co-slot-stack > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+  position: relative;
+}
+.co-slot-mount {
+  transition: opacity 240ms ease;
+}
+.co-slot[data-state='loading'] .co-slot-mount {
+  opacity: 0;
+  pointer-events: none;
+}
+.co-slot-skeleton {
+  z-index: 1;
+  align-self: start;
+  transition: opacity 240ms ease;
+}
+.co-slot:not([data-state='loading']) .co-slot-skeleton {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* placeholder shapes: grey only, never a payment method's name or logo */
+.co-skel {
+  display: block;
+  background: linear-gradient(90deg, #e6e8ea 25%, #f0f1f2 50%, #e6e8ea 75%) 0 0 / 300% 100%;
+  animation: co-skel-shimmer 1.6s ease-in-out infinite;
+}
+@keyframes co-skel-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+.co-skel-button {
+  height: 40px; /* buttonHeight in Checkout */
+  border-radius: 12px;
+}
+.co-skel-panel {
+  display: grid;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid #cfd9de;
+  border-radius: 12px;
+  background: #f7f7f7;
+}
+.co-skel-panel + .co-skel-panel {
+  margin-top: 12px;
+}
+.co-skel-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 24px;
+}
+.co-skel-icon {
+  width: 24px;
+  height: 16px;
+  border-radius: 4px;
+}
+.co-skel-text {
+  width: 30%;
+  height: 12px;
+  border-radius: 6px;
+}
+.co-skel-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.co-skel-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.co-skel-label {
+  width: 45%;
+  height: 10px;
+  margin: 4px 0 3px;
+  border-radius: 5px;
+}
+.co-skel-input {
+  height: 44px;
+  border-radius: 12px;
+  border: 1px solid #dfe3e6;
+  background: #fff;
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .co-slot,
+  .co-slot-mount,
+  .co-slot-skeleton {
+    transition: none;
+  }
+  .co-skel {
+    animation: none;
+  }
 }
 
 /* shown while payments are not connected: neutral blocks, no method names */

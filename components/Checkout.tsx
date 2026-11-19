@@ -9,6 +9,7 @@ import { ApiError, completeCheckout, createIntent, getConfig, NetworkError, type
 import { isEmail } from '@/lib/license';
 import { clearPendingOrder, readPendingOrder, rememberPendingOrder, type PendingOrder } from '@/lib/pendingOrder';
 import { PRODUCTS, STATES, STRIPE_PUBLISHABLE_KEY, SUPPORT_EMAIL, type ProductId } from '@/lib/site';
+import { ExpressSkeleton, PaymentSkeleton, StripeSlot, type SlotState } from './StripeSlot';
 
 const usd = (cents: number, decimals = false) =>
   `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: decimals || cents % 100 !== 0 ? 2 : 0, maximumFractionDigits: 2 })}`;
@@ -49,8 +50,11 @@ export function Checkout({ initialProduct, onClose }: { initialProduct: ProductI
   /** A payment from an earlier visit in this browser that was never finished. */
   const [earlierOrder, setEarlierOrder] = useState(false);
   useEffect(() => setEarlierOrder(readPendingOrder() !== null), []);
-  const [formReady, setFormReady] = useState(false);
-  const [hasExpress, setHasExpress] = useState(false);
+  /** Express buttons: 'empty' when Stripe has none for this buyer (or they failed to load). */
+  const [expressState, setExpressState] = useState<SlotState>('loading');
+  /** The payment form: 'failed' when Stripe could not load it. */
+  const [paymentState, setPaymentState] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const formReady = paymentState === 'ready';
 
   const stripeRef = useRef<Stripe | null>(null);
   const elementsRef = useRef<StripeElements | null>(null);
@@ -104,6 +108,9 @@ export function Checkout({ initialProduct, onClose }: { initialProduct: ProductI
   );
   const amount = amountOf(product);
   const live = Boolean(STRIPE_PUBLISHABLE_KEY) && configState === 'ok' && config?.paymentsEnabled === true;
+  // While the server has not answered yet, the payment area already holds its placeholders,
+  // so the sheet keeps its height when Stripe starts loading.
+  const showSlots = live || (Boolean(STRIPE_PUBLISHABLE_KEY) && configState === 'loading');
 
   const payRef = useRef<(emailFromWallet?: string) => Promise<void>>(async () => {});
 
@@ -115,6 +122,11 @@ export function Checkout({ initialProduct, onClose }: { initialProduct: ProductI
     if (!live) return;
     let cancelled = false;
     let elements: StripeElements | null = null;
+    const failed = () => {
+      if (cancelled) return;
+      setExpressState('empty');
+      setPaymentState('failed');
+    };
     void (async () => {
       // The "pure" entry loads nothing from Stripe until loadStripe() is called, so pages
       // (and builds) without payments never contact js.stripe.com.
@@ -122,7 +134,8 @@ export function Checkout({ initialProduct, onClose }: { initialProduct: ProductI
       // English everywhere, like the rest of the site: Stripe would otherwise follow the
       // visitor's browser language for its fields, the Link button and error messages.
       const stripe = await loadStripe(STRIPE_PUBLISHABLE_KEY, { locale: 'en' });
-      if (!stripe || cancelled || !expressBox.current || !paymentBox.current) return;
+      if (!stripe) return failed();
+      if (cancelled || !expressBox.current || !paymentBox.current) return;
       elements = stripe.elements({
         locale: 'en',
         // The Stripe payment method configuration the server's PaymentIntent uses (set in the
@@ -159,27 +172,30 @@ export function Checkout({ initialProduct, onClose }: { initialProduct: ProductI
         // onto further rows when there are more than three.
         layout: { maxColumns: 3, overflow: 'never' },
       });
-      express.on('ready', (e) => !cancelled && setHasExpress(Boolean(e.availablePaymentMethods)));
+      // No buttons for this buyer: the placeholder eases shut instead of leaving a gap.
+      express.on('ready', (e) => !cancelled && setExpressState(e.availablePaymentMethods ? 'ready' : 'empty'));
+      express.on('loaderror', () => !cancelled && setExpressState('empty'));
       express.on('confirm', (e) => void payRef.current(e.billingDetails?.email));
       express.mount(expressBox.current);
 
       const payment = elements.create('payment', {
         layout: { type: 'accordion', defaultCollapsed: false, radios: 'never', spacedAccordionItems: true },
       });
-      payment.on('ready', () => !cancelled && setFormReady(true));
+      payment.on('ready', () => !cancelled && setPaymentState('ready'));
+      payment.on('loaderror', () => !cancelled && setPaymentState('failed'));
       payment.mount(paymentBox.current);
 
       stripeRef.current = stripe;
       elementsRef.current = elements;
-    })();
+    })().catch(failed); // Stripe's script could not be fetched
     return () => {
       cancelled = true;
       elements?.getElement('payment')?.destroy();
       elements?.getElement('expressCheckout')?.destroy();
       stripeRef.current = null;
       elementsRef.current = null;
-      setFormReady(false);
-      setHasExpress(false);
+      setExpressState('loading');
+      setPaymentState('loading');
     };
     // Mounted once per page; plan changes are pushed with elements.update() below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -337,16 +353,30 @@ export function Checkout({ initialProduct, onClose }: { initialProduct: ProductI
             </p>
           ) : null}
 
-          {live ? (
+          {showSlots ? (
             <>
-              <div ref={expressBox} className="co-express" />
-              {hasExpress ? (
-                <div className="co-or" aria-hidden="true">
-                  <span>OR</span>
-                </div>
+              <StripeSlot
+                state={expressState}
+                mountRef={expressBox}
+                mountClassName="co-express"
+                skeleton={<ExpressSkeleton />}
+                after={
+                  <div className="co-or" aria-hidden="true">
+                    <span>OR</span>
+                  </div>
+                }
+              />
+              <StripeSlot
+                state={paymentState === 'failed' ? 'empty' : paymentState}
+                mountRef={paymentBox}
+                mountClassName="co-payment"
+                skeleton={<PaymentSkeleton />}
+              />
+              {paymentState === 'failed' ? (
+                <p className="co-notice" role="alert">
+                  The payment form could not be loaded. Close this and try again in a moment.
+                </p>
               ) : null}
-              <div ref={paymentBox} className="co-payment" aria-busy={!formReady} />
-              {!formReady ? <p className="co-loading">Loading secure payment form…</p> : null}
             </>
           ) : (
             <div className="co-placeholder" aria-hidden="true">

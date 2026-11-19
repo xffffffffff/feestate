@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { parseBuildBanner } from './buildBanner';
 import { parseBuildPrices, pricesFromConfig, withoutExpiredPromos, type ProductPrice } from './buildPrices';
 import { getConfig, type ServerConfig, type SiteRuntime } from './payments';
 import { ALERTS_URL, FEEDBACK_URL, PRODUCTS, UNLOCK_ALL, WAITLIST_URL, type ProductId } from './site';
@@ -22,15 +23,16 @@ export interface SiteConfig {
 
 export type { ProductPrice };
 
-// Read from /api/config when the site was built, so the static HTML shows the live price.
+// Read from /api/config when the site was built, so the static HTML shows the live price and banner.
 const BUILD_PRICES = parseBuildPrices(process.env.NEXT_PUBLIC_BUILD_PRICES);
+const BUILD_BANNER = parseBuildBanner(process.env.NEXT_PUBLIC_BUILD_BANNER);
 
 // Build-time values are the fallback: what the site shows if the backend cannot be reached.
 const FALLBACK: SiteConfig = {
   loaded: false,
   portfolioVisible: UNLOCK_ALL, // local previews show everything
   onSale: ['pack'],
-  banner: null,
+  banner: BUILD_BANNER,
   links: { waitlist: WAITLIST_URL || null, alerts: ALERTS_URL || null, feedback: FEEDBACK_URL || null },
   prices: BUILD_PRICES,
 };
