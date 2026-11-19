@@ -8,7 +8,16 @@ export function Price({ product }: { product: ProductId }) {
   const p = priceOf(useSiteConfig(), product);
   return (
     <>
-      {p.promo ? <s className="price-was">{formatUsd(p.regularCents)}</s> : null}
+      {p.promo ? (
+        <>
+          {/* Labels for screen readers, which do not announce the strike-through. */}
+          <s className="price-was">
+            <span className="sr-only">Regular price </span>
+            {formatUsd(p.regularCents)}
+          </s>{' '}
+          <span className="sr-only">Sale price </span>
+        </>
+      ) : null}
       {formatUsd(p.cents)}
     </>
   );

@@ -20,7 +20,16 @@ function fee(
   return { ...emptyFee(id), name, amount, frequency, purpose, subPurpose, optional: false, ...answers };
 }
 
-const SCENARIOS: { id: string; title: string; about: string; location: Location; rent: number; fees: FeeInput[] }[] = [
+interface Scenario {
+  id: string;
+  title: string;
+  about: string;
+  location: Location;
+  rent: number;
+  fees: FeeInput[];
+}
+
+const SCENARIOS: Scenario[] = [
   {
     id: 'illinois',
     title: 'Example 1: a rental elsewhere in Illinois',
@@ -59,9 +68,21 @@ const SCENARIOS: { id: string; title: string; about: string; location: Location;
   },
 ];
 
-const shortCite = (c: string) => c.replace('765 ILCS 705/35', '§35');
+export const shortCite = (c: string) => c.replace('765 ILCS 705/35', '§35');
 
-function Scenario({ s }: { s: (typeof SCENARIOS)[number] }) {
+/** One fee from a sample scenario with the result the engine gives it. Used by the home page. */
+export function sampleResult(scenarioId: string, feeId: string) {
+  const scenario = SCENARIOS.find((s) => s.id === scenarioId)!;
+  const input = scenario.fees.find((f) => f.id === feeId)!;
+  const result = evaluateFees(scenario.fees, { location: scenario.location, monthlyRent: scenario.rent }, rs).find(
+    (r) => r.feeId === feeId,
+  )!;
+  const purpose = rs.purposes.find((p) => p.id === input.purpose);
+  const purposeLabel = purpose?.options.find((o) => o.id === input.subPurpose)?.label ?? purpose?.label ?? '';
+  return { scenario, input, result, purposeLabel };
+}
+
+function Scenario({ s }: { s: Scenario }) {
   const applicability = assessApplicability(
     { location: s.location, ownerOccupied: false, sixOrFewerUnits: false, leaseTiming: 'after', monthlyRent: s.rent },
     rs,

@@ -174,12 +174,21 @@ a.cite {
   min-height: 60px;
 }
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-family: var(--serif);
   font-weight: 700;
   font-size: 1.3rem;
   color: var(--ink);
   text-decoration: none;
   letter-spacing: -0.02em;
+  flex: none;
+}
+.brand-mark {
+  display: block;
+  width: 28px;
+  height: 28px;
   flex: none;
 }
 .brand span {
@@ -352,7 +361,8 @@ a.cite {
   .hdr-menu-button {
     display: grid;
   }
-  .hdr-cta {
+  /* .btn comes later in this file, so the two classes are needed to win over its sizes. */
+  .btn.hdr-cta {
     padding: 7px 12px;
     font-size: 0.85rem;
   }
@@ -363,9 +373,16 @@ a.cite {
     display: inline;
   }
 }
-@media (min-width: 821px) {
+/* Same edge as the menu button above, so the menu always opens when its button shows. */
+@media (min-width: 921px) {
   .hdr-panel-menu {
     display: none;
+  }
+}
+@media (max-width: 420px) {
+  .hdr {
+    padding-inline: 12px;
+    gap: 8px;
   }
 }
 @media (max-width: 380px) {
@@ -387,7 +404,7 @@ a.cite {
   grid-template-columns: 2fr 1fr 1fr;
   gap: 32px;
 }
-.site-footer h4 {
+.site-footer h2 {
   font-family: var(--sans);
   font-size: 0.75rem;
   text-transform: uppercase;
@@ -725,6 +742,267 @@ fieldset legend {
 .stepper button:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+/* ---------- Home page ---------- */
+
+.home-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 40px;
+  align-items: center;
+  padding: 48px 0 44px;
+}
+.home-hero h1 {
+  font-size: clamp(2rem, 4.2vw, 2.9rem);
+  margin-bottom: 0.4em;
+}
+.home-hero .lede {
+  font-size: 1.15rem;
+  color: var(--ink-2);
+  max-width: 34rem;
+}
+.home-hero .btn-row {
+  margin-top: 20px;
+}
+.home-sample {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 20px 22px;
+}
+.home-sample p {
+  margin: 0 0 10px;
+}
+.home-sample .home-sample-tag {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  margin-bottom: 4px;
+}
+.home-sample-context {
+  font-size: 0.9rem;
+  color: var(--ink-2);
+}
+.home-sample-fee {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 12px 0 10px;
+  margin-bottom: 10px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.home-sample-fee strong {
+  font-family: var(--serif);
+  font-size: 1.15rem;
+}
+.home-sample-fee span {
+  color: var(--ink-2);
+}
+.home-sample-purpose span {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.home-sample-cites {
+  font-size: 0.9rem;
+}
+.home-section {
+  padding: 40px 0;
+  border-top: 1px solid var(--line);
+}
+.home-section-lede {
+  color: var(--ink-2);
+  max-width: 62ch;
+  margin: 0 0 18px;
+}
+.home-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 18px;
+}
+.home-facts li {
+  margin: 0;
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--brand);
+  border-radius: var(--radius-sm);
+}
+.home-flow {
+  max-width: 44rem;
+}
+.home-flow li strong {
+  display: block;
+}
+.link-cards.home-local {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+}
+.home-plans {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.home-plan {
+  display: flex;
+  flex-direction: column;
+  /* Lets the document excerpt's table scroll inside the card instead of widening the page. */
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 22px 24px;
+}
+.home-plan h3 {
+  margin-bottom: 4px;
+}
+.home-plan-price {
+  font-size: 1.7rem;
+  font-weight: 700;
+  margin: 0 0 8px;
+}
+.home-plan-price small {
+  font-size: 0.9rem;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+.home-plan ul {
+  padding-left: 1.1em;
+  margin: 0 0 18px;
+}
+.home-plan .btn-row {
+  margin-top: auto;
+}
+.home-figure {
+  margin: 0 0 18px;
+}
+.home-how {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: 32px;
+  align-items: start;
+}
+.home-shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.home-demo-video {
+  background: #f7f5f0;
+}
+.home-demo-play {
+  margin-top: 10px;
+}
+@media (max-width: 860px) {
+  .home-how {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+}
+.paper.doc.home-doc {
+  max-width: 100%;
+  padding: 22px 22px 18px;
+  font-size: 0.85rem;
+  box-shadow: none;
+}
+.paper.doc.home-doc h2 {
+  font-size: 1.2rem;
+}
+.home-figure figcaption {
+  margin-top: 8px;
+  font-size: 0.82rem;
+  color: var(--ink-3);
+}
+.home-principles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 20px 32px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.home-principles li {
+  margin: 0;
+  color: var(--ink-2);
+}
+.home-principles strong {
+  display: block;
+  font-family: var(--serif);
+  font-size: 1.08rem;
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+.home-faq {
+  max-width: 48rem;
+  margin-bottom: 16px;
+  border-top: 1px solid var(--line);
+}
+.home-faq details {
+  border-bottom: 1px solid var(--line);
+}
+.home-faq summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.home-faq summary::-webkit-details-marker {
+  display: none;
+}
+/* The +/− sits in an aria-hidden span, so it stays out of the question's accessible name. */
+.home-faq-icon::before {
+  content: '+';
+  color: var(--brand);
+  font-weight: 700;
+}
+.home-faq details[open] .home-faq-icon::before {
+  content: '−';
+}
+.home-faq details p {
+  margin: 0 0 16px;
+  color: var(--ink-2);
+}
+.home-cta {
+  text-align: center;
+}
+.home-cta p {
+  color: var(--ink-2);
+  max-width: 40rem;
+  margin: 0 auto 18px;
+}
+.home-cta .btn-row {
+  justify-content: center;
+}
+@media (max-width: 860px) {
+  .home-hero {
+    grid-template-columns: 1fr;
+    gap: 28px;
+    padding-top: 32px;
+  }
+}
+@media (max-width: 640px) {
+  .home-plans {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .home-section {
+    padding: 32px 0;
+  }
 }
 
 /* ---------- Status ---------- */

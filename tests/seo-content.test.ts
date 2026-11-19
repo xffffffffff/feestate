@@ -49,7 +49,8 @@ describe('machine-readable summary', () => {
     expect(text).toContain('/il/hb-3564/');
     expect(text).not.toContain('/il/portfolio/');
     expect(IL_KEY_FACTS.join(' ')).toContain('owner-occupied premises with six or fewer units');
-    expect(IL_KEY_FACTS.join(' ')).toContain('one exception');
+    expect(IL_KEY_FACTS.join(' ')).toContain('§35(c)(1)');
+    for (const fact of IL_KEY_FACTS.slice(1, 4)) expect(fact).toMatch(/^For covered leases/);
     expect(text).not.toMatch(/\b(compliant|guarantee[sd]?|certified)\b/i);
   });
 });

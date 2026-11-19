@@ -1,0 +1,37 @@
+{
+  "checkerDesktop": {
+    "src": "/media/home/checker-fee-desktop.webp",
+    "width": 1440,
+    "height": 462,
+    "bytes": 28474
+  },
+  "checkerMobile": {
+    "src": "/media/home/checker-fee-mobile.webp",
+    "width": 700,
+    "height": 1230,
+    "bytes": 42320
+  },
+  "addendum": {
+    "src": "/media/home/pack-addendum.webp",
+    "width": 1200,
+    "height": 930,
+    "bytes": 60264
+  },
+  "addendumMobile": {
+    "src": "/media/home/pack-addendum-mobile.webp",
+    "width": 700,
+    "height": 1600,
+    "bytes": 73668
+  },
+  "demo": {
+    "mp4": "/media/home/checker-demo.mp4",
+    "poster": "/media/home/checker-demo-poster.webp",
+    "width": 1080,
+    "height": 900,
+    "seconds": 10.9,
+    "bytes": {
+      "mp4": 295093,
+      "poster": 46936
+    }
+  }
+}

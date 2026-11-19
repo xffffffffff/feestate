@@ -8,23 +8,26 @@ import { Cite } from './pages-law';
 
 const UPDATED = '2026-11-18';
 
-interface Faq {
+export interface Faq {
   id: string;
   q: string;
+  /** The answer's first sentence. It has to stand on its own when quoted. */
   short: string;
   a: React.ReactNode;
 }
 
-const FAQS: Faq[] = [
+/** Shared with the home page, which shows a few of them. */
+export const IL_FAQS: Faq[] = [
   {
     id: 'late-fee-cap',
     q: 'Does the 2027 law cap late fees in Illinois?',
     short: 'No. Section 35 sets no late fee cap and no grace period.',
     a: (
       <>
-        An earlier draft had both; they were removed. A late fee the lease imposes is a non-optional fee, so it has to be
-        disclosed on the first page of the lease and in the listing. Chicago’s RLTO and the Cook
-        County RTLO have their own late fee limits, which still apply.
+        An earlier draft had both; they were removed. FeeState treats a late fee the lease requires as
+        non-optional, so it goes on the first page of the lease and in the listing, or on a page the
+        listing links to. Chicago’s RLTO and the Cook County RTLO have their own late fee limits for
+        the properties they cover.
       </>
     ),
   },
@@ -228,7 +231,7 @@ export const faqPage: ContentPage = {
   h1: 'Illinois 2027 rental fee law: questions landlords ask',
   lede: 'Much of what is written about this law describes early drafts. These answers follow the enacted text. Each one says where an earlier draft differed.',
   short: 'FAQ and myths',
-  updated: UPDATED,
+  updated: '2026-11-19',
   Body: () => (
     <>
       <div className="panel info">
@@ -237,7 +240,7 @@ export const faqPage: ContentPage = {
         move-in fee limit, a deposit limit and a $20 application fee cap were all proposed and then
         dropped or changed. Articles written from the drafts were not always updated.
       </div>
-      {FAQS.map((f) => (
+      {IL_FAQS.map((f) => (
         <section key={f.id}>
           <h2 id={f.id} style={{ fontSize: '1.25rem' }}>
             {f.q}

@@ -17,13 +17,15 @@ export function SiteHeader({ state }: { state?: string }) {
   return (
     <header className="site-header">
       <div className="wrap hdr">
-        <Link className="brand" href={state ? `/${state}/` : '/'}>
+        <Link className="brand" href="/">
+          {/* Decorative: the name follows, so screen readers hear it once. */}
+          <img className="brand-mark" src="/brand-mark.png" alt="" width={28} height={28} />
           <span>
             Fee<span style={{ color: 'var(--ink)' }}>State</span>
           </span>
         </Link>
         {info ? (
-          <Link className="hdr-state" href="/" title="All states">
+          <Link className="hdr-state" href={`/${navState}/`} title={`${info.name} rules and tools`}>
             {info.label}
           </Link>
         ) : null}
@@ -56,7 +58,7 @@ export function SiteFooter({ state }: { state?: string }) {
       <div className="wrap">
         <div className="cols">
           <div>
-            <h4>{BRAND}</h4>
+            <h2>{BRAND}</h2>
             <p>
               General information, not legal advice. This site checks Illinois §35 and selected
               Chicago RLTO and Cook County RTLO rules on late fees, deposits, and move-in fees. Other
@@ -76,7 +78,7 @@ export function SiteFooter({ state }: { state?: string }) {
             </p>
           </div>
           <div>
-            <h4>{rs ? rs.meta.stateName : 'States'}</h4>
+            <h2>{rs ? rs.meta.stateName : 'States'}</h2>
             <ul>
               {state ? (
                 <>
@@ -102,10 +104,10 @@ export function SiteFooter({ state }: { state?: string }) {
             </ul>
           </div>
           <div>
-            <h4>Site</h4>
+            <h2>Site</h2>
             <ul>
               <li>
-                <Link href="/">All states</Link>
+                <Link href="/">Home</Link>
               </li>
               <li>
                 <Link href="/about/">About</Link>
