@@ -32,7 +32,7 @@ export function siteGraph(): Node[] {
     {
       ...organizationRef,
       legalName: SELLER_NAME,
-      logo: `${SITE_URL}/icon.svg`,
+      logo: `${SITE_URL}/icon.png`,
       identifier: { '@type': 'PropertyValue', propertyID: 'UK Companies House number', value: SELLER_COMPANY_NUMBER },
       address: {
         '@type': 'PostalAddress',
