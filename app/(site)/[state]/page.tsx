@@ -2,10 +2,12 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Checker } from '@/components/checker/Checker';
 import { EffectiveStatus } from '@/components/EffectiveStatus';
+import { IfPortfolioVisible } from '@/components/IfPortfolioVisible';
 import { getPages } from '@/content';
 import { longDate, STATUS_LABEL } from '@/engine/format';
 import { STATUS_ORDER, type Status } from '@/engine/types';
-import { getState } from '@/lib/site';
+import { BRAND, getState, SITE_URL } from '@/lib/site';
+import { breadcrumbs, jsonLd, organizationRef, shareMetadata } from '@/lib/structuredData';
 import { getRuleset } from '@/rules';
 
 type Props = { params: Promise<{ state: string }> };
@@ -17,7 +19,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: { absolute: `${info.title} · FeeState` },
     description: info.description,
     alternates: { canonical: `/${state}/` },
-    openGraph: { title: info.title, description: info.description, url: `/${state}/` },
+    ...shareMetadata({ title: info.title, description: info.description, url: `/${state}/` }),
   };
 }
 
@@ -36,9 +38,28 @@ export default async function StateHome({ params }: Props) {
   const pages = getPages(state).filter((p) => p.group !== 'item' && p.group !== 'product');
   const products = getPages(state).filter((p) => p.group === 'product');
   const eff = longDate(rs.meta.statute.effectiveDate);
+  const pageUrl = `${SITE_URL}/${state}/`;
+  const graph = [
+    breadcrumbs([
+      { name: BRAND, url: `${SITE_URL}/` },
+      { name: info.name, url: pageUrl },
+    ]),
+    {
+      '@type': 'WebApplication',
+      name: `${info.name} rental fee checker`,
+      description: info.description,
+      url: pageUrl,
+      applicationCategory: 'BusinessApplication',
+      operatingSystem: 'Any web browser',
+      isAccessibleForFree: true,
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+      publisher: organizationRef,
+    },
+  ];
 
   return (
     <div className="wrap">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(graph) }} />
       <section className="hero">
         <span className="eyebrow">
           {rs.meta.statute.bill} · {rs.meta.statute.citation} · effective {eff}
@@ -92,16 +113,20 @@ export default async function StateHome({ params }: Props) {
       </section>
 
       <section style={{ marginTop: 40 }}>
-        <h2>{products.length > 1 ? 'Templates and tools for more than one property' : 'Word documents from your fee list'}</h2>
+        <h2>Word documents from your fee list</h2>
         <ul className="link-cards">
-          {products.map((p) => (
-            <li key={p.slug}>
-              <Link href={`/${state}/${p.slug}/`}>
-                <strong>{p.short}</strong>
-                <span>{p.description}</span>
-              </Link>
-            </li>
-          ))}
+          {products.map((p) => {
+            const card = (
+              <li key={p.slug}>
+                <Link href={`/${state}/${p.slug}/`}>
+                  <strong>{p.short}</strong>
+                  <span>{p.description}</span>
+                </Link>
+              </li>
+            );
+            // A product that is not live appears only while the admin console shows it.
+            return p.noindex ? <IfPortfolioVisible key={p.slug}>{card}</IfPortfolioVisible> : card;
+          })}
         </ul>
       </section>
 

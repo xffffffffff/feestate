@@ -4,6 +4,7 @@ import { applicationPage, bannedPage, lawPage } from './pages-law';
 import { firstPagePage, listingPage } from './pages-disclosure';
 import { faqPage, methodologyPage } from './pages-ref';
 import { checklistPage, chicagoPage, cookPage, itemPages, packPage, portfolioPage, tenantsPage } from './pages-phase2';
+import { samplePage } from './pages-sample';
 
 // Launch pages (with the checker at /il/ these seven make the eight), then phase 2.
 export const ilPages: ContentPage[] = [
@@ -18,6 +19,7 @@ export const ilPages: ContentPage[] = [
   cookPage,
   checklistPage,
   tenantsPage,
+  samplePage,
   packPage,
   // Always built; shown or hidden at runtime by the admin console (portfolioVisible). Indexed
   // only when the build says the product is live (PRODUCTS.portfolio.live), see noindex there.

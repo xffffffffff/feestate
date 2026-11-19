@@ -5,15 +5,15 @@ import { ListingChecker } from '@/components/ListingChecker';
 import type { ContentPage } from '../types';
 import { Cite } from './pages-law';
 
-const UPDATED = '2026-11-15';
+const UPDATED = '2026-11-18';
 
 export const firstPagePage: ContentPage = {
   slug: 'first-page-disclosure',
-  title: 'Illinois Lease First-Page Fee Disclosure (2027): Requirement and Generator',
+  title: 'Illinois Lease First-Page Fee Disclosure (2027)',
   description:
-    'Illinois requires non-optional fees on the first page of the lease from January 1, 2027. What must be listed, where the page goes next to the Safer Homes summary, and a free generator.',
+    'For Illinois leases entered into after January 1, 2027: which fees go on the first page, how that page fits with the Safer Homes summary, and a free generator.',
   h1: 'Fees on the first page of the lease',
-  lede: 'From January 1, 2027, every non-optional fee has to be stated on the first page of an Illinois residential lease. A fee left off that page is one the tenant does not have to pay. The Safer Homes summary also goes at the front of the lease; how the two fit is only partly settled.',
+  lede: 'For Illinois residential leases entered into after January 1, 2027, every non-optional fee has to be stated on the first page of the lease. A fee left off that page is one the tenant does not have to pay. The Safer Homes summary also goes at the front of the lease; how the two fit is only partly settled.',
   short: 'First-page fee disclosure',
   updated: UPDATED,
   printToolOnly: true,
@@ -121,11 +121,11 @@ export const firstPagePage: ContentPage = {
 
 export const listingPage: ContentPage = {
   slug: 'listing-disclosure',
-  title: 'Illinois Rental Listing Fee Disclosure (2027): Rule and Free Checker',
+  title: 'Illinois Rental Listing Fee Disclosure (2027)',
   description:
-    'From January 1, 2027 Illinois rental listings must disclose non-optional fees and say whether rent includes utilities. Paste your ad into the free checker to see what is missing.',
+    'For covered Illinois residential leases, clearly and conspicuously disclose non-optional fees in the listing or on a page linked when it is posted. State whether rent includes utilities in the lease disclosure or listing.',
   h1: 'Fee disclosure in Illinois rental listings',
-  lede: 'From January 1, 2027, a rental listing has to disclose the non-optional fees for the unit, and the listing or lease disclosure has to say whether rent includes utilities. Paste your ad below to see what is missing.',
+  lede: 'For Illinois residential leases entered into after January 1, 2027, non-optional fees have to be disclosed clearly and conspicuously in the listing or on a web page it links to, when the unit is listed. The lease disclosure or the listing has to say whether rent includes utilities. Paste your ad below to see what is missing.',
   short: 'Listing disclosure check',
   updated: UPDATED,
   Tool: () => <ListingChecker slug="il" />,
@@ -175,7 +175,8 @@ export const listingPage: ContentPage = {
       <h2 id="limits">What the checker can and cannot tell you</h2>
       <p>
         The checker looks for a utilities statement and for each non-optional fee from your fee
-        list. It reads text only. It cannot see how the ad is laid out on Zillow or Apartments.com,
+        list. Application fees are the exception: it reminds you about them but does not look for
+        them in the ad, so check those yourself. It reads text only. It cannot see how the ad is laid out on Zillow or Apartments.com,
         cannot open linked pages, and cannot read images. So it reports what it found and what it
         did not find. It does not tell you a listing complies.
       </p>

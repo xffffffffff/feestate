@@ -1,18 +1,27 @@
 import Link from 'next/link';
 import { BannedFeesTable } from '@/components/BannedFeesTable';
 import type { ContentPage } from '../types';
+import { citationUrl } from './citations';
 
-const UPDATED = '2026-11-15';
+const UPDATED = '2026-11-18';
 
+/** A citation. Links to the official text when we have it on file. */
 export function Cite({ children }: { children: React.ReactNode }) {
-  return <span className="cite">{children}</span>;
+  const url = typeof children === 'string' ? citationUrl(children) : null;
+  return url ? (
+    <a className="cite" href={url} rel="noopener noreferrer">
+      {children}
+    </a>
+  ) : (
+    <span className="cite">{children}</span>
+  );
 }
 
 export const lawPage: ContentPage = {
   slug: 'hb-3564',
-  title: 'Illinois HB 3564 for Landlords: The 2027 Rental Fee Law Explained',
+  title: 'Illinois HB 3564: The 2027 Rental Fee Law Explained',
   description:
-    'What HB 3564 (765 ILCS 705/35) requires of Illinois landlords from January 1, 2027: fee disclosure, the $50 application fee cap, ten prohibited fees, who is exempt.',
+    'What HB 3564 requires of Illinois landlords for leases entered into after January 1, 2027: fee disclosure, the $50 application fee cap, ten prohibited fees, exemptions.',
   h1: 'Illinois HB 3564: what the 2027 rental fee law requires of landlords',
   lede: 'HB 3564 adds a new Section 35 to the Landlord and Tenant Act. It applies to residential lease agreements entered into after the January 1, 2027 effective date. Here is what it requires, who it covers, and what it leaves alone.',
   short: 'HB 3564 explained',
@@ -27,7 +36,11 @@ export const lawPage: ContentPage = {
         </li>
         <li>
           <strong>Disclose non-optional fees in the listing</strong>, or on a page the listing links
-          to, and say whether rent includes utilities. <Cite>§35(b)(1)</Cite> <Cite>§35(b)(2)</Cite>
+          to. <Cite>§35(b)(1)</Cite>
+        </li>
+        <li>
+          <strong>Say whether rent includes utilities</strong>, in the lease disclosure or the
+          listing. <Cite>§35(b)(2)</Cite>
         </li>
         <li>
           <strong>Application fees are capped at $50</strong>, background checks included, with one
@@ -188,7 +201,7 @@ export const bannedPage: ContentPage = {
   title: 'Illinois Prohibited Rental Fees 2027: The Full List for Landlords',
   description:
     'Illinois §35(c) caps application fees at $50, subject to a third-party background-check exception, and prohibits ten specified fees or fines for covered leases.',
-  h1: 'Rental fees Illinois landlords may not charge from 2027',
+  h1: 'Rental fees Illinois landlords may not charge under the 2027 law',
   lede: 'Section 35(c) lists eleven items: (c)(1) caps application fees at $50, and (c)(2)–(11) prohibit ten fees. Below is each one with its subsection, in plain language, with the names these charges usually go by in leases.',
   short: 'Prohibited fees list',
   updated: UPDATED,
@@ -287,11 +300,11 @@ export const bannedPage: ContentPage = {
 
 export const applicationPage: ContentPage = {
   slug: 'application-fee',
-  title: 'Illinois Rental Application Fee Cap 2027: $50 Limit and Background Check Exception',
+  title: 'Illinois Rental Application Fee Cap 2027: $50 Limit',
   description:
-    'From January 1, 2027 Illinois caps rental application fees at $50, background checks included. How the third-party background check exception and the 14-day receipt rule work.',
+    'For Illinois leases entered into after January 1, 2027: the $50 application fee cap, the third-party background check exception, and reusable screening reports.',
   h1: 'The $50 rental application fee cap in Illinois',
-  lede: 'From January 1, 2027, an application fee, including any background check, may not be more than $50. There is one exception, and it comes with a 14-day deadline.',
+  lede: 'For Illinois residential leases entered into after January 1, 2027, an application fee, including any background check, may not be more than $50. There is one exception, and it comes with a 14-day deadline. A separate section already limits screening fees when an applicant provides a qualifying reusable report.',
   short: '$50 application fee cap',
   updated: UPDATED,
   Body: () => (
@@ -305,6 +318,38 @@ export const applicationPage: ContentPage = {
       <p>
         The cap is $50. Earlier versions of the bill proposed $20, and some published summaries
         still quote that figure.
+      </p>
+
+      <h2 id="reusable">When an applicant provides a reusable screening report</h2>
+      <p>
+        Check this before charging a screening fee. A separate section of the Landlord and Tenant
+        Act, already in effect, says that if a prospective tenant provides a reusable tenant
+        screening report that meets its requirements, the landlord may not charge that person a fee
+        to access the report or an application screening fee.{' '}
+        <Cite>765 ILCS 705/30</Cite>
+      </p>
+      <p>
+        An application screening fee is a landlord’s request for a fee to cover the cost of
+        obtaining information about a prospective tenant. For this rule to apply, the report must
+        be:
+      </p>
+      <ul>
+        <li>
+          prepared within the previous 30 days by a consumer credit reporting agency, at the
+          prospective tenant’s request and expense;
+        </li>
+        <li>
+          made available to the landlord directly, or through a third-party website that meets the
+          section’s conditions;
+        </li>
+        <li>free for the landlord to access and use; and</li>
+        <li>a report that includes the screening criteria the landlord consistently uses.</li>
+      </ul>
+      <p>
+        The section also says what the report has to contain, so read it before relying on a
+        report. Neither that section nor §35 says how the two fit together. Our
+        reading: when §30 applies, the $50 cap does not make those two fees chargeable. The fee
+        checker does not check whether a report qualifies.
       </p>
 
       <h2 id="exception">The exception for third-party background checks</h2>
@@ -366,7 +411,8 @@ export const applicationPage: ContentPage = {
         intended to duplicate screening costs or to bring in costs unrelated to screening. An
         “application processing fee” on top of the screening fee is the usual example, though here
         too the name does not decide it. The same subsection says it does not limit an application
-        fee that covers the cost of screening. <Cite>§35(c)(2)</Cite>
+        fee that covers the cost of screening. <Cite>§35(c)(2)</Cite> See{' '}
+        <Link href="/il/application-add-on-fee/">application add-on fees</Link>.
       </p>
 
       <h2 id="listing">Does an application fee go in the listing?</h2>

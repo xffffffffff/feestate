@@ -14,7 +14,8 @@
     "status": "clear",
     "rules": [
      "il-705-35-c-1"
-    ]
+    ],
+    "confirmIncludes": "765 ILCS 705/30"
    }
   },
   {
@@ -1027,7 +1028,7 @@
     "location": "other_il",
     "ownerOccupied": true,
     "sixOrFewerUnits": true,
-    "leaseTiming": "on_or_after"
+    "leaseTiming": "after"
    },
    "expect": {
     "outcome": "exempt"
@@ -1039,7 +1040,7 @@
     "location": "chicago",
     "ownerOccupied": true,
     "sixOrFewerUnits": false,
-    "leaseTiming": "on_or_after"
+    "leaseTiming": "after"
    },
    "expect": {
     "outcome": "covered"
@@ -1051,7 +1052,7 @@
     "location": "other_il",
     "ownerOccupied": false,
     "sixOrFewerUnits": true,
-    "leaseTiming": "on_or_after"
+    "leaseTiming": "after"
    },
    "expect": {
     "outcome": "covered"
@@ -1075,10 +1076,22 @@
     "location": "cook",
     "ownerOccupied": false,
     "sixOrFewerUnits": false,
-    "leaseTiming": "on_or_after"
+    "leaseTiming": "after"
    },
    "expect": {
     "outcome": "covered"
+   }
+  },
+  {
+   "id": "applicability-on-effective-date",
+   "intake": {
+    "location": "other_il",
+    "ownerOccupied": false,
+    "sixOrFewerUnits": false,
+    "leaseTiming": "on_effective_date"
+   },
+   "expect": {
+    "outcome": "boundary"
    }
   },
   {
@@ -1099,7 +1112,7 @@
    "id": "applicability-boundary-date",
    "date": "2027-01-01",
    "expect": {
-    "timing": "on_or_after",
+    "timing": "on_effective_date",
     "boundary": true
    }
   },
@@ -1115,7 +1128,7 @@
    "id": "date-after",
    "date": "2027-03-15",
    "expect": {
-    "timing": "on_or_after",
+    "timing": "after",
     "boundary": false
    }
   }

@@ -1,11 +1,15 @@
 import type { Metadata } from 'next';
 import { SiteFooter, SiteHeader } from '@/components/SiteChrome';
-import { BRAND, GTM_ID, onSale } from '@/lib/site';
+import { shareMetadata } from '@/lib/structuredData';
+import { BRAND, GTM_ID, onSale, SELLER_ADDRESS, SELLER_NAME, SELLER_REGISTRATION } from '@/lib/site';
+
+const description = `What ${BRAND} does and does not collect: your fee list and pasted text are processed in your browser by default.`;
 
 export const metadata: Metadata = {
   title: 'Privacy',
-  description: `What ${BRAND} does and does not collect: your fee list and pasted text are processed in your browser by default.`,
+  description,
   alternates: { canonical: '/privacy/' },
+  ...shareMetadata({ title: 'Privacy', description, url: '/privacy/' }),
 };
 
 export default function Privacy() {
@@ -21,6 +25,12 @@ export default function Privacy() {
           </p>
         </header>
         <article className="prose">
+          <h2>Who runs this site</h2>
+          <p>
+            {BRAND} is operated by {SELLER_NAME}. {SELLER_REGISTRATION}. Its registered office is at{' '}
+            {SELLER_ADDRESS}.
+          </p>
+
           <h2>What stays on your device</h2>
           <ul>
             <li>

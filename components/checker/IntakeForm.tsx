@@ -72,7 +72,8 @@ export function IntakeForm({
         value={intake.leaseTiming}
         onChange={(leaseTiming) => onChange({ leaseTiming })}
         options={[
-          { value: 'on_or_after', label: `On or after ${eff} — a new lease, or a renewal signed then` },
+          { value: 'after', label: `After ${eff} — a new lease, or a new agreement signed at renewal` },
+          { value: 'on_effective_date', label: `On ${eff} exactly` },
           { value: 'before', label: `Before ${eff} — an existing lease` },
           { value: 'unsure', label: 'Not sure yet' },
         ]}

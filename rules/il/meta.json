@@ -2,8 +2,8 @@
   "state": "IL",
   "slug": "il",
   "stateName": "Illinois",
-  "version": "2026-11-16.2",
-  "lastVerified": "2026-11-16",
+  "version": "2026-11-18.1",
+  "lastVerified": "2026-11-18",
   "statute": {
     "citation": "765 ILCS 705/35",
     "shortCitation": "§35",
@@ -20,7 +20,7 @@
     {
       "id": "ilcs",
       "label": "765 ILCS 705/35 — Illinois General Assembly (ILCS)",
-      "url": "https://www.ilga.gov/Documents/legislation/ilcs/documents/076507050K35.htm"
+      "url": "https://www.ilga.gov/legislation/ilcs/fulltext?DocName=076507050K35"
     },
     {
       "id": "pa-104-0479-pdf",
@@ -41,6 +41,11 @@
       "id": "pa-104-0514-pdf",
       "label": "Public Act 104-0514, enrolled text (PDF)",
       "url": "https://www.ilga.gov/Documents/Legislation/PublicActs/104/PDF/104-0514.pdf"
+    },
+    {
+      "id": "ilcs-30",
+      "label": "765 ILCS 705/30, reusable tenant screening report — Illinois General Assembly (ILCS)",
+      "url": "https://www.ilga.gov/legislation/ilcs/fulltext?DocName=076507050K30"
     }
   ],
   "notCoveredLayers": [

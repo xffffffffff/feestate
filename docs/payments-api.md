@@ -55,6 +55,11 @@ payment method configuration the server uses, from `STRIPE_PAYMENT_METHOD_CONFIG
 the same id to Stripe Elements so the methods shown are the ones the PaymentIntent accepts. `paymentsEnabled` is false without a Stripe secret key. `restoreEnabled` is false without a
 Resend API key.
 
+`npm run build` also reads this endpoint once (`next.config.ts`), so the static HTML shows the current
+price and promotion. If it cannot be reached, the build falls back to the regular prices in `lib/site.ts`.
+The browser still reads it on each page load, and that answer wins. A price change therefore reaches
+visitors at once, and reaches the static HTML at the next build.
+
 ### `POST /api/checkout/intent`
 Body `{ "product": "pack", "email": "buyer@example.com" }`. The email is required: it is the
 only way the buyer can restore the purchase later.

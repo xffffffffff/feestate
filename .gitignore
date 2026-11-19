@@ -12,3 +12,7 @@ next-env.d.ts
 .deploy/
 .DS_Store
 npm-debug.log*
+
+# Generated GEO audit reports and evidence
+/docs/GEO-AUDIT-REPORT*.md
+/output/geo-audit-*/

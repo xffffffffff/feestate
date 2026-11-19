@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { parseBuildPrices, pricesFromConfig, withoutExpiredPromos, type ProductPrice } from './buildPrices';
 import { getConfig, type ServerConfig, type SiteRuntime } from './payments';
 import { ALERTS_URL, FEEDBACK_URL, PRODUCTS, UNLOCK_ALL, WAITLIST_URL, type ProductId } from './site';
 
@@ -19,11 +20,10 @@ export interface SiteConfig {
   prices: Partial<Record<ProductId, ProductPrice>>;
 }
 
-export interface ProductPrice {
-  cents: number;
-  regularCents: number;
-  promo: { label: string; endsAt: string } | null;
-}
+export type { ProductPrice };
+
+// Read from /api/config when the site was built, so the static HTML shows the live price.
+const BUILD_PRICES = parseBuildPrices(process.env.NEXT_PUBLIC_BUILD_PRICES);
 
 // Build-time values are the fallback: what the site shows if the backend cannot be reached.
 const FALLBACK: SiteConfig = {
@@ -32,7 +32,7 @@ const FALLBACK: SiteConfig = {
   onSale: ['pack'],
   banner: null,
   links: { waitlist: WAITLIST_URL || null, alerts: ALERTS_URL || null, feedback: FEEDBACK_URL || null },
-  prices: {},
+  prices: BUILD_PRICES,
 };
 
 let pending: Promise<ServerConfig | null> | null = null;
@@ -42,7 +42,7 @@ function load(): Promise<ServerConfig | null> {
 }
 
 function merge(c: ServerConfig | null): SiteConfig {
-  if (!c) return { ...FALLBACK, loaded: true };
+  if (!c) return { ...FALLBACK, prices: withoutExpiredPromos(BUILD_PRICES, Date.now()), loaded: true };
   const site = c.site;
   return {
     loaded: true,
@@ -54,12 +54,7 @@ function merge(c: ServerConfig | null): SiteConfig {
       alerts: site?.links?.alerts ?? FALLBACK.links.alerts,
       feedback: site?.links?.feedback ?? FALLBACK.links.feedback,
     },
-    prices: Object.fromEntries(
-      c.products.map((p) => {
-        const regular = p.regularAmount ?? p.amount;
-        return [p.id, { cents: p.amount, regularCents: regular, promo: p.promo && p.amount < regular ? p.promo : null }];
-      }),
-    ),
+    prices: pricesFromConfig(c),
   };
 }
 

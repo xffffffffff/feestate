@@ -13,7 +13,8 @@ import type { ContentPage } from '../types';
 import { IL_ITEMS } from './items-data';
 import { Cite } from './pages-law';
 
-const UPDATED = '2026-11-15';
+const UPDATED = '2026-11-17';
+const REVISED = '2026-11-18';
 const rs = ilRuleset;
 
 // ---------- one page per prohibited item, generated from the rules ----------
@@ -23,15 +24,16 @@ export const itemPages: ContentPage[] = IL_ITEMS.map((item) => {
   const sub = rule.source.replace('765 ILCS 705/35', '§35');
   const Name = item.name.charAt(0).toUpperCase() + item.name.slice(1);
   const detail = IL_ITEM_DETAIL[item.ruleId];
+  const related = item.related.map((slug) => IL_ITEMS.find((i) => i.slug === slug)!);
   return {
     slug: item.slug,
     group: 'item' as const,
     title: item.title,
-    description: `${rule.summary} What Illinois landlords need to change for lease agreements entered into after January 1, 2027.`,
+    description: item.metaDescription,
     h1: item.h1,
-    lede: rule.summary,
+    lede: `${rule.summary} This applies to Illinois residential leases entered into after January 1, 2027; units in owner-occupied premises with six or fewer units are exempt.`,
     short: Name,
-    updated: UPDATED,
+    updated: REVISED,
     Body: () => (
       <>
         <h2 id="rule">What the statute says</h2>
@@ -108,6 +110,15 @@ export const itemPages: ContentPage[] = IL_ITEMS.map((item) => {
             ))}
           </>
         ) : null}
+
+        <h2 id="related">Related fee rules</h2>
+        <ul>
+          {related.map((r) => (
+            <li key={r.slug}>
+              <Link href={`/il/${r.slug}/`}>{r.name.charAt(0).toUpperCase() + r.name.slice(1)}</Link>
+            </li>
+          ))}
+        </ul>
 
         <h2 id="risk">If it stays in the lease</h2>
         <p>
@@ -209,7 +220,9 @@ function LocalBody({ location }: { location: Extract<Location, 'chicago' | 'cook
       )}
       <p>
         Under the state law a move-in fee is not prohibited, but a non-optional one must be disclosed
-        on the first page of the lease and in the listing.
+        on the first page of the lease and in the listing. A fee for an in-person move-in or
+        move-out walk-through is a different matter: see{' '}
+        <Link href="/il/move-in-move-out-inspection-fee/">walk-through fees</Link>.
       </p>
 
       <h2 id="who">Who is outside the ordinance</h2>
@@ -244,26 +257,28 @@ function LocalBody({ location }: { location: Extract<Location, 'chicago' | 'cook
 export const chicagoPage: ContentPage = {
   slug: 'chicago-rlto',
   group: 'local',
-  title: 'Chicago RLTO and the 2027 Illinois Fee Law: Late Fees, Deposits, Move-In Fees',
+  title: 'Chicago RLTO and the 2027 Illinois Fee Law',
   description:
-    'How Chicago’s RLTO stacks on the Illinois 2027 rental fee law: the late fee formula in § 5-12-140(h), deposit handling under § 5-12-080, and what the ordinance does not say about move-in fees.',
+    'How Chicago’s RLTO adds to the 2027 Illinois fee law: the § 5-12-140(h) late fee formula, § 5-12-080 deposit rules, and what it says about move-in fees.',
   h1: 'Chicago: the RLTO on top of the state fee law',
   lede: 'Chicago landlords have to meet both the state fee section and the city’s Residential Landlord and Tenant Ordinance. The state law caps application fees and prohibits ten kinds of fees; the RLTO is where the late fee limit and the deposit rules are.',
   short: 'Chicago RLTO',
-  updated: UPDATED,
+  updated: REVISED,
+  ownSources: true,
   Body: () => <LocalBody location="chicago" />,
 };
 
 export const cookPage: ContentPage = {
   slug: 'cook-county-rtlo',
   group: 'local',
-  title: 'Cook County RTLO and the 2027 Illinois Fee Law: Late Fees, Deposit Cap, Move-In Fees',
+  title: 'Cook County RTLO and the 2027 Illinois Fee Law',
   description:
-    'How the Cook County RTLO stacks on the Illinois 2027 rental fee law: late fee limit (§ 42-804(F)(9)), the 1.5-month deposit cap (§ 42-811), and the itemized move-in fee rule.',
+    'How the Cook County RTLO adds to the 2027 Illinois fee law: the § 42-804(F)(9) late fee limit, the 1.5-month deposit cap, and itemized move-in fees.',
   h1: 'Suburban Cook County: the RTLO on top of the state fee law',
   lede: 'Outside Chicago, most Cook County rentals are covered by the county’s Residential Tenant and Landlord Ordinance as well as the state fee section. The RTLO caps late fees and deposits and sets conditions on move-in fees.',
   short: 'Cook County RTLO',
-  updated: UPDATED,
+  updated: REVISED,
+  ownSources: true,
   Body: () => <LocalBody location="cook" />,
 };
 
@@ -294,6 +309,7 @@ const CHECKLIST: { title: string; items: string[] }[] = [
     title: 'Application fee',
     items: [
       'Total charge to apply, background check included, is $50 or less — or the third-party exception applies.',
+      'If an applicant provides a reusable screening report that meets 765 ILCS 705/30, you do not charge a fee to access it or an application screening fee.',
       'If you rely on the exception: you pay the provider first, and bill the applicant within 14 days of the service with the provider’s receipt.',
       'You do not treat an unpaid third-party background check fee as a ground for eviction in the first year of the lease.',
     ],
@@ -302,7 +318,7 @@ const CHECKLIST: { title: string; items: string[] }[] = [
     title: 'Disclose what is left',
     items: [
       'Every non-optional fee is stated on the first page of the lease, one-time and recurring.',
-      'The Summary of Rights for Safer Homes is the first page of the lease, signed by each tenant at the bottom of each page, and the fee page follows it.',
+      'The Summary of Rights for Safer Homes is the first page of the lease, signed by each tenant at the bottom of each page, and the fee page follows it. Whether that fee page counts as “the first page” under §35(b) is not yet confirmed.',
       'Every non-optional fee is in the listing, or on a page the listing links to, from the day the unit is listed.',
       'The lease disclosure or the listing says whether rent includes utilities.',
       'Syndicated copies of the listing still show the fees.',
@@ -329,13 +345,13 @@ const CHECKLIST: { title: string; items: string[] }[] = [
 export const checklistPage: ContentPage = {
   slug: 'compliance-checklist',
   group: 'more',
-  title: 'Illinois Landlord Checklist for the 2027 Rental Fee Law (Printable)',
+  title: 'Illinois Landlord Checklist for the 2027 Fee Law',
   description:
-    'A printable checklist for Illinois landlords preparing for 765 ILCS 705/35: remove prohibited fees, cap the application fee, disclose on the first page and in listings, check local rules.',
+    'A printable checklist for Illinois landlords preparing for 765 ILCS 705/35: prohibited fees, the application fee cap, first-page and listing disclosure, local rules.',
   h1: 'Landlord checklist for the 2027 Illinois rental fee law',
-  lede: 'One page to work through before your first lease or renewal dated January 1, 2027 or later. Print it, or tick the boxes here.',
+  lede: 'One page to work through before your first lease or renewal dated January 1, 2027 or later. Section 35 reaches leases entered into after that date; this list includes January 1 itself as a precaution. Print it, or tick the boxes here.',
   short: 'Printable checklist',
-  updated: UPDATED,
+  updated: REVISED,
   Body: () => (
     <>
       {CHECKLIST.map((group) => (
@@ -360,8 +376,9 @@ export const checklistPage: ContentPage = {
       <p className="small muted">
         The boxes are not saved. This checklist follows the enacted text of 765 ILCS 705/35 and the
         local items on our <Link href="/il/chicago-rlto/">Chicago</Link> and{' '}
-        <Link href="/il/cook-county-rtlo/">Cook County</Link> pages. Working through it does not mean
-        a lease complies with the law.
+        <Link href="/il/cook-county-rtlo/">Cook County</Link> pages. For the page order, see{' '}
+        <Link href="/il/first-page-disclosure/#conflict">what is still open about the first page</Link>.
+        Working through it does not mean a lease complies with the law.
       </p>
     </>
   ),
@@ -372,13 +389,13 @@ export const checklistPage: ContentPage = {
 export const tenantsPage: ContentPage = {
   slug: 'tenants',
   group: 'more',
-  title: 'Illinois Tenants: Rental Fees You May Not Owe Under the 2027 Law',
+  title: 'Illinois Tenants: Fees You May Not Owe Under the 2027 Law',
   description:
-    'For Illinois renters: which fees a landlord may not charge from January 1, 2027, when a fee left off the first page of the lease is not owed, the $50 application fee cap, and where to get help.',
+    'For Illinois renters with leases entered into after January 1, 2027: prohibited fees, fees left off the first page, the $50 application fee cap, and where to get help.',
   h1: 'For tenants: fees you may not owe under the 2027 Illinois law',
   lede: 'This site is written for landlords, but the law it explains gives tenants specific protections. Here is what it says, in plain terms, and what it does not cover.',
   short: 'For tenants',
-  updated: UPDATED,
+  updated: REVISED,
   Body: () => (
     <>
       <h2 id="applies">First: does it apply to your lease?</h2>
@@ -456,7 +473,7 @@ export const packPage: ContentPage = {
   group: 'product',
   title: 'Illinois Landlord Pack: Fee Disclosure Templates in Word',
   description:
-    'Word templates for the Illinois 2027 rental fee law, filled in from your own fee list: first-page fee disclosure, lease fee addendum, listing and notice wording, Chicago and Cook County key-point cards.',
+    'Word templates filled in from your own fee list: first-page fee disclosure, lease fee addendum, listing and notice wording, Chicago and Cook County key-point cards.',
   h1: 'Landlord Pack: your fee documents, in Word',
   lede: 'The fee checker and the first-page generator are free. The pack turns the same fee list into editable Word documents you can drop into your lease and listings.',
   short: 'Landlord Pack (templates)',

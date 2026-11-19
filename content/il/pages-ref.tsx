@@ -6,7 +6,7 @@ import type { ContentPage } from '../types';
 import { CHANGELOG, REVIEW_STEPS } from './changelog';
 import { Cite } from './pages-law';
 
-const UPDATED = '2026-11-15';
+const UPDATED = '2026-11-18';
 
 interface Faq {
   id: string;
@@ -19,11 +19,10 @@ const FAQS: Faq[] = [
   {
     id: 'late-fee-cap',
     q: 'Does the 2027 law cap late fees in Illinois?',
-    short: 'No.',
+    short: 'No. Section 35 sets no late fee cap and no grace period.',
     a: (
       <>
-        Section 35 sets no late fee cap and no grace period. An earlier draft had
-        both; they were removed. A late fee the lease imposes is a non-optional fee, so it has to be
+        An earlier draft had both; they were removed. A late fee the lease imposes is a non-optional fee, so it has to be
         disclosed on the first page of the lease and in the listing. Chicago’s RLTO and the Cook
         County RTLO have their own late fee limits, which still apply.
       </>
@@ -32,11 +31,10 @@ const FAQS: Faq[] = [
   {
     id: 'move-in-fee',
     q: 'Are move-in fees banned or capped?',
-    short: 'No.',
+    short: 'No. Section 35 does not ban or cap move-in fees.',
     a: (
       <>
-        Move-in fees are not on the prohibited list and this section sets no cap on them. A ban or
-        cap appeared in earlier drafts and was removed. A non-optional move-in fee must be disclosed
+        They are not on its prohibited list. A ban or cap appeared in earlier drafts and was removed. A non-optional move-in fee must be disclosed
         under <Cite>§35(b)</Cite>.
       </>
     ),
@@ -44,7 +42,7 @@ const FAQS: Faq[] = [
   {
     id: 'deposit-and-move-in',
     q: 'Can a landlord charge both a security deposit and a move-in fee?',
-    short: 'This law does not prohibit it.',
+    short: 'Section 35 does not prohibit charging both.',
     a: (
       <>
         A bar on charging both existed only in an early draft. The enacted text does not contain
@@ -56,10 +54,10 @@ const FAQS: Faq[] = [
   {
     id: 'deposit-cap',
     q: 'Is there a cap on security deposits?',
-    short: 'Not in this law.',
+    short: 'Section 35 sets no statewide cap on security deposits.',
     a: (
       <>
-        Section 35 sets no statewide deposit cap. Deposit handling is governed by other Illinois
+        Deposit handling is governed by other Illinois
         statutes and, in Chicago and Cook County, by the RLTO and RTLO.
       </>
     ),
@@ -67,10 +65,10 @@ const FAQS: Faq[] = [
   {
     id: 'application-fee',
     q: 'What is the application fee cap?',
-    short: '$50, background checks included.',
+    short: 'Section 35(c)(1) caps application fees at $50, background checks included.',
     a: (
       <>
-        Not $20, which was the figure in an earlier version of the bill. A third-party background
+        The cap is not $20, the figure in an earlier version of the bill. A third-party background
         check can cost the applicant more than $50 only if it actually costs more than $50, the
         landlord pays up front, and the landlord bills the applicant within 14 days with the
         provider’s receipt. See <Link href="/il/application-fee/">the application fee page</Link>.
@@ -78,24 +76,38 @@ const FAQS: Faq[] = [
     ),
   },
   {
-    id: 'effective-date',
-    q: 'When does the law take effect: July 1, 2026 or January 1, 2027?',
-    short: 'January 1, 2027.',
+    id: 'reusable-screening-report',
+    q: 'Can I charge a screening fee if the applicant provides a reusable screening report?',
+    short: 'Not if the report meets 765 ILCS 705/30.',
     a: (
       <>
-        Public Act 104-0479 still prints July 1, 2026 in its Section 99. A companion law, Public
-        Act 104-0514, moved the date to January 1, 2027, and the ILCS page for the section shows
-        that date.
+        Under <Cite>765 ILCS 705/30</Cite>, already in effect, the landlord may not charge the
+        applicant a fee to access a qualifying report or an application screening fee. The report must meet the
+        section’s conditions, including being prepared within the previous 30 days and being free
+        for the landlord to access and use. See{' '}
+        <Link href="/il/application-fee/#reusable">the application fee page</Link>.
+      </>
+    ),
+  },
+  {
+    id: 'effective-date',
+    q: 'When does the law take effect: July 1, 2026 or January 1, 2027?',
+    short: 'Section 35 takes effect January 1, 2027.',
+    a: (
+      <>
+        It applies to residential leases entered into after that date. Public Act 104-0479 still
+        prints July 1, 2026 in its Section 99. A companion law, Public Act 104-0514, moved the date
+        to January 1, 2027, and the ILCS page for the section shows that date.
       </>
     ),
   },
   {
     id: 'existing-leases',
     q: 'Does it apply to a lease I already signed?',
-    short: 'Not to that lease.',
+    short: 'Section 35 does not reach a lease entered into before it applies.',
     a: (
       <>
-        The section applies to lease agreements entered into after the effective date. It is not
+        It applies to lease agreements entered into after the effective date and is not
         retroactive. A new lease agreement entered into after January 1, 2027, including one entered
         into at renewal, is covered unless the exemption applies. Section 35 does not separately
         address automatic continuation of an existing lease, so what matters is whether a new lease
@@ -133,11 +145,13 @@ const FAQS: Faq[] = [
   {
     id: 'renewal-fee',
     q: 'Can I still charge a lease renewal fee?',
-    short: 'No.',
+    short: 'No, not in a lease §35 covers.',
     a: (
       <>
-        A fee or fine for renewing or modifying a lease is prohibited for covered leases.{' '}
-        <Cite>§35(c)(3)</Cite>
+        For Illinois residential leases entered into after January 1, 2027, a fee or fine for
+        renewing or modifying the lease is prohibited. Units in owner-occupied premises with six or
+        fewer units are exempt. <Cite>§35(c)(3)</Cite> <Cite>§35(e)</Cite> See{' '}
+        <Link href="/il/lease-renewal-fee/">lease renewal and modification fees</Link>.
       </>
     ),
   },
@@ -158,7 +172,7 @@ const FAQS: Faq[] = [
   {
     id: 'exempt',
     q: 'I live in my two-flat. Am I exempt?',
-    short: 'Yes, if you live in the building and it has six or fewer units.',
+    short: 'Yes, if you live there: §35 exempts units in owner-occupied premises with six or fewer units.',
     a: (
       <>
         The exemption needs both conditions. A small building the owner does not live in is covered;
@@ -170,10 +184,10 @@ const FAQS: Faq[] = [
   {
     id: 'first-page',
     q: 'What goes on the first page of the lease?',
-    short: 'Every non-optional fee.',
+    short: 'Every non-optional fee, one-time or recurring.',
     a: (
       <>
-        One-time and recurring. A non-optional fee that is not disclosed there is one the tenant is
+        A non-optional fee that is not disclosed there is one the tenant is
         not liable to pay. The Summary of Rights for Safer Homes goes at the very front of the
         lease; IDHR says the summary law allows the fee page right after it, but whether that
         page counts as the first page under the fee law is not confirmed. See{' '}
@@ -184,7 +198,7 @@ const FAQS: Faq[] = [
   {
     id: 'junk-fee-act',
     q: 'Is this the same as the Illinois Junk Fee Ban Act?',
-    short: 'No.',
+    short: 'No. They are separate laws.',
     a: (
       <>
         The Junk Fee Ban Act covers businesses generally, such as hotels, ticket sellers and
@@ -196,7 +210,7 @@ const FAQS: Faq[] = [
   {
     id: 'penalty',
     q: 'What can a tenant do about a violation?',
-    short: 'Bring a civil action.',
+    short: 'A person who claims a §35 violation can bring a civil action.',
     a: (
       <>
         A court can award injunctive relief, monetary relief, attorney’s fees and costs.{' '}
@@ -208,7 +222,7 @@ const FAQS: Faq[] = [
 
 export const faqPage: ContentPage = {
   slug: 'faq',
-  title: 'Illinois 2027 Rental Fee Law FAQ: Late Fees, Move-In Fees, Deposits',
+  title: 'Illinois 2027 Rental Fee Law FAQ',
   description:
     'Illinois §35 sets no late fee cap or grace period, move-in fee ban or cap, deposit cap, or ban on combining both fees. Chicago/Cook County cap late fees.',
   h1: 'Illinois 2027 rental fee law: questions landlords ask',
@@ -239,13 +253,14 @@ export const faqPage: ContentPage = {
 
 export const methodologyPage: ContentPage = {
   slug: 'methodology',
-  title: 'How the Illinois Landlord Fee Checker Works: Sources, Review and Changelog',
+  title: 'How the Illinois Fee Checker Works: Sources and Review',
   description:
     'How the Illinois landlord fee checker reaches its results: sources, the five result states, what is not covered, the review status, and the rules changelog.',
   h1: 'How the Illinois landlord fee checker works',
   lede: 'Every result traces back to a subsection of 765 ILCS 705/35. This page lists the sources, explains how results are reached, says what the tool does not cover, and logs each change to the rules.',
   short: 'Methodology and changelog',
   updated: UPDATED,
+  ownSources: true,
   Body: () => {
     const rs = ilRuleset;
     return (
@@ -298,6 +313,13 @@ export const methodologyPage: ContentPage = {
             </tbody>
           </table>
         </div>
+        <p>
+          The line at the top of each page says what applies to that page. Attorney review is shown
+          only on the first-page disclosure, Landlord Pack, Chicago and Cook County pages, for the
+          topics it covered. Other pages, including the ten individual fee pages and the FAQ, are
+          labelled as not reviewed by an attorney. Changes made after November 17, 2026 have not
+          been reviewed by an attorney.
+        </p>
 
         <h2 id="results">How results are reached</h2>
         <ol>

@@ -9,6 +9,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-11-18',
+    version: '2026-11-18.1',
+    changes: [
+      'Application fees: added 765 ILCS 705/30. If an applicant provides a reusable tenant screening report that meets that section, the landlord may not charge that applicant a fee to access the report or an application screening fee. Application fee results now say so. The tool does not check whether a report qualifies, and no fee result changed status.',
+      'Lease dates: the checker now separates a lease entered into after January 1, 2027 from one entered into on that day. A lease entered into on January 1, 2027 is checked as if §35 applies, and the result says this is the tool’s cautious choice. Page summaries now say “entered into after January 1, 2027”.',
+      'Listing disclosure: summaries now say that non-optional fees go in the listing or an accompanying web link, and that the utilities statement can be in the lease disclosure or the listing.',
+      'Chicago deposits: the 7 days after a § 5-12-110(g) termination run from the date the tenant gives notice of termination. Chicago and Cook County: added the option of giving estimated repair costs first, with paid receipts or a certification of actual costs within 30 days. Cook County: added the 48-hour return after a termination for fire or casualty (§ 42-806(E)(4)) and now links the County’s June 2026 PDF.',
+      'Page bylines now state what the attorney review covered for that page, instead of one line for every page.',
+      'Citations now link to the official text, guide pages list their primary sources, and each prohibited-fee page opens with the lease date and the owner-occupied exemption. FAQ answers now state their subject in the first sentence. A sample report page shows worked examples from the checker. None of this changes how a fee is classified.',
+    ],
+  },
+  {
     date: '2026-11-16',
     version: '2026-11-16.2',
     changes: [
@@ -61,7 +73,7 @@ export interface ReviewStep {
   date?: string;
   note: string;
   /**
-   * Who did it. The byline on every page is worked out from these.
+   * Who did it. Page bylines use these together with ATTORNEY_REVIEW_BY_PAGE.
    * 'attorney': an attorney not licensed in Illinois. 'attorney_il': licensed in Illinois.
    */
   by: 'ai' | 'person' | 'attorney' | 'attorney_il';
@@ -112,6 +124,13 @@ export const REVIEW_STEPS: ReviewStep[] = [
     note: 'Covered the rules and result wording, the first-page placement and the document templates, the Chicago and Cook County items, and the terms of sale and privacy page. No changes were requested.',
   },
   {
+    step: 'Fourth check of 765 ILCS 705/30, §35(b), (c) and (e), and the Chicago and Cook County deposit rules, AI-assisted',
+    state: 'done',
+    date: '2026-11-18',
+    by: 'ai',
+    note: 'Changes are in version 2026-11-18.1. They were made after the attorney review above and have not been reviewed by an attorney.',
+  },
+  {
     step: 'Review by an Illinois-licensed landlord-tenant attorney',
     state: 'pending',
     by: 'attorney_il',
@@ -120,18 +139,27 @@ export const REVIEW_STEPS: ReviewStep[] = [
 ];
 
 /**
- * One line on every content page saying how far review has got. Derived from REVIEW_STEPS,
- * so it changes by itself when a step is marked done. Never says "reviewed" for an AI check.
+ * Pages whose subject is inside the recorded attorney review. A page not listed here is labelled
+ * as not reviewed, so a new page cannot inherit the claim. Add `changedSince` when reviewed
+ * content on a page changes after the review.
  */
-export function reviewScope(steps: ReviewStep[] = REVIEW_STEPS): string {
+const ATTORNEY_REVIEW_BY_PAGE: Record<string, { covered: string; changedSince?: string }> = {
+  'first-page-disclosure': { covered: 'the first-page placement and document templates' },
+  'landlord-pack': { covered: 'the document templates' },
+  'chicago-rlto': { covered: 'the Chicago items', changedSince: 'the deposit deadlines were updated after that review' },
+  'cook-county-rtlo': { covered: 'the Cook County items', changedSince: 'the deposit deadlines were updated after that review' },
+};
+
+/**
+ * One line at the top of a content page saying how far review has got for that page. Never says
+ * "reviewed" for an AI check, and never names an Illinois attorney: that review needs its own
+ * list of pages when it happens.
+ */
+export function pageReviewScope(slug: string, steps: ReviewStep[] = REVIEW_STEPS): string {
   const done = (by: ReviewStep['by']) => steps.some((s) => s.by === by && s.state === 'done');
-  if (done('attorney_il')) return 'Reviewed by an Illinois attorney';
-  if (done('attorney')) {
-    return done('person')
-      ? 'Read in full against the statute and reviewed by an attorney (not licensed in Illinois)'
-      : 'Reviewed by an attorney (not licensed in Illinois)';
-  }
-  if (done('person')) return 'Checked against the statute by a person · not yet reviewed by an attorney';
-  if (done('ai')) return 'Checked against the statute with AI assistance · not yet read in full by a person or reviewed by an attorney';
-  return 'Not yet checked against the statute';
+  const checked = done('ai') ? 'Checked against the statute with AI assistance' : 'Not yet checked against the statute';
+  const review = ATTORNEY_REVIEW_BY_PAGE[slug];
+  if (!review || !done('attorney')) return `${checked} · this page has not been reviewed by an attorney`;
+  const changed = review.changedSince ? `; ${review.changedSince}` : '';
+  return `${checked} · attorney review (not licensed in Illinois) covered ${review.covered}${changed}`;
 }

@@ -210,7 +210,7 @@ describe('summary and report text', () => {
   });
 
   it('builds a plain-text report with citations and a disclaimer', () => {
-    const intake = { location: 'other_il' as const, ownerOccupied: false, sixOrFewerUnits: false, leaseTiming: 'on_or_after' as const, monthlyRent: null };
+    const intake = { location: 'other_il' as const, ownerOccupied: false, sixOrFewerUnits: false, leaseTiming: 'after' as const, monthlyRent: null };
     const text = buildReportText({
       intake,
       applicability: assessApplicability(intake, rs),

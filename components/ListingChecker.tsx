@@ -42,7 +42,8 @@ export function ListingChecker({ slug }: { slug: string }) {
         ) : named > 0 ? (
           <>
             Comparing against the {named} {named === 1 ? 'fee' : 'fees'} from your fee check in this
-            browser. Optional fees and fees the check marked as prohibited are left out.
+            browser. Optional fees and fees the check marked as prohibited are left out. Application
+            fees are not matched against the ad, so check those yourself.
           </>
         ) : (
           <>

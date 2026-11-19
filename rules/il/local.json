@@ -1,6 +1,6 @@
 {
-  "version": "2026-11-16.1",
-  "lastVerified": "2026-11-16",
+  "version": "2026-11-18.1",
+  "lastVerified": "2026-11-18",
   "layers": {
     "chicago": {
       "id": "chicago-rlto",
@@ -26,7 +26,8 @@
           ],
           "confirm": [
             "Interest is paid on a deposit held more than six months, within 30 days after each 12-month rental period, at the rate the City publishes each year (§ 5-12-080(c), § 5-12-081).",
-            "The deposit is returned within 45 days after the tenant moves out (or within 7 days after a termination under § 5-12-110(g)), and an itemized statement of any damage deductions, with receipts, is delivered within 30 days (§ 5-12-080(d))."
+            "The deposit and any interest due are returned within 45 days after the tenant moves out, or within 7 days after the date the tenant gives notice of termination under § 5-12-110(g) (§ 5-12-080(d)).",
+            "Damage deductions need an itemized statement, delivered or mailed to the tenant's last known address within 30 days, with the estimated or actual cost of each repair or replacement. Attach paid receipts for actual costs. If costs are estimated, provide paid receipts, or a certification of actual costs for work by the landlord's employees, within 30 days after the estimate was furnished (§ 5-12-080(d))."
           ]
         },
         "move_in": {
@@ -38,7 +39,8 @@
       "sources": [
         { "label": "Chicago Municipal Code ch. 5-12 (American Legal Publishing)", "url": "https://codelibrary.amlegal.com/codes/chicago/latest/chicago_il/0-0-0-2639066" },
         { "label": "§ 5-12-140 Rental agreement (late fees)", "url": "https://codelibrary.amlegal.com/codes/chicago/latest/chicago_il/0-0-0-2639257" },
-        { "label": "§ 5-12-080 Security deposits", "url": "https://codelibrary.amlegal.com/codes/chicago/latest/chicago_il/0-0-0-2639124" }
+        { "label": "§ 5-12-080 Security deposits", "url": "https://codelibrary.amlegal.com/codes/chicago/latest/chicago_il/0-0-0-2639124" },
+        { "label": "§ 5-12-110 Tenant remedies", "url": "https://codelibrary.amlegal.com/codes/chicago/latest/chicago_il/0-0-0-2639177" }
       ]
     },
     "cook": {
@@ -62,7 +64,8 @@
           "months": 1.5,
           "confirm": [
             "The part of a deposit above one month's rent can be paid, at the tenant's choice, in up to six equal installments (§ 42-811(B)).",
-            "The deposit is returned within 30 days after the tenant moves out, with an itemized statement and receipts for any damage deductions (§ 42-811(C))."
+            "The deposit is returned within 30 days after the tenant moves out (§ 42-811(C)). Some terminations have shorter deadlines: after a termination for fire or casualty, all security deposits are returned within 48 hours (§ 42-806(E)(4)).",
+            "Damage deductions need an itemized statement, delivered or mailed to the tenant's last known address within 30 days, with the estimated or actual cost of each repair or replacement. Attach paid receipts for actual costs. If costs are estimated, provide paid receipts, or a certification of actual costs for work by the landlord's employees, within 30 days after the estimate was furnished (§ 42-811(C)(2))."
           ]
         },
         "move_in": {
@@ -79,7 +82,7 @@
       },
       "sources": [
         { "label": "Cook County — Residential Tenant Landlord Ordinance", "url": "https://www.cookcountyil.gov/rtlo" },
-        { "label": "Cook County RTLO, full text as published by the County (PDF)", "url": "https://www.cookcountyil.gov/sites/g/files/ywwepo161/files/documents/2021-09/final_version_of_20-3562_landlord_tenant_ordinance%20(2).pdf" }
+        { "label": "Cook County RTLO, full text as published by the County (June 2026 PDF, file no. 20-3562)", "url": "https://www.cookcountyil.gov/sites/g/files/ywwepo161/files/documents/2026-06/Cook%20County%20RTLO%20Code%20Section%2020-3562_20260611.pdf" }
       ]
     }
   }

@@ -14,11 +14,9 @@ export function Price({ product }: { product: ProductId }) {
   );
 }
 
-/** "Launch offer · ends Jan 1, 2027, 12:00 AM CST", or nothing outside a promotion. */
-export function PromoNote({ product, className = 'promo-note' }: { product: ProductId; className?: string }) {
-  const p = priceOf(useSiteConfig(), product);
-  if (!p.promo) return null;
-  const ends = new Date(p.promo.endsAt).toLocaleString('en-US', {
+/** Built from parts: Node and browsers separate "12:00 AM" differently, which would break hydration. */
+function chicagoDateTime(iso: string): string {
+  const parts = new Intl.DateTimeFormat('en-US', {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
@@ -26,10 +24,18 @@ export function PromoNote({ product, className = 'promo-note' }: { product: Prod
     minute: '2-digit',
     timeZone: 'America/Chicago',
     timeZoneName: 'short',
-  });
+  }).formatToParts(new Date(iso));
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((x) => x.type === type)?.value ?? '';
+  return `${part('month')} ${part('day')}, ${part('year')}, ${part('hour')}:${part('minute')} ${part('dayPeriod')} ${part('timeZoneName')}`;
+}
+
+/** "Launch offer · ends Jan 1, 2027, 12:00 AM CST", or nothing outside a promotion. */
+export function PromoNote({ product, className = 'promo-note' }: { product: ProductId; className?: string }) {
+  const p = priceOf(useSiteConfig(), product);
+  if (!p.promo) return null;
   return (
     <span className={className}>
-      <strong>{p.promo.label}</strong> · ends {ends}
+      <strong>{p.promo.label}</strong> · ends {chicagoDateTime(p.promo.endsAt)}
     </span>
   );
 }

@@ -10,7 +10,7 @@ export type Location = 'chicago' | 'cook' | 'other_il';
 /** yes / no / not answered */
 export type Tri = boolean | null;
 
-export type LeaseTiming = 'on_or_after' | 'before' | 'unsure';
+export type LeaseTiming = 'after' | 'on_effective_date' | 'before' | 'unsure';
 
 export type Frequency = 'one_time' | 'monthly' | 'annual' | 'per_occurrence';
 
@@ -75,7 +75,8 @@ export type ResultFlag =
   | 'optional_assumed_non_optional'
   | 'amount_missing';
 
-export type ApplicabilityOutcome = 'exempt' | 'not_yet_covered' | 'covered' | 'unsure';
+/** boundary: entered into on the effective date itself; checked as if covered, but not stated as covered. */
+export type ApplicabilityOutcome = 'exempt' | 'not_yet_covered' | 'covered' | 'boundary' | 'unsure';
 
 export interface Applicability {
   outcome: ApplicabilityOutcome;

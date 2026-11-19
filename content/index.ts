@@ -1,7 +1,7 @@
 import type { ContentPage, SiteMenu } from './types';
 import { ilPages } from './il';
 import { ilMenu } from './il/menu';
-import { reviewScope as ilReviewScope } from './il/changelog';
+import { pageReviewScope as ilPageReviewScope } from './il/changelog';
 
 const PAGES: Record<string, ContentPage[]> = {
   il: ilPages,
@@ -23,13 +23,13 @@ export function getMenu(state: string): SiteMenu | undefined {
   return MENUS[state];
 }
 
-const REVIEW_SCOPE: Record<string, () => string> = {
-  il: ilReviewScope,
+const PAGE_REVIEW_SCOPE: Record<string, (slug: string) => string> = {
+  il: ilPageReviewScope,
 };
 
-/** How far legal review has got for a state's content, for the byline. */
-export function getReviewScope(state: string): string | undefined {
-  return REVIEW_SCOPE[state]?.();
+/** How far legal review has got for one page, for its byline. */
+export function getPageReviewScope(state: string, slug: string): string | undefined {
+  return PAGE_REVIEW_SCOPE[state]?.(slug);
 }
 
 export type { ContentPage, SiteMenu } from './types';

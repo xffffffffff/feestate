@@ -1,11 +1,21 @@
 import { longDate, ruleById } from './format';
 import type { Applicability, Intake, LeaseTiming, Ruleset } from './types';
 
+const LEASE_TIMINGS: readonly LeaseTiming[] = ['after', 'on_effective_date', 'before', 'unsure'];
+
+/**
+ * A saved answer, or null if it is not a current one. The old "on or after" answer cannot be
+ * split into "after" and "on the date", so it comes back as null and the question is asked again.
+ */
+export function normalizeLeaseTiming(value: unknown): LeaseTiming | null {
+  return LEASE_TIMINGS.includes(value as LeaseTiming) ? (value as LeaseTiming) : null;
+}
+
 /**
  * Lease signing date -> timing bucket.
  * The statute says "entered into after the effective date"; Legal Aid and others
- * write "on or after". A lease signed on the effective date itself is treated as
- * covered (the conservative reading) and flagged as a boundary case.
+ * write "on or after". A lease signed on the effective date itself is checked as if
+ * covered (the cautious course) and reported as a boundary case, not as covered.
  */
 export function leaseTimingFromDate(
   isoDate: string,
@@ -13,8 +23,8 @@ export function leaseTimingFromDate(
 ): { timing: LeaseTiming; boundary: boolean } {
   const eff = rs.meta.statute.effectiveDate;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return { timing: 'unsure', boundary: false };
-  if (isoDate === eff) return { timing: 'on_or_after', boundary: true };
-  return { timing: isoDate > eff ? 'on_or_after' : 'before', boundary: false };
+  if (isoDate === eff) return { timing: 'on_effective_date', boundary: true };
+  return { timing: isoDate > eff ? 'after' : 'before', boundary: false };
 }
 
 export function assessApplicability(intake: Intake, rs: Ruleset): Applicability {
@@ -58,19 +68,33 @@ export function assessApplicability(intake: Intake, rs: Ruleset): Applicability 
     };
   }
 
+  const onEffectiveDate = intake.leaseTiming === 'on_effective_date';
   const notes: string[] = [];
-  if (intake.leaseTiming === 'on_or_after') {
+  if (onEffectiveDate) {
     notes.push(
-      `For screening, this tool flags agreements entered into on ${eff} as potentially covered; §35(e) says “after the effective date” and does not expressly include that day.`,
+      `§35(e) says “after the effective date” and does not expressly include ${eff}. Checking a lease entered into on that day as if the section applies is this tool’s cautious screening choice.`,
     );
   }
 
-  if (exemptionRuledOut && intake.leaseTiming === 'on_or_after') {
+  if (exemptionRuledOut && onEffectiveDate) {
+    return {
+      outcome: 'boundary',
+      headline: `Lease entered into on ${eff}: checked as if ${cite} applies`,
+      body: [
+        `The property is not exempt. §35(e) applies to leases entered into after ${eff} and does not expressly address a lease entered into on that day. As a cautious step, this tool checks this lease as if the fee disclosure rules and the fee limits in (c) apply.`,
+      ],
+      notes,
+      ruleIds: [applicability.id, exemption.id],
+      citations: [applicability.source],
+    };
+  }
+
+  if (exemptionRuledOut && intake.leaseTiming === 'after') {
     return {
       outcome: 'covered',
       headline: `${cite} applies to this lease`,
       body: [
-        `The property is not exempt and the lease is entered into after ${eff} (or on that day, which this tool treats as potentially covered), so the fee disclosure rules and the fee limits in (c) apply.`,
+        `The property is not exempt and the lease is entered into after ${eff}, so the fee disclosure rules and the fee limits in (c) apply.`,
       ],
       notes,
       ruleIds: [applicability.id, exemption.id],
@@ -80,7 +104,7 @@ export function assessApplicability(intake: Intake, rs: Ruleset): Applicability 
 
   const missing: string[] = [];
   if (!exemptionRuledOut) missing.push('whether the owner lives in the building and how many units it has');
-  if (intake.leaseTiming !== 'on_or_after') missing.push('when the lease is or will be signed');
+  if (intake.leaseTiming !== 'after' && !onEffectiveDate) missing.push('when the lease is or will be signed');
 
   return {
     outcome: 'unsure',

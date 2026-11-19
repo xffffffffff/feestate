@@ -109,9 +109,10 @@ export const SUPPORT_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || '';
 /** Preview builds only (local review, staging). Never set it for the public site. */
 export const UNLOCK_ALL = process.env.NEXT_PUBLIC_UNLOCK_ALL === '1';
 
-// ---------- seller (terms of sale) ----------
+// ---------- operator and seller ----------
 
-/** Legal name of the seller. Set the full registered name when it is fixed. */
-export const SELLER_NAME = process.env.NEXT_PUBLIC_SELLER_NAME || 'Windx';
-/** Optional line with registration details, e.g. "Company no. 01234567, registered in England and Wales, <address>". */
-export const SELLER_DETAILS = process.env.NEXT_PUBLIC_SELLER_DETAILS || '';
+/** Registered name of the company that operates the site and sells its products. */
+export const SELLER_NAME = 'WINDX LTD';
+export const SELLER_ADDRESS = '71-75 Shelton Street, Covent Garden, London, WC2H 9JQ, United Kingdom';
+export const SELLER_COMPANY_NUMBER = '16673173';
+export const SELLER_REGISTRATION = `Registered in England and Wales, company number ${SELLER_COMPANY_NUMBER}`;

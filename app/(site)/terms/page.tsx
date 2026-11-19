@@ -1,15 +1,19 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SiteFooter, SiteHeader } from '@/components/SiteChrome';
-import { BRAND, LIVE_PRODUCT_NAMES, PRODUCTS, SELLER_DETAILS, SELLER_NAME, SUPPORT_EMAIL } from '@/lib/site';
+import { shareMetadata } from '@/lib/structuredData';
+import { BRAND, LIVE_PRODUCT_NAMES, PRODUCTS, SELLER_ADDRESS, SELLER_NAME, SELLER_REGISTRATION, SUPPORT_EMAIL } from '@/lib/site';
+
+const description = `Terms for buying the ${LIVE_PRODUCT_NAMES} from ${BRAND}: one-time payment, immediate access, refunds, and what the tools are and are not.`;
 
 export const metadata: Metadata = {
   title: 'Terms of sale',
-  description: `Terms for buying the ${LIVE_PRODUCT_NAMES} from ${BRAND}: one-time payment, immediate access, refunds, and what the tools are and are not.`,
+  description,
   alternates: { canonical: '/terms/' },
+  ...shareMetadata({ title: 'Terms of sale', description, url: '/terms/' }),
 };
 
-const UPDATED = 'November 17, 2026';
+const UPDATED = 'November 18, 2026';
 
 export default function Terms() {
   const contact = SUPPORT_EMAIL ? (
@@ -32,8 +36,8 @@ export default function Terms() {
         <article className="prose">
           <h2 id="seller">1. Who you are buying from</h2>
           <p>
-            {BRAND} is operated by {SELLER_NAME}, a company based in the United Kingdom{SELLER_DETAILS ? ` (${SELLER_DETAILS})` : ''}.
-            “We” and “us” mean {SELLER_NAME}. You can reach us at {contact}.
+            {BRAND} is operated by {SELLER_NAME}. {SELLER_REGISTRATION}. Its registered office is at{' '}
+            {SELLER_ADDRESS}. “We” and “us” mean {SELLER_NAME}. You can reach us at {contact}.
           </p>
 
           <h2 id="what">2. What you are buying</h2>

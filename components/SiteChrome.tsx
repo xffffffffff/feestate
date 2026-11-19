@@ -1,9 +1,10 @@
 import Link from 'next/link';
 import { longDate } from '@/engine/format';
-import { BRAND, STATES } from '@/lib/site';
+import { BRAND, SELLER_ADDRESS, SELLER_NAME, SELLER_REGISTRATION, STATES } from '@/lib/site';
 import { getRuleset } from '@/rules';
 import { getMenu, getPages } from '@/content';
 import { HeaderNav } from './HeaderNav';
+import { IfPortfolioVisible } from './IfPortfolioVisible';
 
 export function SiteHeader({ state }: { state?: string }) {
   const live = STATES.filter((s) => s.live);
@@ -69,6 +70,10 @@ export function SiteFooter({ state }: { state?: string }) {
                 <Link href={`/${state}/methodology/`}>how we check</Link>
               </p>
             ) : null}
+            <p className="small">
+              {BRAND} is operated by {SELLER_NAME}. {SELLER_REGISTRATION}. Registered office:{' '}
+              {SELLER_ADDRESS}.
+            </p>
           </div>
           <div>
             <h4>{rs ? rs.meta.stateName : 'States'}</h4>
@@ -78,11 +83,14 @@ export function SiteFooter({ state }: { state?: string }) {
                   <li>
                     <Link href={`/${state}/`}>Fee checker</Link>
                   </li>
-                  {pages.map((p) => (
-                    <li key={p.slug}>
-                      <Link href={`/${state}/${p.slug}/`}>{p.short}</Link>
-                    </li>
-                  ))}
+                  {pages.map((p) => {
+                    const item = (
+                      <li key={p.slug}>
+                        <Link href={`/${state}/${p.slug}/`}>{p.short}</Link>
+                      </li>
+                    );
+                    return p.noindex ? <IfPortfolioVisible key={p.slug}>{item}</IfPortfolioVisible> : item;
+                  })}
                 </>
               ) : (
                 STATES.filter((s) => s.live).map((s) => (
@@ -98,6 +106,9 @@ export function SiteFooter({ state }: { state?: string }) {
             <ul>
               <li>
                 <Link href="/">All states</Link>
+              </li>
+              <li>
+                <Link href="/about/">About</Link>
               </li>
               <li>
                 <Link href="/privacy/">Privacy</Link>

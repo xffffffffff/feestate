@@ -77,7 +77,7 @@
   },
   {
     "id": "il-705-35-c-1",
-    "version": "2026-11-15.2",
+    "version": "2026-11-18.1",
     "source": "765 ILCS 705/35(c)(1)",
     "kind": "cap_with_exception",
     "title": "Application fee above $50",
@@ -97,7 +97,7 @@
       "chicago-rlto",
       "cook-rtlo"
     ],
-    "lastVerified": "2026-11-15",
+    "lastVerified": "2026-11-18",
     "tests": [
       "app-fee-45",
       "app-fee-50-boundary",
@@ -385,7 +385,7 @@
   },
   {
     "id": "il-705-35-e-applicability",
-    "version": "2026-11-15.2",
+    "version": "2026-11-18.1",
     "source": "765 ILCS 705/35(e)",
     "kind": "applicability",
     "title": "Leases entered into after the effective date",
@@ -397,10 +397,11 @@
       "leaseTiming"
     ],
     "notCovered": [],
-    "lastVerified": "2026-11-15",
+    "lastVerified": "2026-11-18",
     "tests": [
       "applicability-existing-lease",
       "applicability-new-lease",
+      "applicability-on-effective-date",
       "applicability-boundary-date",
       "applicability-unsure"
     ]

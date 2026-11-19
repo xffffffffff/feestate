@@ -6,6 +6,7 @@ import {
   emptyFirstPageOptions,
   emptyIntake,
   emptyParty,
+  normalizeLeaseTiming,
   type FeeInput,
   type FirstPageOptions,
   type Intake,
@@ -73,7 +74,11 @@ function load(slug: string): CheckerState | null {
     return {
       ...base,
       ...parsed,
-      intake: { ...base.intake, ...(parsed.intake ?? {}) },
+      intake: {
+        ...base.intake,
+        ...(parsed.intake ?? {}),
+        leaseTiming: normalizeLeaseTiming(parsed.intake?.leaseTiming),
+      },
       utilities: { ...base.utilities, ...(parsed.utilities ?? {}) },
       party: { ...base.party, ...(parsed.party ?? {}) },
       firstPage: firstPageFor(slug, parsed.firstPage),

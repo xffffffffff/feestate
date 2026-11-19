@@ -52,7 +52,8 @@ bash deploy/tests/run.sh  # 部署脚本桩测试
 - 结账页显示哪些支付方式**完全由 Stripe 决定**，前端代码里不写任何支付方式的名字。
 - 卡号只能进 Stripe 的输入框。不要在本站表单里放任何能输入卡号的字段。
 - 没有账号、没有密钥。付款邮箱是唯一身份；换设备用 Resend 发的一次性链接找回。
-- 价格以后端为准，前端只传商品 id。
+- 价格以后端为准，前端只传商品 id。构建时 `next.config.ts` 读一次 `/api/config`，把现价和促销写进静态 HTML（`lib/buildPrices.ts`）；浏览器加载后仍以 `/api/config` 为准。改价或促销结束后要重新构建，静态页才同步。
+- 运营主体和卖方写在 `lib/site.ts`（`SELLER_NAME`、`SELLER_ADDRESS`），条款、隐私页、页脚共用。
 - 本地预览靠 `.env.local` 的 `NEXT_PUBLIC_UNLOCK_ALL=1` 打开付费工具，线上不会有这个变量。
 - 真实 Stripe 支付与 Resend 发信：用户告知 2026-11-17 已在线上走通（本仓库没有测试记录，会话里也没有亲自验证）。
 - 销售税：**暂不代收**（用户决定，2026-11-17：外国卖家在美国要有 nexus 才有代收义务，现阶段销量远未到各州经济 nexus 门槛）。代码里没有计税逻辑，结账页「Tax: None added at checkout」与条款「we do not add tax at checkout」保持不变，不要改。将来要接时按 `docs/stripe-tax-plan-2026-11-17.md`（$39 含税价）实施。注意伊利诺伊门槛是年销售 $100k **或 200 笔**，按笔数会比按金额早到。
@@ -70,10 +71,11 @@ bash deploy/tests/run.sh  # 部署脚本桩测试
 - 样式只有一个文件 `app/globals.css`，没有 CSS 框架。颜色用文件顶部的变量。
 - 页眉导航的数据在 `content/il/menu.ts`；新增指南页要加进去，否则 `tests/menu.test.ts` 会失败。
 - 新增页面要同时加进 `deploy/smoke.txt`。
+- 法条引用用 `Cite`，链接规则在 `content/il/citations.ts`；结构化数据共用 `lib/structuredData.ts`。`/llms.txt` 由页面数据生成（`content/llms.ts`），不要手写法律结论。
 - `'use client'` 文件里导出的普通常量，服务端组件拿不到值。共享数据放非 client 模块（例：`lib/products.ts`）。
 - 生成的文档（第一页披露、附件、文案包、要点卡）共用 `engine/documents.ts` 的块模型，屏幕、打印、Word 三种输出都从它来。改内容改这里，不要分别改三处。
 - 第一页披露打印必须在一页内：`components/DocPreview.tsx` 在打印前量高并缩放，改版式后要重新量。
 
 ## 还开着的事
 
-见 `PLAN-v3.1.md` 附录 C。网站已部署。2026-11-17 合作律师（**非伊利诺伊执照**）通读了已颁布文本，并审核了规则与结果文案、第一页与文档模板、芝加哥与 Cook County 条款、销售条款与隐私页，未提出修改；方法页与每页署名据此显示（`content/il/changelog.ts` 的 `REVIEW_STEPS`）。伊利诺伊执照律师审核仍未做，署名不得写成「Illinois attorney」。
+见 `PLAN-v3.1.md` 附录 C。网站已部署。2026-11-17 合作律师（**非伊利诺伊执照**）通读了已颁布文本，并审核了规则与结果文案、第一页与文档模板、芝加哥与 Cook County 条款、销售条款与隐私页，未提出修改。方法页据此显示（`content/il/changelog.ts` 的 `REVIEW_STEPS`）；每页署名按页显示（同文件 `ATTORNEY_REVIEW_BY_PAGE`），不在清单里的页面一律写未经律师审核，律师审核后改过的内容要写明。伊利诺伊执照律师审核仍未做，署名不得写成「Illinois attorney」。

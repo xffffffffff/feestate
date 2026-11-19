@@ -144,6 +144,11 @@ hr {
   padding: 0.1em 0.45em;
   overflow-wrap: anywhere;
 }
+a.cite {
+  color: var(--brand);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
 
 /* ---------- Header / footer ---------- */
 

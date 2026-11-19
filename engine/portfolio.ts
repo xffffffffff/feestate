@@ -40,6 +40,7 @@ const NEEDS_ACTION: Status[] = ['prohibited', 'conditional', 'disclose', 'unknow
 /** Short label for whether §35 reaches the property's lease, for tables and the CSV. */
 export const APPLICABILITY_LABEL: Record<ApplicabilityOutcome, string> = {
   covered: 'Applies',
+  boundary: 'Checked as if it applies: entered into on the effective date',
   unsure: 'Not determined (results assume it applies)',
   exempt: 'Does not apply: owner-occupied premises with six or fewer units',
   not_yet_covered: 'Not this lease: entered into before the effective date; a new agreement entered into later is covered',
@@ -65,7 +66,7 @@ export interface PropertySummary {
 export function summarizeProperty(p: PropertyRecord, rs: Ruleset): PropertySummary {
   const results = evaluateFees(p.fees, { location: p.intake.location, monthlyRent: p.intake.monthlyRent }, rs);
   const applicability = assessApplicability(p.intake, rs);
-  const inScope = applicability.outcome === 'covered' || applicability.outcome === 'unsure';
+  const inScope = ['covered', 'boundary', 'unsure'].includes(applicability.outcome);
   const counts: Record<Status, number> = { prohibited: 0, conditional: 0, disclose: 0, unknown: 0, clear: 0 };
   let open = 0;
   let done = 0;
@@ -314,7 +315,7 @@ export function parseProject(text: string, state: string, newId: () => string): 
         location: oneOf(intake.location, ['chicago', 'cook', 'other_il'] as const),
         ownerOccupied: tri(intake.ownerOccupied),
         sixOrFewerUnits: tri(intake.sixOrFewerUnits),
-        leaseTiming: oneOf(intake.leaseTiming, ['on_or_after', 'before', 'unsure'] as const),
+        leaseTiming: oneOf(intake.leaseTiming, ['after', 'on_effective_date', 'before', 'unsure'] as const),
         monthlyRent: num((intake as { monthlyRent?: unknown }).monthlyRent),
       },
       fees,

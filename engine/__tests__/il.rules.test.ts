@@ -4,6 +4,7 @@ import {
   emptyFee,
   evaluateFee,
   leaseTimingFromDate,
+  normalizeLeaseTiming,
   renamePatch,
   type FeeInput,
   type Intake,
@@ -271,8 +272,22 @@ describe('IL applicability', () => {
     });
   }
   it('exemption needs both conditions', () => {
-    const base: Intake = { location: 'other_il', ownerOccupied: true, sixOrFewerUnits: null, leaseTiming: 'on_or_after', monthlyRent: null };
+    const base: Intake = { location: 'other_il', ownerOccupied: true, sixOrFewerUnits: null, leaseTiming: 'after', monthlyRent: null };
     expect(assessApplicability(base, rs).outcome).not.toBe('exempt');
     expect(assessApplicability({ ...base, sixOrFewerUnits: false }, rs).outcome).toBe('covered');
+  });
+  it('does not state that §35 applies to a lease entered into on the effective date', () => {
+    const a = assessApplicability(
+      { location: 'other_il', ownerOccupied: false, sixOrFewerUnits: false, leaseTiming: 'on_effective_date', monthlyRent: null },
+      rs,
+    );
+    expect(a.outcome).toBe('boundary');
+    expect(a.headline).toContain('checked as if');
+    expect(a.headline).not.toContain('applies to this lease');
+    expect(a.notes.join(' ')).toContain('after the effective date');
+  });
+  it('asks again when a saved answer is the old "on or after" one', () => {
+    expect(normalizeLeaseTiming('on_or_after')).toBeNull();
+    expect(normalizeLeaseTiming('on_effective_date')).toBe('on_effective_date');
   });
 });

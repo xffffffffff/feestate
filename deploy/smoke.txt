@@ -20,6 +20,8 @@
 /il/portfolio/ 200
 /il/lease-renewal-fee/ 200
 /il/pest-control-fee/ 200
+/il/sample-report/ 200
+/about/ 200
 /unlock/ 200
 /checkout/ 200
 /privacy/ 200
@@ -27,5 +29,6 @@
 /admin/ 200
 /robots.txt 200
 /sitemap.xml 200
+/llms.txt 200
 /__nope__ 404
 /404/ 404

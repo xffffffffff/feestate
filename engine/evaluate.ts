@@ -180,6 +180,8 @@ function applicationFee(fee: FeeInput, rule: Rule, rs: Ruleset): Draft {
     'This is the only charge at application. Extra charges that duplicate the screening cost or are unrelated to screening are prohibited by (c)(2).';
   const listingConfirm =
     'Listing: (b)(1) makes no exception for application fees. If this fee is non-optional for applicants, disclose it in the listing too — this tool does not check that.';
+  const reportConfirm =
+    'Reusable screening report: if an applicant provides a report that meets 765 ILCS 705/30, you may not charge that applicant a fee to access it or an application screening fee. This tool does not check whether a report qualifies.';
 
   if (fee.amount === null) {
     return {
@@ -199,6 +201,7 @@ function applicationFee(fee: FeeInput, rule: Rule, rs: Ruleset): Draft {
       confirm: [
         addOnConfirm,
         `The total an applicant pays to apply, background check included, is not more than $${cap}.`,
+        reportConfirm,
         listingConfirm,
       ],
     };
@@ -222,7 +225,7 @@ function applicationFee(fee: FeeInput, rule: Rule, rs: Ruleset): Draft {
       explanation: `You charge ${money(fee.amount)}, but the third-party service cost ${money(cost)}. The exception in (c)(1) is available only when the actual cost of the third-party service is more than $${cap}.`,
       ruleIds,
       actions: [`Reduce the application fee to $${cap} or less.`],
-      confirm: [addOnConfirm],
+      confirm: [addOnConfirm, reportConfirm],
     };
   }
   if (fee.landlordPaidUpfront === false) {
@@ -234,7 +237,7 @@ function applicationFee(fee: FeeInput, rule: Rule, rs: Ruleset): Draft {
       actions: [
         `Reduce the application fee to $${cap} or less, or change your process so that you pay the screening provider first and then bill the applicant with the receipt within ${days} days.`,
       ],
-      confirm: [addOnConfirm],
+      confirm: [addOnConfirm, reportConfirm],
     };
   }
   if (fee.billedWithin14DaysWithReceipt === false) {
@@ -247,7 +250,7 @@ function applicationFee(fee: FeeInput, rule: Rule, rs: Ruleset): Draft {
         'Do not collect this background check fee, and do not use non-payment of it as a ground for eviction in the first year of the lease.',
         `For future applicants, send the bill and the provider's receipt within ${days} days.`,
       ],
-      confirm: [addOnConfirm],
+      confirm: [addOnConfirm, reportConfirm],
     };
   }
 
@@ -261,7 +264,7 @@ function applicationFee(fee: FeeInput, rule: Rule, rs: Ruleset): Draft {
       explanation: `You charge ${money(fee.amount)}, but the third-party service cost ${money(cost)}. The exception in (c)(1) rests on the actual cost of the third-party service and requires the provider's receipt to go with the bill. The statute does not say in so many words that the bill may not exceed that cost, but a bill above the receipt is hard to reconcile with it.`,
       ruleIds,
       actions: [`The cautious course is to bill the applicant the amount on the provider's receipt (${money(cost)}).`],
-      confirm: [addOnConfirm, waiverNote, evictionNote, listingConfirm],
+      confirm: [addOnConfirm, reportConfirm, waiverNote, evictionNote, listingConfirm],
     };
   }
 
@@ -275,7 +278,7 @@ function applicationFee(fee: FeeInput, rule: Rule, rs: Ruleset): Draft {
         `Keep the provider's receipt and a dated copy of the bill you sent the applicant for every application.`,
         'The cautious course is to bill each applicant the amount shown on that receipt.',
       ],
-      confirm: [addOnConfirm, waiverNote, evictionNote, listingConfirm],
+      confirm: [addOnConfirm, reportConfirm, waiverNote, evictionNote, listingConfirm],
     };
   }
 
@@ -296,6 +299,7 @@ function applicationFee(fee: FeeInput, rule: Rule, rs: Ruleset): Draft {
       waiverNote,
       evictionNote,
       addOnConfirm,
+      reportConfirm,
       listingConfirm,
     ],
   };

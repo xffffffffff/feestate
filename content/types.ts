@@ -19,6 +19,8 @@ export interface ContentPage {
   printToolOnly?: boolean;
   /** Built and reachable, but kept out of search engines and the sitemap. */
   noindex?: boolean;
+  /** The page lists its own sources, so the standard Sources section is left out. */
+  ownSources?: boolean;
   Body: () => ReactNode;
 }
 

@@ -24,6 +24,7 @@ export const ilMenu: SiteMenu = {
       items: [
         { slug: 'compliance-checklist', label: 'Printable checklist' },
         { slug: 'tenants', label: 'For tenants' },
+        { slug: 'sample-report', label: 'Sample report' },
         { slug: 'methodology', label: 'How we check' },
       ],
     },

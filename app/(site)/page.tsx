@@ -1,16 +1,25 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SiteFooter, SiteHeader } from '@/components/SiteChrome';
+import { IL_KEY_FACTS } from '@/content/il/facts';
 import { BRAND, STATES } from '@/lib/site';
+import { jsonLd, shareMetadata, siteGraph } from '@/lib/structuredData';
+
+const title = `${BRAND} — landlord fee rules, state by state`;
+const description =
+  'Free self-check tools for landlords: check every rental fee against your state’s fee law. Your fee list stays in your browser.';
 
 export const metadata: Metadata = {
-  title: { absolute: `${BRAND} — landlord fee rules, state by state` },
+  title: { absolute: title },
+  description,
   alternates: { canonical: '/' },
+  ...shareMetadata({ title, description, url: '/' }),
 };
 
 export default function Home() {
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(siteGraph()) }} />
       <SiteHeader />
       <main className="wrap">
         <section className="hero">
@@ -47,6 +56,19 @@ export default function Home() {
           Illinois is the first state covered. More are added as fee laws are enacted and we can
           check the rules against the enacted text.
         </p>
+
+        <section className="prose">
+          <h2>Illinois at a glance</h2>
+          <ul>
+            {IL_KEY_FACTS.map((fact) => (
+              <li key={fact}>{fact}</li>
+            ))}
+          </ul>
+          <p>
+            Read <Link href="/il/hb-3564/">HB 3564 explained</Link> or the{' '}
+            <Link href="/il/banned-fees/">full list of prohibited fees</Link>.
+          </p>
+        </section>
 
         <h2>How a check works</h2>
         <ol className="flow">
