@@ -39,5 +39,8 @@ RUN npm test && npm run build
 
 FROM ${NGINX_IMAGE}
 LABEL com.feestate.managed="true"
+USER root
+RUN apk add --no-cache tzdata
+USER 101
 COPY deploy/nginx/container.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/out /usr/share/nginx/html

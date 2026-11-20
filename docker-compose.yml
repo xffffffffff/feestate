@@ -19,6 +19,8 @@ services:
         NEXT_PUBLIC_SELLER_DETAILS: ${NEXT_PUBLIC_SELLER_DETAILS:-}
     container_name: feestate-web
     restart: unless-stopped
+    environment:
+      TZ: America/Chicago
     ports:
       # Loopback only: never reachable from outside, and not exposed past the firewall by Docker.
       - "127.0.0.1:${FEESTATE_PORT:-18080}:8080"
@@ -57,6 +59,7 @@ services:
       - feestate-data:/data
       - ${GA4_CREDENTIALS_HOST_PATH:-/dev/null}:/run/secrets/ga4.json:ro
     environment:
+      TZ: America/Chicago
       PORT: "8787"
       DATA_DIR: /data
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
