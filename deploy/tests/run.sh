@@ -214,7 +214,7 @@ check "proxies to loopback:18080" grep -q 'proxy_pass http://127.0.0.1:18080;' "
 check "API proxies to loopback:18081" grep -q 'proxy_pass http://127.0.0.1:18081;' "$W/nginx/conf.d/feestate.com.conf"
 check "API location precedes root location" bash -c "[ \"\$(grep -n 'location /api/' '$W/nginx/conf.d/feestate.com.conf' | cut -d: -f1)\" -lt \"\$(grep -n 'location / {' '$W/nginx/conf.d/feestate.com.conf' | cut -d: -f1)\" ]"
 check "no default_server / http2 in our config" bash -c "! grep -v '^#' '$W/nginx/conf.d/feestate.com.conf' | grep -Eq 'default_server|http2|ssl_protocols'"
-check "private key is 0600" bash -c "[ \"\$(stat -f '%Lp' '$W/cert/feestate.com/origin.key' 2>/dev/null || stat -c '%a' '$W/cert/feestate.com/origin.key')\" = 600 ]"
+check "private key is 0600" bash -c "[ \"\$(stat -c '%a' '$W/cert/feestate.com/origin.key' 2>/dev/null || stat -f '%Lp' '$W/cert/feestate.com/origin.key')\" = 600 ]"
 check "nginx reloaded exactly once" [ "$(reloads)" = "1" ]
 check "container runs the HEAD image" [ "$(cat "$W/docker/running" 2>/dev/null)" = "$(head_tag)" ]
 check "state file written" grep -q "current_tag=$(head_tag)" "$REPO/.deploy/state"
