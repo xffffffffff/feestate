@@ -67,6 +67,9 @@ export interface Settings {
   stripeConfigured: boolean;
   resendConfigured: boolean;
   gaConfigured: boolean;
+  /** v1.3 */
+  gscConfigured?: boolean;
+  bingConfigured?: boolean;
   monitorAlertsTo: string | null;
 }
 export type SettingsPatch = Partial<
@@ -118,7 +121,84 @@ export type Traffic =
       topPages: { path: string; pageViews: number }[];
       sources: { source: string; medium: string; sessions: number }[];
       events: { name: string; count: number }[];
+      /** v1.3: landing page × source × medium, GA4 counts (purchases undercount real orders). */
+      landingPages?: LandingPageRow[];
     };
+
+export interface LandingPageRow {
+  path: string;
+  source: string;
+  medium: string;
+  sessions: number;
+  checks: number;
+  checkouts: number;
+  purchases: number;
+}
+
+// ---- v1.3: search data, competitor pages and page ideas (docs/admin-api.md)
+
+export type SearchRange = '28d' | '90d';
+type SourceState = { configured: false } | { configured: true; error: 'upstream_error' };
+export interface GoogleRow {
+  query: string;
+  /** URL path only. */
+  page: string;
+  clicks: number;
+  impressions: number;
+  ctr: number;
+  position: number;
+}
+export interface BingRow {
+  query: string;
+  clicks: number;
+  impressions: number;
+  position: number | null;
+}
+export interface Search {
+  range: SearchRange;
+  fetchedAt: string;
+  google:
+    | SourceState
+    | {
+        configured: true;
+        error?: undefined;
+        dataThrough: string;
+        rows: GoogleRow[];
+        previous: { query: string; clicks: number; impressions: number; position: number }[];
+      };
+  /** `dataThrough` is null when Bing has no weeks yet. */
+  bing: SourceState | { configured: true; error?: undefined; dataThrough: string | null; rows: BingRow[] };
+}
+
+export interface KeywordResult {
+  keyword: string;
+  impressions: number | null;
+  weeks: number;
+  related: { keyword: string; impressions: number }[];
+  fetchedAt: string | null;
+  pending: boolean;
+  error: null | 'upstream_error';
+}
+export type Keywords = { configured: false } | { configured: true; results: KeywordResult[] };
+
+export interface CompetitorSource {
+  id: string;
+  label: string;
+  url: string;
+  fetchedAt: string | null;
+  error: string | null;
+  title: string | null;
+  headings: { level: 1 | 2 | 3; text: string }[];
+  questions: string[];
+}
+
+export type IdeaStatus = 'planned' | 'later' | 'rejected' | 'done';
+export interface IdeaDecision {
+  key: string;
+  status: IdeaStatus;
+  note: string;
+  updatedAt: string;
+}
 
 export interface MonitorSource {
   id: string;
@@ -170,6 +250,14 @@ export const adminApi = {
   monitorEvent: (id: string) => call<MonitorEventDetail>('GET', `/monitor/events/${encodeURIComponent(id)}`),
   checkNow: () => call<Monitor>('POST', '/monitor/check'),
   review: (id: string, note: string) => call<MonitorEvent>('POST', `/monitor/events/${encodeURIComponent(id)}/review`, { note }),
+  // v1.3
+  search: (range: SearchRange) => call<Search>('GET', `/search?range=${range}`),
+  keywords: (keywords: string[]) => call<Keywords>('POST', '/keywords', { keywords }),
+  competitors: () => call<{ sources: CompetitorSource[] }>('GET', '/competitors'),
+  checkCompetitors: () => call<{ sources: CompetitorSource[] }>('POST', '/competitors/check'),
+  ideas: () => call<{ decisions: IdeaDecision[] }>('GET', '/ideas'),
+  decide: (key: string, status: IdeaStatus, note: string) =>
+    call<{ decision: IdeaDecision }>('PUT', `/ideas/${encodeURIComponent(key)}`, { status, note }),
 };
 
 export const usd = (cents: number) => `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

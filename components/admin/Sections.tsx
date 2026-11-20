@@ -35,6 +35,7 @@ import {
   type TrafficRange,
 } from '@/lib/adminApi';
 import { chicagoToIso, isoToChicago } from '@/lib/chicagoTime';
+import { landingSummary, type LandingSummary } from '@/lib/seo/ideas';
 
 const tick = { fontSize: 12, fill: 'var(--color-text-secondary, #4E606F)' };
 const grid = 'var(--color-border, rgba(5, 54, 89, 0.1))';
@@ -81,6 +82,7 @@ function TrafficChart({ data }: { data: { date: string; pageViews: number; sessi
 type PageRow = Record<string, unknown> & { path: string; pageViews: number };
 type SourceRow = Record<string, unknown> & { key: string; source: string; medium: string; sessions: number };
 type EventRow = Record<string, unknown> & { name: string; count: number };
+type LandingRow = Record<string, unknown> & LandingSummary;
 
 const EVENT_LABEL: Record<string, string> = {
   check_started: 'Fee check started',
@@ -186,6 +188,30 @@ export function TrafficSection() {
               />
             </VStack>
           </Card>
+          {data.landingPages ? (
+            <Card padding={4}>
+              <VStack gap={3}>
+                <Heading level={2}>Landing pages</Heading>
+                <Text type="supporting" color="secondary">
+                  Where visits start, and what they lead to. “From AI assistants” counts sessions referred by ChatGPT, Perplexity, Copilot, Gemini and similar. GA4 counts: purchases here are fewer than real orders.
+                </Text>
+                <Table<LandingRow>
+                  data={landingSummary(data.landingPages).slice(0, 50) as LandingRow[]}
+                  idKey="path"
+                  density="compact"
+                  textOverflow="truncate"
+                  columns={[
+                    { key: 'path', header: 'Page', width: proportional(3) },
+                    { key: 'sessions', header: 'Sessions', width: pixel(90), align: 'end' },
+                    { key: 'aiSessions', header: 'From AI assistants', width: pixel(140), align: 'end' },
+                    { key: 'checks', header: 'Checks', width: pixel(80), align: 'end' },
+                    { key: 'checkouts', header: 'Checkouts', width: pixel(90), align: 'end' },
+                    { key: 'purchases', header: 'Purchases', width: pixel(90), align: 'end' },
+                  ]}
+                />
+              </VStack>
+            </Card>
+          ) : null}
         </>
       ) : null}
     </>

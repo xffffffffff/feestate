@@ -309,7 +309,7 @@ test('traffic caches reports and includes checker_first_input and checkout_payab
   const f=await fixture(t,{env:{GA4_PROPERTY_ID:'123',GA4_CREDENTIALS_FILE:file},http});
   const result=await f.call('/api/admin/traffic?range=7d'); assert.equal(result.body.configured,true); assert.equal(result.body.totals.pageViews,10);
   assert.deepEqual(result.body.events,[{name:'checker_first_input',count:1},{name:'check_started',count:2},{name:'checkout_payable',count:3}]);
-  await f.call('/api/admin/traffic?range=7d'); assert.equal(calls,6);
+  await f.call('/api/admin/traffic?range=7d'); assert.equal(calls,8); // +2 landing page reports (v1.3)
   assert.equal((await f.call('/api/admin/traffic?range=1d')).status,400);
 });
 test('traffic upstream failure uses 502 without leaking credentials',async t=>{

@@ -56,6 +56,11 @@ export function openStore(dataDir) {
       migrate(db);
       db.exec('COMMIT');
     }
+    // Keep user_version at 3 so the previous image can reopen this volume after a rollback.
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS keyword_stats (keyword TEXT PRIMARY KEY, data TEXT NOT NULL, fetched_at TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS competitor_pages (id TEXT PRIMARY KEY, fetched_at TEXT, title TEXT, headings TEXT, questions TEXT, error TEXT, error_at TEXT);
+      CREATE TABLE IF NOT EXISTS idea_decisions (key TEXT PRIMARY KEY, status TEXT NOT NULL CHECK(status IN ('planned','later','rejected','done')), note TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL);`);
     return db;
   } catch (error) {
     db.close(); // SQLite rolls back an open migration transaction.

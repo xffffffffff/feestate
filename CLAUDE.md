@@ -64,6 +64,7 @@ bash deploy/tests/run.sh  # 部署脚本桩测试
 - 接口契约 `docs/admin-api.md`，后端由 Codex 实现。登录只靠 Cloudflare Access，后端校验 JWT，不要加任何绕过开关。
 - 横幅另有构建时快照：`next.config.ts` 构建时读一次 `/api/config`，把当前横幅写进静态 HTML（`lib/buildBanner.ts`），首屏就有；浏览器加载后仍以 `/api/config` 为准。后台改了横幅要重新构建，静态页才同步。
 - 横幅、表单链接、物业版可见、在售商品是**运行时设置**（`lib/siteConfig.ts` 读 `/api/config`），不要再写成构建时常量。
+- 后台「Page ideas」（`components/admin/IdeasSection.tsx`，引擎 `lib/seo/`，契约 `docs/admin-api.md` v1.3）只出建议、不写内容；建议里的标题是中性的工作标题，不写「合法/违法/禁止」这类结论。`lib/seo/inventory.ts` 只能在服务端用（构建时在 `app/admin/page.tsx` 生成），别在 client 组件里直接 import。新增指南页后，若它是某个费用名称、主题或地方的专页，在 `inventory.ts` 的 `DEDICATED` 里登记，否则报告会继续建议做这一页。
 - 统计用 GTM（`components/Analytics.tsx`）。同意按地区：EEA、英国、瑞士默认 denied（无 Cookie），其他地区 analytics_storage granted（设 `_ga` Cookie），广告类一律 denied；隐私页写的是同一套，改其一必须同改另一。不得在 `/unlock/` 加载；事件不带任何用户输入。
 
 ## 界面约定

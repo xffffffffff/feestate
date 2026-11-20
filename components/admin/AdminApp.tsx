@@ -17,20 +17,24 @@ import {
   ChartBarIcon,
   Cog6ToothIcon,
   HomeIcon,
+  LightBulbIcon,
   ScaleIcon,
   ShoppingCartIcon,
 } from '@heroicons/react/24/outline';
 import { AdminError, adminApi, usd, when, type Monitor, type Sales, type Settings } from '@/lib/adminApi';
 import { OrdersSection, MonitorSection, SettingsSection, TrafficSection, SalesChart } from './Sections';
+import { IdeasSection } from './IdeasSection';
+import type { SiteInventory } from '@/lib/seo/types';
 
 // The admin console: one static page, sections chosen by the #hash so links and reloads keep
 // the place. Contract: docs/admin-api.md. Built from Astryx components (AppShell, SideNav,
 // Card, Table, Switch …); the charts are Recharts, as in Astryx's dashboard template.
 
-type SectionId = 'overview' | 'traffic' | 'orders' | 'monitor' | 'settings';
+type SectionId = 'overview' | 'traffic' | 'ideas' | 'orders' | 'monitor' | 'settings';
 const SECTIONS: { id: SectionId; label: string; icon: typeof HomeIcon }[] = [
   { id: 'overview', label: 'Overview', icon: HomeIcon },
   { id: 'traffic', label: 'Traffic', icon: ChartBarIcon },
+  { id: 'ideas', label: 'Page ideas', icon: LightBulbIcon },
   { id: 'orders', label: 'Orders and sales', icon: ShoppingCartIcon },
   { id: 'monitor', label: 'Law monitor', icon: ScaleIcon },
   { id: 'settings', label: 'Switches and settings', icon: Cog6ToothIcon },
@@ -56,7 +60,8 @@ function useHashSection(): [SectionId, (s: SectionId) => void] {
 
 type Auth = { state: 'checking' } | { state: 'ok'; email: string } | { state: 'denied' } | { state: 'off' } | { state: 'down'; message: string };
 
-export function AdminApp() {
+/** `inventory`: the site's own pages, built on the server at build time (lib/seo/inventory.ts). */
+export function AdminApp({ inventory }: { inventory: SiteInventory }) {
   const [auth, setAuth] = useState<Auth>({ state: 'checking' });
   const [section, go] = useHashSection();
 
@@ -128,6 +133,7 @@ export function AdminApp() {
       <VStack gap={6} maxWidth={1200}>
         {section === 'overview' ? <Overview go={go} /> : null}
         {section === 'traffic' ? <TrafficSection /> : null}
+        {section === 'ideas' ? <IdeasSection inventory={inventory} /> : null}
         {section === 'orders' ? <OrdersSection /> : null}
         {section === 'monitor' ? <MonitorSection /> : null}
         {section === 'settings' ? <SettingsSection /> : null}

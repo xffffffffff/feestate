@@ -1,0 +1,67 @@
+// The site's own page list for the page-ideas report. Built on the server at build time
+// (app/admin/page.tsx) from the same page data the site renders, then handed to the admin
+// console as plain JSON, so the console bundle does not carry the page bodies.
+// Server-only: it imports the content modules (JSX).
+
+import { getPages } from '@/content';
+import { IL_ITEMS } from '@/content/il/items-data';
+import { IL_ITEM_DETAIL } from '@/content/il/items-detail';
+import { IL_FAQS } from '@/content/il/pages-ref';
+import { mentions } from './terms';
+import type { InventoryPage, SiteInventory } from './types';
+
+const none = { fees: [], topics: [], audiences: [], places: [] };
+
+/**
+ * Which page is *the* page for a term. Item pages are added from IL_ITEMS (the fee term ids are
+ * the item slugs). Checked by tests/ideas.test.ts: every slug here must exist.
+ */
+export const DEDICATED: Record<string, Partial<InventoryPage['dedicated']>> = {
+  'hb-3564': { topics: ['law-overview', 'effective-date', 'exemption'] },
+  'banned-fees': { topics: ['law-overview'] },
+  'application-fee': { fees: ['application-fee'] },
+  'first-page-disclosure': { topics: ['first-page'] },
+  'listing-disclosure': { topics: ['listing'] },
+  'chicago-rlto': { places: ['chicago'] },
+  'cook-county-rtlo': { places: ['cook-county'] },
+  'compliance-checklist': { topics: ['checklist'] },
+  'landlord-pack': { topics: ['lease-template'] },
+  tenants: { audiences: ['tenants'], topics: ['penalty'] },
+  portfolio: { audiences: ['property-managers'] },
+};
+
+export function buildInventory(): SiteInventory {
+  const items = new Map(IL_ITEMS.map((i) => [i.slug, i]));
+  const pages: InventoryPage[] = getPages('il').map((p) => {
+    const item = items.get(p.slug);
+    const questions =
+      p.slug === 'faq' ? IL_FAQS.map((f) => f.q) : item ? (IL_ITEM_DETAIL[item.ruleId]?.faq ?? []).map((f) => f.q) : [];
+    const dedicated = { ...none, ...DEDICATED[p.slug], ...(item ? { fees: [item.slug] } : {}) };
+    return {
+      path: `/il/${p.slug}/`,
+      title: p.title,
+      h1: p.h1,
+      group: p.group ?? 'core',
+      updated: p.updated,
+      noindex: Boolean(p.noindex),
+      dedicated,
+      mentions: mentions([p.title, p.h1, p.short, p.description, ...questions].join(' ')),
+      questions,
+    };
+  });
+  const extra = (path: string, title: string, group: string): InventoryPage => ({
+    path,
+    title,
+    h1: title,
+    group,
+    updated: '',
+    noindex: false,
+    dedicated: none,
+    mentions: mentions(title),
+    questions: [],
+  });
+  return {
+    builtAt: new Date().toISOString(),
+    pages: [extra('/', 'FeeState home', 'home'), extra('/il/', 'Illinois rental fee checker', 'tool'), ...pages, extra('/about/', 'About FeeState', 'about')],
+  };
+}

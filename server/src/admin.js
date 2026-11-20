@@ -1,6 +1,11 @@
 import { readSettings, updateSettings } from './settings.js';
 import { createAccessVerifier } from './access.js';
 import { createTraffic } from './traffic.js';
+import { createGoogleAuth } from './google-auth.js';
+import { createBing } from './bing.js';
+import { createSearch } from './search.js';
+import { createCompetitors } from './competitors.js';
+import { createIdeas } from './ideas.js';
 import { createMonitor } from './monitor.js';
 import { revokeOrderAccess } from './storage.js';
 
@@ -21,9 +26,14 @@ const derivedStatuses = new Map([
 export function createAdmin({ db, env, clock, send, fail, body, knownIds, mailer, accessVerifier, fetchJwks, http, fetchSource, monitorSources }) {
   const configured = Boolean(env.CF_ACCESS_TEAM_DOMAIN && env.CF_ACCESS_AUD);
   const verify = accessVerifier || createAccessVerifier({ env, clock, fetchJwks });
-  const traffic = createTraffic({ env, clock, http });
+  const accessToken = createGoogleAuth({ env, clock, http });
+  const traffic = createTraffic({ env, clock, http, accessToken });
+  const bing = createBing({ db, env, clock, http });
+  const search = createSearch({ env, clock, http, accessToken, bing });
+  const ideas = createIdeas({ db, clock });
   const monitor = createMonitor({ db, env, clock, fetchSource, mailer, sources: monitorSources });
-  const settingsShape = () => ({ ...readSettings(db), stripeConfigured: Boolean(env.STRIPE_SECRET_KEY), resendConfigured: Boolean(env.RESEND_API_KEY), gaConfigured: Boolean(env.GA4_PROPERTY_ID && env.GA4_CREDENTIALS_FILE), monitorAlertsTo: env.MONITOR_ALERT_EMAIL || null });
+  const competitors = createCompetitors({ db, clock, http: fetchSource ?? http });
+  const settingsShape = () => ({ ...readSettings(db), stripeConfigured: Boolean(env.STRIPE_SECRET_KEY), resendConfigured: Boolean(env.RESEND_API_KEY), gaConfigured: Boolean(env.GA4_PROPERTY_ID && env.GA4_CREDENTIALS_FILE), gscConfigured: search.gscConfigured, bingConfigured: bing.configured, monitorAlertsTo: env.MONITOR_ALERT_EMAIL || null });
   const writeLog = (action, email) => console.info('admin write', action, email, new Date(clock()).toISOString());
   function sales(url) {
     const today = new Date(clock()).toISOString().slice(0,10);
@@ -73,6 +83,14 @@ export function createAdmin({ db, env, clock, send, fail, body, knownIds, mailer
     try { admin=await verify(req.headers['cf-access-jwt-assertion']); } catch { admin=null; }
     if (!admin?.email) { fail(res,'unauthorized'); return true; }
     if (req.method==='GET' && path==='/api/admin/me') send(res,200,{ email:admin.email });
+    else if (req.url.startsWith('/api/admin/ideas/') && req.method === 'PUT') {
+      // URL.pathname normalizes even percent-encoded dot segments before routing.
+      const key = req.url.split('?', 1)[0].slice('/api/admin/ideas/'.length);
+      if (key.includes('/')) bad('key');
+      const result = ideas.put(key, await body(req, 65536));
+      writeLog(`idea ${result.decision.key} ${result.decision.status}`, admin.email);
+      send(res, 200, result);
+    }
     else if (path==='/api/admin/settings' && req.method==='GET') send(res,200,settingsShape());
     else if (path==='/api/admin/settings' && req.method==='PUT') { const input=await body(req,65536); db.exec('BEGIN'); try { updateSettings(db,input,knownIds,clock()); db.exec('COMMIT'); } catch (error) { db.exec('ROLLBACK'); throw error; } writeLog('settings',admin.email); send(res,200,settingsShape()); }
     else if (path==='/api/admin/sales' && req.method==='GET') send(res,200,sales(url));
@@ -86,6 +104,28 @@ export function createAdmin({ db, env, clock, send, fail, body, knownIds, mailer
       else { writeLog('revoke',admin.email); send(res,200,{ order }); }
     }
     else if (path==='/api/admin/traffic' && req.method==='GET') { const range=url.searchParams.get('range')??'28d'; if (!['7d','28d','90d'].includes(range)) bad('range'); try { send(res,200,await traffic(range)); } catch { fail(res,'upstream_error'); } }
+    else if (path === '/api/admin/search' && req.method === 'GET') {
+      const range = url.searchParams.get('range') ?? '28d';
+      if (!['28d', '90d'].includes(range)) bad('range');
+      send(res, 200, await search.report(range));
+    }
+    else if (path === '/api/admin/keywords' && req.method === 'POST') {
+      const result = await bing.keywords(await body(req, 65536));
+      writeLog('keywords', admin.email);
+      send(res, 200, result);
+    }
+    else if (path === '/api/admin/competitors' && req.method === 'GET') send(res, 200, competitors.state());
+    else if (path === '/api/admin/competitors/check' && req.method === 'POST') {
+      try {
+        const result = await competitors.check();
+        writeLog('competitors check', admin.email);
+        send(res, 200, result);
+      } catch (error) {
+        if (error.code === 'busy') fail(res, 'busy', 'Competitor check is running');
+        else throw error;
+      }
+    }
+    else if (path === '/api/admin/ideas' && req.method === 'GET') send(res, 200, ideas.state());
     else if (path==='/api/admin/monitor' && req.method==='GET') send(res,200,monitor.state());
     else if (path==='/api/admin/monitor/check' && req.method==='POST') { try { const result=await monitor.check(); writeLog('monitor check',admin.email); send(res,200,result); } catch (error) { if (error.code==='busy') fail(res,'busy'); else throw error; } }
     else if (req.method==='GET' && /^\/api\/admin\/monitor\/events\/\d+$/.test(path)) { const event=monitor.event(Number(path.split('/').at(-1))); if (!event) fail(res,'not_found'); else send(res,200,event); }
@@ -93,5 +133,5 @@ export function createAdmin({ db, env, clock, send, fail, body, knownIds, mailer
     else fail(res,'not_found');
     return true;
   }
-  return { handle, close: monitor.close };
+  return { handle, close() { monitor.close(); competitors.close(); } };
 }

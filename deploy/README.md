@@ -103,6 +103,10 @@ web 冒烟清单在 `deploy/smoke.txt`，API 清单在 `deploy/smoke-api.txt`，
 
 在 Google Cloud 创建用于 GA4 Data API 的服务账号，把该账号加入 GA4 属性并授予 **Viewer**，填写 `GA4_PROPERTY_ID`。将服务账号 JSON 安全放在宿主机 `/opt/feestate/secrets/ga4.json`（或修改 `GA4_CREDENTIALS_HOST_PATH`），Compose 会只读挂载到容器的 `/run/secrets/ga4.json`。先确保宿主机文件存在，再启动 API 容器；不要把 JSON 加入仓库。`GA4_CREDENTIALS_FILE` 填容器内路径。
 
+在同一个 Google Cloud 项目启用 **Google Search Console API**。由属性所有者在 Search Console 选择目标属性，打开「设置 → 用户和权限 → 添加用户」，输入上述 JSON 中的 `client_email`，授予可查看搜索效果的权限。在服务器 `.env` 填写 `GSC_SITE_URL`，域名属性填 `sc-domain:feestate.com`，网址前缀属性填已验证的完整前缀，例如 `https://feestate.com/`。使用原始值，API 会负责 URL 编码。只启用 Search Console 时也要挂载服务账号 JSON，`GA4_PROPERTY_ID` 可留空。
+
+在 Bing Webmaster Tools 添加并验证站点，在「设置 → API 访问 → API 密钥」生成密钥。在服务器 `.env` 填写 `BING_WEBMASTER_API_KEY`，并把已验证的完整站点地址填入 `BING_SITE_URL`。从部署目录执行 `docker compose up -d --no-deps api` 使新环境生效，打开管理后台的页面选题查看两个来源是否返回数据。
+
 如需法条变更提醒，填写 `MONITOR_ALERT_EMAIL`；每日检查时间由 `MONITOR_HOUR_UTC` 指定，默认 14 UTC。需要已配置的 Resend 发件人及密钥才能发告警。首次检查建立基线，不发送变更邮件；后台可手动检查并审阅事件。管理设置首次由环境变量播种，此后数据库为准。
 
 ## 支付配置与数据

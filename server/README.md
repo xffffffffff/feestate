@@ -35,7 +35,10 @@ curl http://127.0.0.1:8787/api/health
 | `CF_ACCESS_AUD` | Cloudflare Access 应用 AUD；未配置时所有管理 API 返回 404 |
 | `ADMIN_EMAILS` | 可选，管理邮箱白名单，逗号分隔 |
 | `GA4_PROPERTY_ID` | GA4 属性 ID；与凭据文件同时配置才启用流量数据 |
-| `GA4_CREDENTIALS_FILE` | GA4 Viewer 服务账号 JSON 在容器内的路径 |
+| `GA4_CREDENTIALS_FILE` | GA4 和 Search Console 共用的 Google 服务账号 JSON 在容器内的路径 |
+| `GSC_SITE_URL` | Search Console 属性标识，例如 `sc-domain:feestate.com` 或 `https://feestate.com/`。与凭据路径同时配置时启用 |
+| `BING_WEBMASTER_API_KEY` | Bing Webmaster Tools 的服务端 API 密钥 |
+| `BING_SITE_URL` | Bing 已验证的站点地址，例如 `https://feestate.com/`。与 Bing 密钥同时配置时启用搜索和关键词数据 |
 | `MONITOR_ALERT_EMAIL` | 可选，法条监控变更邮件收件人 |
 | `MONITOR_HOUR_UTC` | 每日检查的 UTC 小时，默认 `14` |
 
