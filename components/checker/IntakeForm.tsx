@@ -24,7 +24,8 @@ export function IntakeForm({
         name={`${idPrefix}-location`}
         legend="Where is the property?"
         value={intake.location}
-        onChange={(location) => onChange({ location })}
+        // The coverage answer is about one ordinance: a new location asks it again.
+        onChange={(location) => onChange(location === intake.location ? { location } : { location, localCoverage: null })}
         options={[
           { value: 'chicago', label: 'Chicago' },
           { value: 'cook', label: 'Cook County, outside Chicago' },
@@ -36,8 +37,10 @@ export function IntakeForm({
           <div className="panel warn">
             <strong>
               {intake.localCoverage === 'excluded'
-                ? 'Local fee limits not applied: you said the ordinance does not cover this unit'
-                : intake.localCoverage === 'covered'
+                ? 'Local fee limits not applied: you said this residence is excluded'
+                : intake.localCoverage === 'own_ordinance'
+                  ? 'County ordinance not applied: you said the town has its own ordinance'
+                  : intake.localCoverage === 'covered'
                   ? 'Local rules apply on top of the state law'
                   : 'Local limits are checked as if the ordinance covers this unit'}
             </strong>
@@ -56,13 +59,18 @@ export function IntakeForm({
             options={[
               { value: 'unsure', label: 'Not sure — check as if it does (the cautious course)' },
               { value: 'covered', label: 'Yes, it covers this unit' },
+              // Two different answers (Illinois attorney, 2026-11-19): an excluded residence keeps some
+              // duties under the ordinance; a town with its own ordinance has rules not checked here.
               {
                 value: 'excluded',
                 label:
                   intake.location === 'cook'
-                    ? 'No — an excluded unit, or a town with its own ordinance'
-                    : 'No — an excluded unit',
+                    ? 'No — this residence qualifies for an exclusion under § 42-102(a)'
+                    : 'No — this unit is excluded under § 5-12-020',
               },
+              ...(intake.location === 'cook'
+                ? [{ value: 'own_ordinance' as const, label: 'No — this town has its own qualifying ordinance (§ 42-101(d))' }]
+                : []),
             ]}
           />
           <div className="field" style={{ maxWidth: 320, marginBottom: 22 }}>

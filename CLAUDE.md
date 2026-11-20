@@ -37,7 +37,7 @@ bash deploy/tests/run.sh  # 部署脚本桩测试
 - 成文没说的，写「本条未规定」或标明是我们的解释，不要写成法定结论。
 - 改规则要同时改：`rules/il/*.json`（版本号、`lastVerified`）、`rules/il/cases.json`（回归用例）、`content/il/changelog.ts`（更新日志）。
 - 不出现「保证合规」「法律认证」这类措辞。没有「合规」状态。
-- 第一页披露与 Safer Homes 摘要的页序：IDHR 已于 2026-11-16 邮件答复——摘要必须附在租约最前面，摘要法不禁止把费用页放在紧随其后的租约正文第 1 页；IDHR 不解释 §35。注意法条：首页附摘要的规定在 765 ILCS 752/20（Summary of Rights for Safer Homes Act），每页底部要租客签名；IDHR 邮件引的 750/27（Safe Homes Act）是另一部法、另一件事，网站上不要照抄。生成器只保留这一种页序，文档一律不加 DRAFT。§35(b) 的「第一页」是否指这一页，仍待总检察长或法院。再有答复时改 `rules/il/firstPagePolicy.ts`，并同步改 `content/il/pages-disclosure.tsx` 的 conflict 一节（那段是手写的）。邮件原文和收件人姓名不得出现在网站上。
+- 第一页披露与 Safer Homes 摘要的页序：IDHR 已于 2026-11-16 邮件答复——摘要必须附在租约最前面，摘要法不禁止把费用页放在紧随其后的租约正文第 1 页；IDHR 不解释 §35。注意法条：首页附摘要的规定在 765 ILCS 752/20（Summary of Rights for Safer Homes Act），每页底部要租客签名；IDHR 邮件引的 750/27（Safe Homes Act）是另一部法、另一件事，网站上不要照抄。生成器只保留这一种页序，文档一律不加 DRAFT。§35(b) 的「第一页」是否指这一页，仍待总检察长或法院。伊州执照律师 2026-11-19 的意见：摘要现为 4 页，费用页通常是第 5 页，属过渡安排；费用页标题用中性的 *Schedule of Non-Optional Rental Fees*，页面上不写「page 1」，也不写是否适用或豁免（这些只留在房东看的报告和文案包里）；页序和未决问题在下载、打印前说明（`firstPagePolicy.ts` 的 `deliveryNote`）。再有答复时改 `rules/il/firstPagePolicy.ts`，并同步改 `content/il/pages-disclosure.tsx` 的 conflict 一节（那段是手写的）。邮件原文和收件人姓名不得出现在网站上。
 
 ## 判定引擎的不变量（有测试守着，别绕开）
 
@@ -80,4 +80,4 @@ bash deploy/tests/run.sh  # 部署脚本桩测试
 
 ## 还开着的事
 
-见 `PLAN-v3.1.md` 附录 C。网站已部署。2026-11-17 合作律师（**非伊利诺伊执照**）通读了已颁布文本，并审核了规则与结果文案、第一页与文档模板、芝加哥与 Cook County 条款、销售条款与隐私页，未提出修改。方法页据此显示（`content/il/changelog.ts` 的 `REVIEW_STEPS`）；每页署名按页显示（同文件 `ATTORNEY_REVIEW_BY_PAGE`），不在清单里的页面一律写未经律师审核，律师审核后改过的内容要写明。伊利诺伊执照律师审核仍未做，署名不得写成「Illinois attorney」。
+见 `PLAN-v3.1.md` 附录 C。网站已部署。2026-11-17 合作律师（**非伊利诺伊执照**）通读了已颁布文本，并审核了规则与结果文案、第一页与文档模板、芝加哥与 Cook County 条款、销售条款与隐私页，未提出修改。方法页据此显示（`content/il/changelog.ts` 的 `REVIEW_STEPS`）；每页署名按页显示（同文件 `ATTORNEY_REVIEW_BY_PAGE`），不在清单里的页面一律写未经律师审核，律师审核后改过的内容要写明。2026-11-19 一位**伊利诺伊执照律师**书面回答了审阅包里的问题（租客文件、申请费合计与收据、同月滞纳金合计、芝加哥与 Cook 排除、Cook 告知义务、结账与隐私措辞），用户同意据此署名（2026-11-20）。署名只出现在 `ILLINOIS_REVIEW_BY_PAGE` 列出的页面，且只说它覆盖的那部分内容；全站的伊州律师审核仍未做，不得写成全站或整页经伊州律师审核。结账同意文字与隐私页（审阅包第 8、9 题）律师认为基本没问题，用户另请顾问确认维持现状的风险，暂不改。

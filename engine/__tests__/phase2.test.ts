@@ -87,9 +87,9 @@ describe('first-page disclosure', () => {
     expect(optionalAt).toBeGreaterThan(text.indexOf('Utilities'));
     expect(text.indexOf('Garage parking')).toBeGreaterThan(optionalAt);
   });
-  it('states utilities and the chosen placement', () => {
+  it('states utilities, and says nothing on the page about its placement', () => {
     expect(text).toContain('Rent includes: water, trash. Tenant pays: electric, gas.');
-    expect(text).toContain('first page of the lease');
+    expect(text).not.toContain('Placement:');
   });
   it('stays a DRAFT while a fee is unclassified, and says why', () => {
     expect(doc.watermark).toBe('DRAFT');
@@ -103,11 +103,13 @@ describe('first-page disclosure', () => {
     expect(buildFirstPage({ party, groups: g, utilities, options: emptyFirstPageOptions(), rs }).watermark).toBe('DRAFT');
     expect(buildFirstPage({ party, groups: g, utilities: { mode: null, included: '', tenantPays: '' }, options, rs }).watermark).toBe('DRAFT');
   });
-  it('in Illinois the fee page always follows the Safer Homes summary (IDHR, 2026-11-16)', () => {
+  it('in Illinois the fee page always follows the Safer Homes summary (IDHR, 2026-11-16), and never calls itself page 1 (attorney, 2026-11-19)', () => {
     const policy = getFirstPagePolicy('il');
     expect(policy.options.map((o) => o.id)).toEqual(['summary_first']);
-    const doc = buildFirstPage({ party, groups, utilities, options: { ...options, pageOrder: 'summary_first' }, rs });
-    expect(docToText(doc)).toContain('follows the Summary of Rights for Safer Homes');
+    const doc = buildFirstPage({ party, groups, utilities, options: { ...options, pageOrder: 'summary_first' }, rs, deliveryNote: policy.deliveryNote });
+    expect(docToText(doc)).not.toMatch(/page 1/i);
+    expect(doc.deliveryNote).toContain('immediately after it');
+    expect(doc.deliveryNote).toContain('usually comes fifth');
   });
   it('in Illinois the first page is never marked DRAFT, even with open items', () => {
     const policy = getFirstPagePolicy('il');
@@ -419,22 +421,31 @@ describe('documents follow the check (review 2026-11-19)', () => {
     expect(addendumIssues({ groups: g, utilities, rs }).join(' ')).toContain('Section 1 lists no non-optional fees');
   });
 
-  it('states whether the section covers the lease instead of assuming it', () => {
-    const page = (scope: Parameters<typeof scopeSentence>[0]) => docToText(buildFirstPage({ party, groups, utilities, options: opts, rs, scope }));
-    expect(page('covered')).toContain('Required on the first page of the lease by 765 ILCS 705/35(b).');
-    for (const scope of ['exempt', 'not_yet_covered', 'boundary', 'unsure', null] as const) {
-      expect(page(scope), String(scope)).not.toContain('Required on the first page');
+  // Illinois attorney, 2026-11-19: a neutral title, and no coverage or exemption statement on what the
+  // tenant receives; that status stays in what the landlord reads.
+  it('tenant documents carry a neutral title and no statement on whether the section applies', () => {
+    const page = docToText(buildFirstPage({ party, groups, utilities, options: opts, rs }));
+    expect(page).toContain('SCHEDULE OF NON-OPTIONAL RENTAL FEES');
+    for (const words of ['Required on the first page', 'Prepared voluntarily', 'exempt', 'page 1', 'has not been confirmed']) {
+      expect(page, words).not.toContain(words);
     }
-    expect(page('exempt')).toContain('Prepared voluntarily');
-    expect(page('boundary')).toContain('as if the section applies');
-    expect(docToText(buildAddendum({ party, groups, utilities, rs, scope: 'not_yet_covered' }))).toContain('applies to leases entered into after');
+    const addendum = docToText(buildAddendum({ party, groups, utilities, rs }));
+    for (const words of ['Prepared voluntarily', 'exempt', 'has not been confirmed']) expect(addendum, words).not.toContain(words);
+    // The wording pack is the landlord's own: it still says when coverage is not settled.
     expect(docToText(buildWordingPack({ groups, utilities, rs, scope: 'unsure' }))).toContain('has not been confirmed');
+    expect(scopeSentence('exempt', rs, '')).toContain('Prepared voluntarily');
+  });
+
+  it('tells the landlord what happens to a fee left off the page', () => {
+    const lock = [{ ...emptyFee('lock'), name: 'Lockout fee', amount: 75 }];
+    const g = groupFees(lock, evaluateFees(lock, { location: 'other_il' }, rs));
+    expect(firstPageIssues({ groups: g, utilities, options: opts }).join(' ')).toContain('a tenant is not liable for a non-optional fee left off the first page');
   });
 
   it('carries the delivery note with the first page, never on it, and never a DRAFT mark in Illinois', () => {
     const policy = getFirstPagePolicy('il');
     const doc = buildFirstPage({ party, groups, utilities, options: opts, rs, markDraft: policy.markDraft, deliveryNote: policy.deliveryNote });
-    expect(doc.deliveryNote).toContain('not been confirmed by the Attorney General or a court');
+    expect(doc.deliveryNote).toContain('No published decision or official interpretation yet confirms');
     expect(docToText(doc)).not.toContain(policy.deliveryNote);
     expect(doc.watermark).toBeNull();
   });
@@ -447,5 +458,21 @@ describe('documents follow the check (review 2026-11-19)', () => {
     const { text } = allDocs(list, { location: 'other_il' });
     expect(text).not.toContain('$100');
     expect(text).not.toContain('$60');
+  });
+});
+
+// Illinois attorney's advice, 2026-11-19, with the statute text checked on 2026-11-20.
+describe('local remedies and the page-order note', () => {
+  it('local cards explain remedies apart from the limits', () => {
+    const chicago = docToText(buildLocalCard({ rs, location: 'chicago', monthlyRent: 1000 })!);
+    expect(chicago).toContain('If a lease term breaks the ordinance');
+    expect(chicago).toContain("two months' rent if the landlord attempts to enforce it");
+    expect(chicago).toContain('§ 5-12-180');
+    const cook = docToText(buildLocalCard({ rs, location: 'cook', monthlyRent: 1000 })!);
+    expect(cook).toContain('whichever is greater (§ 42-104(g))');
+    expect(cook).toContain('does not itself award attorney');
+  });
+  it('the delivery note says to keep the signed summary pages, and why', () => {
+    expect(getFirstPagePolicy('il').deliveryNote).toContain('765 ILCS 752/25');
   });
 });

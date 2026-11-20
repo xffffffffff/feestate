@@ -182,6 +182,10 @@ function LocalBody({ location }: { location: Extract<Location, 'chicago' | 'cook
         </table>
       </div>
       <p>
+        The limit is for all late charges on the same month’s rent together: a flat fee and a daily
+        or percentage charge on one month’s rent are added up.
+      </p>
+      <p>
         The state section sets no late fee cap of its own, so this local limit is the one that
         matters. A late fee the lease imposes still has to be on the first page of the lease and in
         the listing under the state law.
@@ -225,6 +229,17 @@ function LocalBody({ location }: { location: Extract<Location, 'chicago' | 'cook
         move-out walk-through is a different matter: see{' '}
         <Link href="/il/move-in-move-out-inspection-fee/">walk-through fees</Link>.
       </p>
+
+      {layer.remedies?.length ? (
+        <>
+          <h2 id="remedies">If a lease term breaks the ordinance</h2>
+          <ul>
+            {layer.remedies.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
+        </>
+      ) : null}
 
       <h2 id="who">Who is outside the ordinance</h2>
       <p>{layer.exclusion}</p>

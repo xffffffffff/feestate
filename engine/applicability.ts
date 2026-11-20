@@ -47,6 +47,14 @@ export function assessApplicability(intake: Intake, rs: Ruleset): Applicability 
       notes: [
         'Even where the section does not apply, tenants can still ask about fees and utilities and ask for a written lease.',
         'Other laws can still apply. A §35 exemption does not determine whether local rental rules apply; Chicago and Cook County have separate exclusions, and some provisions reach otherwise excluded units.',
+        // Illinois attorney, 2026-11-19: an LLC's member living there is not by itself owner occupancy.
+        'If an LLC alone owns the property, a member living there does not by itself make it owner-occupied: an LLC is a legal entity distinct from its members, and members have no interest in its property (805 ILCS 180/5-1(c), 180/30-1(a)).',
+        // Cook County's separate duty for an excluded residence (Illinois attorney, 2026-11-19).
+        ...(intake.location === 'cook'
+          ? [
+              'In suburban Cook County, a residence excluded from the county ordinance still has a duty: the owner must disclose the exclusion to prospective tenants in marketing materials and state it prominently on any application materials before accepting an application fee, a credit-check fee, or a holding fee (Cook County Code § 42-102(b)).',
+            ]
+          : []),
       ],
       ruleIds: [exemption.id],
       citations: [exemption.source],

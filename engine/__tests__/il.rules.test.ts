@@ -152,7 +152,7 @@ interface GroupCase {
   location: string;
   rent?: number;
   separate?: Record<string, string>;
-  localCoverage?: 'covered' | 'excluded';
+  localCoverage?: 'covered' | 'excluded' | 'own_ordinance';
   fees: (Partial<FeeInput> & { id: string })[];
   expect: Record<string, string>;
   flags?: string[];
@@ -317,5 +317,39 @@ describe('IL applicability', () => {
   it('asks again when a saved answer is the old "on or after" one', () => {
     expect(normalizeLeaseTiming('on_or_after')).toBeNull();
     expect(normalizeLeaseTiming('on_effective_date')).toBe('on_effective_date');
+  });
+});
+
+// Illinois attorney, 2026-11-19: "excluded residence" and "town with its own ordinance" are two answers.
+describe('local ordinance coverage answers', () => {
+  const deposit: FeeInput = {
+    ...emptyFee('d'), name: 'Security deposit', amount: 2000, frequency: 'one_time', purpose: 'deposit_movein_late',
+    subPurpose: 'deposit', optional: false, onFirstPage: true, inListing: true,
+  };
+  const at = (localCoverage: 'covered' | 'excluded' | 'own_ordinance' | null) =>
+    evaluateFee(deposit, { location: 'cook', monthlyRent: 1000, localCoverage }, rs);
+  it('an excluded residence skips the caps but is told which duties remain', () => {
+    expect(at(null).status).toBe('conditional');
+    const r = at('excluded');
+    expect(r.status).not.toBe('conditional');
+    expect(r.notes.join(' ')).toContain('§ 42-102(b)');
+    expect(r.notes.join(' ')).toContain('§ 42-113');
+  });
+  it('a town with its own ordinance is said to be unchecked, not covered', () => {
+    const r = at('own_ordinance');
+    expect(r.status).not.toBe('conditional');
+    expect(r.notes.join(' ')).toContain('has not checked that municipality');
+    expect(r.notes.join(' ')).not.toContain('§ 42-113');
+  });
+});
+
+describe('exemption note for the landlord', () => {
+  it('says an LLC member living there is not by itself owner occupancy, and in Cook County names the exclusion notice', () => {
+    const intake: Intake = { location: 'cook', ownerOccupied: true, sixOrFewerUnits: true, leaseTiming: 'after', monthlyRent: null };
+    const a = assessApplicability(intake, rs);
+    expect(a.outcome).toBe('exempt');
+    expect(a.notes.join(' ')).toContain('805 ILCS 180/5-1(c)');
+    expect(a.notes.join(' ')).toContain('§ 42-102(b)');
+    expect(assessApplicability({ ...intake, location: 'other_il' }, rs).notes.join(' ')).not.toContain('§ 42-102(b)');
   });
 });

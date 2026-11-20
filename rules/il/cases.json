@@ -136,6 +136,7 @@
    "id": "app-fee-120-above-actual-cost",
    "group": "boundary",
    "location": "other_il",
+   "note": "Illinois attorney, 2026-11-19: a receipt below the charge does not support it, so the charge is over the $50 cap without a valid exception.",
    "fee": {
     "name": "Background check",
     "amount": 120,
@@ -146,7 +147,7 @@
     "billedWithin14DaysWithReceipt": true
    },
    "expect": {
-    "status": "conditional",
+    "status": "prohibited",
     "rules": [
      "il-705-35-c-1"
     ]
@@ -1550,6 +1551,41 @@
    "expect": {
     "l1": "conditional",
     "l2": "conditional"
+   }
+  },
+  {
+   "id": "group-cook-deposit-own-ordinance",
+   "location": "cook",
+   "rent": 1000,
+   "localCoverage": "own_ordinance",
+   "note": "Town with its own qualifying ordinance (§ 42-101(d)): the county caps are not applied; the town's rules are not checked.",
+   "fees": [
+    {
+     "id": "d1",
+     "name": "Security deposit",
+     "amount": 1000,
+     "frequency": "one_time",
+     "purpose": "deposit_movein_late",
+     "subPurpose": "deposit",
+     "optional": false,
+     "onFirstPage": true,
+     "inListing": true
+    },
+    {
+     "id": "d2",
+     "name": "Pet deposit",
+     "amount": 600,
+     "frequency": "one_time",
+     "purpose": "deposit_movein_late",
+     "subPurpose": "deposit",
+     "optional": false,
+     "onFirstPage": true,
+     "inListing": true
+    }
+   ],
+   "expect": {
+    "d1": "clear",
+    "d2": "clear"
    }
   }
  ]

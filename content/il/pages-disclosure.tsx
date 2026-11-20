@@ -84,17 +84,20 @@ export const firstPagePage: ContentPage = {
       <ul>
         <li>
           Whether the page right after the summary counts as “the first page of the lease” under
-          §35(b). That follows from IDHR’s answer as a reading, but no court and not the Attorney
-          General has confirmed it. It is the kind of question to put to an Illinois
-          landlord-tenant attorney.
+          §35(b). The summary is four pages, so the fee page usually comes fifth in the document.
+          No published decision or official interpretation confirms that this order meets §35(b).
+          Until one does, this is an interim arrangement.
         </li>
       </ul>
       <p>
-        The generator above builds the fee page for that position, after the summary, and prints
-        the placement on the page, so the document says how it was meant to be used. Anything
-        still open, such as a fee the checker could not classify, is listed above the preview:
-        settle it before you use the page. Changes are logged on the{' '}
-        <Link href="/il/methodology/">methodology page</Link>.
+        The generator above builds the fee page for that order: the complete, signed summary
+        first, the fee page immediately after it. The page itself does not call itself page 1;
+        the order and what is still open are explained next to the download and print buttons.
+        Keep the signed summary pages: if a landlord cannot produce each tenant’s signature at the
+        bottom of every summary page, the law presumes, unless the landlord shows otherwise, that
+        the summary law’s disclosure duty was not met <Cite>765 ILCS 752/25</Cite>. Anything still open, such as a fee the checker could not
+        classify, is listed above the preview: settle it before you use the page. Changes are
+        logged on the <Link href="/il/methodology/">methodology page</Link>.
       </p>
 
       <h2 id="what-not">What does not belong on the disclosure</h2>

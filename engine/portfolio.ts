@@ -317,7 +317,7 @@ export function parseProject(text: string, state: string, newId: () => string): 
         sixOrFewerUnits: tri(intake.sixOrFewerUnits),
         leaseTiming: oneOf(intake.leaseTiming, ['after', 'on_effective_date', 'before', 'unsure'] as const),
         monthlyRent: num((intake as { monthlyRent?: unknown }).monthlyRent),
-        localCoverage: oneOf((intake as { localCoverage?: unknown }).localCoverage, ['covered', 'excluded'] as const),
+        localCoverage: oneOf((intake as { localCoverage?: unknown }).localCoverage, ['covered', 'excluded', 'own_ordinance'] as const),
       },
       fees,
       todos,

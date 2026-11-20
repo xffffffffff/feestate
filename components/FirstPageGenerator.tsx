@@ -85,7 +85,7 @@ export function PartyFields({ value, onChange }: { value: PartyInfo; onChange: (
 // Example data, shown clearly marked while the visitor has no fee list of their own: ./docs/examples.ts
 
 export function FirstPageGenerator({ slug, policy }: { slug: string; policy: FirstPagePolicy }) {
-  const { rs, state, setState, loaded, groups, scope, party, rentConflict, setRent } = useDocs(slug);
+  const { rs, state, setState, loaded, groups, party, rentConflict, setRent } = useDocs(slug);
   const { utilities, firstPage: options } = state;
 
   // The rent is shared with the fee check (it sets the local limits): writing it here writes both.
@@ -97,7 +97,7 @@ export function FirstPageGenerator({ slug, policy }: { slug: string; policy: Fir
   const setUtilities = (patch: Partial<UtilitiesInfo>) => setState((s) => ({ ...s, utilities: { ...s.utilities, ...patch } }));
   const setOptions = (patch: Partial<FirstPageOptions>) => setState((s) => ({ ...s, firstPage: { ...s.firstPage, ...patch } }));
 
-  const doc = buildFirstPage({ party, groups, utilities, options, rs, scope, markDraft: policy.markDraft, deliveryNote: policy.deliveryNote });
+  const doc = buildFirstPage({ party, groups, utilities, options, rs, markDraft: policy.markDraft, deliveryNote: policy.deliveryNote });
   const issues = firstPageIssues({ groups, utilities, options });
   // Nothing of the visitor's own to show yet: preview an example instead of an empty page.
   const confirmedNone = groups.nonOptional.length === 0 && groups.held.length === 0 && options.noNonOptionalFees;

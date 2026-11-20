@@ -1,5 +1,5 @@
 {
-  "version": "2026-11-19.2",
+  "version": "2026-11-20.1",
   "lastVerified": "2026-11-18",
   "layers": {
     "chicago": {
@@ -7,7 +7,12 @@
       "name": "the Chicago Residential Landlord and Tenant Ordinance (RLTO)",
       "shortName": "Chicago RLTO",
       "citation": "Chicago Municipal Code ch. 5-12",
-      "exclusion": "Owner-occupied buildings with six or fewer units are excluded by § 5-12-020(a), except that §§ 5-12-130(j) and 5-12-160 still apply to them.",
+      "exclusion": "Owner-occupied buildings with six or fewer units are excluded by § 5-12-020(a), except that two sections still apply to them: § 5-12-130(j), written notice in advance before ending a periodic tenancy, not renewing a fixed-term lease or raising the rent; and § 5-12-160, the ban on lockouts.",
+      "excludedNote": "You said this unit is excluded under § 5-12-020, so the RLTO late fee limit (§ 5-12-140(h)) and deposit rules are not checked here. For an owner-occupied building with six or fewer units (§ 5-12-020(a)), two sections still apply: § 5-12-130(j), written notice in advance before ending a periodic tenancy, not renewing a fixed-term lease or raising the rent; and § 5-12-160, the ban on lockouts. Units excluded under § 5-12-020(b) keep § 5-12-160. The state check is unchanged.",
+      "remedies": [
+        "A lease term the RLTO prohibits, including a late fee above the § 5-12-140(h) limit, cannot be enforced. A tenant may recover actual damages caused by enforcing it, and two months' rent if the landlord attempts to enforce it (§ 5-12-140, final paragraph).",
+        "A plaintiff who prevails in an action under the RLTO is entitled to court costs and reasonable attorney's fees; eviction (forcible entry and detainer) actions are excepted (§ 5-12-180)."
+      ],
       "coverageNote": "For Chicago this tool checks the RLTO late fee limit and lists the deposit handling rules. Other parts of the ordinance are not checked.",
       "limits": {
         "late": {
@@ -48,8 +53,13 @@
       "name": "the Cook County Residential Tenant and Landlord Ordinance (RTLO)",
       "shortName": "Cook County RTLO",
       "citation": "Cook County Code ch. 42, art. IV, §§ 42-101 to 42-116 (the RTLO; enacted as §§ 42-801 to 42-816, Ord. No. 20-3562)",
-      "exclusion": "Owner-occupied buildings with six or fewer units are excluded by § 42-102(a)(6); single-family homes and single condo units are excluded only on the conditions in § 42-102(a)(7). An excluded owner must say so in marketing materials, and prominently on application materials, before accepting any application, credit check or holding fee (§ 42-102(b)); the lockout rules still apply to those units (§ 42-102(c)).",
+      "exclusion": "Owner-occupied buildings with six or fewer units are excluded by § 42-102(a)(6); single-family homes and single condo units are excluded only on the conditions in § 42-102(a)(7). If a residence is excluded under § 42-102(a), the owner must disclose the exclusion to prospective tenants in marketing materials and state it prominently on any application materials before accepting an application fee, a credit-check fee, or a holding fee (§ 42-102(b)). Section 42-102(c) extends the anti-lockout protection of § 42-113 to the residences listed in § 42-102(a)(3), (5), (6), (7) and (8).",
       "coverageNote": "For suburban Cook County this tool checks the RTLO late fee limit and deposit cap and lists the move-in fee steps. Other parts of the ordinance are not checked. The RTLO does not apply in a municipality that has its own qualifying ordinance (§ 42-101(d)) — Chicago, Evanston, Mount Prospect and Oak Park are known examples; check yours.",
+      "excludedNote": "You said this residence qualifies for an exclusion under § 42-102(a), so the RTLO late fee limit (§ 42-104(f)(9)), deposit cap (§ 42-111(a)) and move-in fee steps are not checked here. Duties that still apply: the owner must disclose the exclusion to prospective tenants in marketing materials and state it prominently on any application materials before accepting an application fee, a credit-check fee, or a holding fee (§ 42-102(b)); and § 42-102(c) extends the anti-lockout protection of § 42-113 to the residences listed in § 42-102(a)(3), (5), (6), (7) and (8). The state check is unchanged.",
+      "remedies": [
+        "If a landlord deliberately uses a lease containing a term the landlord knows the RTLO prohibits, including a late fee above the § 42-104(f)(9) limit, the tenant may recover actual damages or two months' rent, whichever is greater (§ 42-104(g)). That subsection does not itself award attorney's fees; some other remedies in the ordinance do, such as the lockout remedy in § 42-113(b)."
+      ],
+      "ownOrdinanceNote": "You said this unit is in a municipality with its own qualifying ordinance (§ 42-101(d)), so the county ordinance is not applied here. This tool has not checked that municipality's fee limits or disclosure rules. A municipality's name alone does not settle which ordinance covers a unit: check the municipality's ordinance, and where it does not cover the unit, the county and state rules. The state check is unchanged.",
       "limits": {
         "late": {
           "kind": "late_formula",

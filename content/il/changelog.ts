@@ -1,6 +1,8 @@
 // Edit this file when rules change or a review step is completed.
 // The methodology page renders it as-is, so keep entries factual and dated.
 
+import { longDate } from '@/engine/format';
+
 export interface ChangelogEntry {
   date: string; // ISO
   version: string;
@@ -8,6 +10,20 @@ export interface ChangelogEntry {
 }
 
 export const CHANGELOG: ChangelogEntry[] = [
+  {
+    date: '2026-11-20',
+    version: '2026-11-20.1',
+    changes: [
+      'Changes made on the written advice of an Illinois-licensed attorney (November 19, 2026). The statute and ordinance text behind them was checked again on November 20, AI-assisted.',
+      'First page: titled “Schedule of Non-Optional Rental Fees”. It no longer says whether the section applies to the lease or that the property is exempt; that stays in the landlord’s report. It no longer calls itself page 1 of the lease. Before download or print, the site explains the order: the complete, signed Summary of Rights for Safer Homes first (four pages), this page immediately after it, and that no published decision or official interpretation yet confirms this meets §35(b). It adds that a landlord who cannot produce the signed summary pages is presumed, unless shown otherwise, not to have met the summary law’s disclosure duty (765 ILCS 752/25).',
+      'Fee addendum: no longer says whether the section applies. Fees still being settled come with a reminder: list each one still charged as non-optional on the first page, or stop charging it; under §35(b) a tenant is not liable for a non-optional fee left off the first page of a covered lease.',
+      'Application fees: a charge above $50 that is more than the provider’s receipt for a third-party background check is now marked prohibited, not “check the amount”: the receipt supports only its own amount. The 765 ILCS 705/30 reminder on reusable screening reports now comes first in every application fee result.',
+      'Late fees in Chicago and suburban Cook County: the limit is described as covering all late charges on the same month’s rent together, and the box for charges that never combine reads “These late fees can never apply to the same month’s rent.” The Chicago and Cook County pages and cards now explain remedies separately: Chicago § 5-12-140 (final paragraph) and § 5-12-180; Cook County § 42-104(g).',
+      'Local coverage: “not covered” is now two answers. A residence excluded from the ordinance is told which local limits are not checked and which duties still apply (Chicago § 5-12-130(j) and § 5-12-160; Cook County § 42-102(b) and (c)). A Cook County unit in a municipality with its own qualifying ordinance (§ 42-101(d)) is told that the tool has not checked that municipality’s rules.',
+      'Cook County exclusion notice now uses the wording: if a residence is excluded under § 42-102(a), the owner must disclose the exclusion to prospective tenants in marketing materials and state it prominently on any application materials before accepting an application fee, a credit-check fee, or a holding fee (§ 42-102(b)).',
+      'Exemption: the landlord’s report now says that if an LLC alone owns the property, a member living there does not by itself make it owner-occupied (805 ILCS 180/5-1(c), 180/30-1(a)), and, in suburban Cook County, names the § 42-102(b) notice.',
+    ],
+  },
   {
     date: '2026-11-19',
     version: '2026-11-19.2',
@@ -162,12 +178,32 @@ export const REVIEW_STEPS: ReviewStep[] = [
     note: 'Codified as Cook County Code ch. 42, art. IV, §§ 42-101 to 42-116 (enacted as §§ 42-801 to 42-816). Checked against the enacted ordinance and a copy of the codified code; the current online supplement could not be opened from here. Changes are in version 2026-11-19.2 and have not been reviewed by an attorney.',
   },
   {
-    step: 'Review by an Illinois-licensed landlord-tenant attorney',
-    state: 'pending',
+    step: 'Statute and ordinance text behind the Illinois attorney’s advice checked, AI-assisted',
+    state: 'done',
+    date: '2026-11-20',
+    by: 'ai',
+    note: '765 ILCS 752/20 and 752/25, 765 ILCS 705/30, 805 ILCS 180/5-1(c) and 30-1(a), Chicago Municipal Code §§ 5-12-020, 5-12-130(j), 5-12-140, 5-12-160 and 5-12-180, Cook County Code §§ 42-101(d), 42-102, 42-104(f)(9) and (g), and 42-113. The current online supplement of the Cook County Code could not be opened from here; the enacted ordinance and the County Board’s record were used.',
+  },
+  {
+    step: 'Written questions answered by an Illinois-licensed attorney',
+    state: 'done',
+    date: '2026-11-19',
     by: 'attorney_il',
-    note: 'Not done. The review above was by an attorney not licensed in Illinois.',
+    note: 'Covered the tenant documents (title, statements on coverage and on the exemption, page order after the Safer Homes summary), how application charges add up against the $50 cap and the receipt rule, adding late charges on the same month’s rent, Chicago and Cook County exclusions, the Cook County exclusion notice, and the checkout and privacy wording. Changes made on that advice are in version 2026-11-20.1. The rest of the site has not been reviewed by an Illinois-licensed attorney.',
   },
 ];
+
+/**
+ * Pages with content inside the Illinois-licensed attorney's answers, and what that content is.
+ * Only these pages name that review, and only for this content.
+ */
+const ILLINOIS_REVIEW_BY_PAGE: Record<string, string> = {
+  'first-page-disclosure': 'the page title, the statements on coverage and the exemption, and the page order after the Safer Homes summary',
+  'landlord-pack': 'the tenant documents’ title, statements on coverage and the exemption, and page order',
+  'application-fee': 'how application charges add up against the $50 cap and the receipt rule for a background check',
+  'chicago-rlto': 'adding late charges on the same month’s rent and what an excluded unit still owes',
+  'cook-county-rtlo': 'adding late charges on the same month’s rent, the exclusion notice under § 42-102(b) and what an excluded residence still owes',
+};
 
 /**
  * Pages whose subject is inside the recorded attorney review. A page not listed here is labelled
@@ -177,11 +213,11 @@ export const REVIEW_STEPS: ReviewStep[] = [
 const ATTORNEY_REVIEW_BY_PAGE: Record<string, { covered: string; changedSince?: string }> = {
   'first-page-disclosure': {
     covered: 'the first-page placement and document templates',
-    changedSince: 'which fees the page lists, its opening line on whether the section applies, and the page-order note changed on November 19, 2026, after that review',
+    changedSince: 'which fees the page lists, its title and the page-order note changed on November 19–20, 2026, after that review',
   },
   'landlord-pack': {
     covered: 'the document templates',
-    changedSince: 'which fees the documents list, section 5 of the addendum and the lines on whether the section applies changed on November 19, 2026, after that review',
+    changedSince: 'which fees the documents list, section 5 of the addendum and the first page’s title changed on November 19–20, 2026, after that review',
   },
   'chicago-rlto': { covered: 'the Chicago items', changedSince: 'the deposit deadlines were updated after that review' },
   'cook-county-rtlo': {
@@ -192,14 +228,20 @@ const ATTORNEY_REVIEW_BY_PAGE: Record<string, { covered: string; changedSince?: 
 
 /**
  * One line at the top of a content page saying how far review has got for that page. Never says
- * "reviewed" for an AI check, and never names an Illinois attorney: that review needs its own
- * list of pages when it happens.
+ * "reviewed" for an AI check. Names the Illinois-licensed attorney only on the pages in
+ * ILLINOIS_REVIEW_BY_PAGE, and only for the content listed there.
  */
 export function pageReviewScope(slug: string, steps: ReviewStep[] = REVIEW_STEPS): string {
   const done = (by: ReviewStep['by']) => steps.some((s) => s.by === by && s.state === 'done');
   const checked = done('ai') ? 'Checked against the statute with AI assistance' : 'Not yet checked against the statute';
+  // The Illinois-licensed attorney's answers, named only for the content they covered on this page.
+  const ilStep = steps.find((s) => s.by === 'attorney_il' && s.state === 'done');
+  const il = ilStep ? ILLINOIS_REVIEW_BY_PAGE[slug] : undefined;
+  const ilPart = il ? ` · an Illinois-licensed attorney reviewed ${il}${ilStep?.date ? ` (${longDate(ilStep.date)})` : ''}` : '';
   const review = ATTORNEY_REVIEW_BY_PAGE[slug];
-  if (!review || !done('attorney')) return `${checked} · this page has not been reviewed by an attorney`;
+  if (!review || !done('attorney')) {
+    return `${checked}${ilPart} · ${il ? 'the rest of this page has not been reviewed by an attorney' : 'this page has not been reviewed by an attorney'}`;
+  }
   const changed = review.changedSince ? `; ${review.changedSince}` : '';
-  return `${checked} · attorney review (not licensed in Illinois) covered ${review.covered}${changed}`;
+  return `${checked}${ilPart} · attorney review (not licensed in Illinois) covered ${review.covered}${changed}`;
 }

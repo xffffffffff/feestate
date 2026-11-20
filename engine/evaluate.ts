@@ -97,9 +97,9 @@ function applyLocal(
         out.actions.push(`Reduce the late fee to ${money(cap)} per month or less.`);
         out.flags.push('local_limit_exceeded');
       } else {
-        out.notes.push(`Within the ${layer.shortName} late fee limit of ${money(cap)} per month at ${money(rent)} rent, as long as this is the total late charge for a month.`);
+        out.notes.push(`Within the ${layer.shortName} late fee limit of ${money(cap)} per month at ${money(rent)} rent, as long as this is the total of all late charges on one month's rent.`);
       }
-      out.confirm.push('If the late fee accrues daily or is a percentage, the total for a month still has to stay within the local limit.');
+      out.confirm.push("If the late fee accrues daily or is a percentage, the total charged on one month's rent still has to stay within the local limit.");
     }
   } else if (limit.kind === 'months_cap') {
     const months = limit.months ?? 0;
@@ -183,7 +183,8 @@ function applicationFee(fee: FeeInput, rule: Rule, rs: Ruleset): Draft {
   const listingConfirm =
     'Listing: (b)(1) makes no exception for application fees. If this fee is non-optional for applicants, disclose it in the listing too — this tool does not check that.';
   const reportConfirm =
-    'Reusable screening report: if an applicant provides a report that meets 765 ILCS 705/30, you may not charge that applicant a fee to access it or an application screening fee. This tool does not check whether a report qualifies.';
+    // Listed first in every application fee result: §30 applies before the $50 cap (Illinois attorney, 2026-11-19).
+    'First, reusable screening reports: if an applicant provides a reusable tenant screening report that meets 765 ILCS 705/30, you may not charge that applicant a fee to access the report or an application screening fee, whatever its amount. This tool does not check whether a report qualifies.';
 
   if (fee.amount === null) {
     return {
@@ -201,9 +202,9 @@ function applicationFee(fee: FeeInput, rule: Rule, rs: Ruleset): Draft {
       explanation: `At ${money(fee.amount)}, this is within the $${cap} application fee cap in (c)(1). The cap includes background checks.`,
       ruleIds,
       confirm: [
+        reportConfirm,
         addOnConfirm,
         `The total an applicant pays to apply, background check included, is not more than $${cap}.`,
-        reportConfirm,
         listingConfirm,
       ],
     };
@@ -227,7 +228,7 @@ function applicationFee(fee: FeeInput, rule: Rule, rs: Ruleset): Draft {
       explanation: `You charge ${money(fee.amount)}, but the third-party service cost ${money(cost)}. The exception in (c)(1) is available only when the actual cost of the third-party service is more than $${cap}.`,
       ruleIds,
       actions: [`Reduce the application fee to $${cap} or less.`],
-      confirm: [addOnConfirm, reportConfirm],
+      confirm: [reportConfirm, addOnConfirm],
     };
   }
   if (fee.landlordPaidUpfront === false) {
@@ -239,7 +240,7 @@ function applicationFee(fee: FeeInput, rule: Rule, rs: Ruleset): Draft {
       actions: [
         `Reduce the application fee to $${cap} or less, or change your process so that you pay the screening provider first and then bill the applicant with the receipt within ${days} days.`,
       ],
-      confirm: [addOnConfirm, reportConfirm],
+      confirm: [reportConfirm, addOnConfirm],
     };
   }
   if (fee.billedWithin14DaysWithReceipt === false) {
@@ -252,21 +253,23 @@ function applicationFee(fee: FeeInput, rule: Rule, rs: Ruleset): Draft {
         'Do not collect this background check fee, and do not use non-payment of it as a ground for eviction in the first year of the lease.',
         `For future applicants, send the bill and the provider's receipt within ${days} days.`,
       ],
-      confirm: [addOnConfirm, reportConfirm],
+      confirm: [reportConfirm, addOnConfirm],
     };
   }
 
   const allMet =
     cost !== null && cost > cap && fee.landlordPaidUpfront === true && fee.billedWithin14DaysWithReceipt === true;
 
+  // Above the cap, (c)(1) allows only the third-party background check, billed with the provider's
+  // receipt: a receipt below the charge does not support it (Illinois attorney's advice, 2026-11-19).
   if (allMet && cost !== null && fee.amount > cost) {
     return {
-      status: 'conditional',
-      headline: 'Above the actual third-party cost — check the amount',
-      explanation: `You charge ${money(fee.amount)}, but the third-party service cost ${money(cost)}. The exception in (c)(1) rests on the actual cost of the third-party service and requires the provider's receipt to go with the bill. The statute does not say in so many words that the bill may not exceed that cost, but a bill above the receipt is hard to reconcile with it.`,
+      status: 'prohibited',
+      headline: `Over the $${cap} cap — a ${money(cost)} receipt does not support a ${money(fee.amount)} charge`,
+      explanation: `You charge ${money(fee.amount)}, but the third-party service cost ${money(cost)}. Above $${cap}, (c)(1) allows only a fee for a third-party background check whose actual cost is more than $${cap}, billed with the provider's receipt. The receipt supports ${money(cost)}, not ${money(fee.amount)}.`,
       ruleIds,
-      actions: [`The cautious course is to bill the applicant the amount on the provider's receipt (${money(cost)}).`],
-      confirm: [addOnConfirm, reportConfirm, waiverNote, evictionNote, listingConfirm],
+      actions: [`Bill the applicant the amount on the provider's receipt (${money(cost)}), or charge $${cap} or less.`],
+      confirm: [reportConfirm, addOnConfirm, waiverNote, evictionNote, listingConfirm],
     };
   }
 
@@ -278,9 +281,9 @@ function applicationFee(fee: FeeInput, rule: Rule, rs: Ruleset): Draft {
       ruleIds,
       actions: [
         `Keep the provider's receipt and a dated copy of the bill you sent the applicant for every application.`,
-        'The cautious course is to bill each applicant the amount shown on that receipt.',
+        'Bill each applicant no more than the amount shown on that receipt.',
       ],
-      confirm: [addOnConfirm, reportConfirm, waiverNote, evictionNote, listingConfirm],
+      confirm: [reportConfirm, addOnConfirm, waiverNote, evictionNote, listingConfirm],
     };
   }
 
@@ -297,11 +300,11 @@ function applicationFee(fee: FeeInput, rule: Rule, rs: Ruleset): Draft {
       `Either reduce the fee to $${cap} or less, or make sure all three conditions are met for every applicant.`,
     ],
     confirm: [
+      reportConfirm,
       ...unanswered.map((c) => `Not yet confirmed: ${c}.`),
       waiverNote,
       evictionNote,
       addOnConfirm,
-      reportConfirm,
       listingConfirm,
     ],
   };
@@ -354,7 +357,7 @@ function disclosure(fee: FeeInput, outcome: Extract<Outcome, { type: 'disclosure
 
   const disclosureText = `${fee.name.trim() || '[Fee name]'}: ${money(fee.amount)}, ${frequencyLabel(fee.frequency)}. Non-optional.`;
   const firstPageCaveat =
-    'Placement: IDHR says the Summary of Rights for Safer Homes goes at the front of the lease and that the summary law does not prohibit putting this fee on page 1 of the lease agreement right after it. Whether that page counts as the first page under (b) is not confirmed.';
+    'Placement: the complete Summary of Rights for Safer Homes goes first in the lease, and the page that lists this fee immediately after it. Whether that page counts as the first page under (b) is not confirmed by any published decision or official interpretation.';
 
   if (actions.length === 0) {
     return {
@@ -387,10 +390,20 @@ function disclosure(fee: FeeInput, outcome: Extract<Outcome, { type: 'disclosure
   };
 }
 
+/** Chicago or Cook County, and not answered as an excluded residence or a town with its own ordinance. */
+function localApplies(ctx: EvalContext): ctx is EvalContext & { location: 'chicago' | 'cook' } {
+  return (ctx.location === 'chicago' || ctx.location === 'cook') && ctx.localCoverage !== 'excluded' && ctx.localCoverage !== 'own_ordinance';
+}
+
 function localNote(ctx: EvalContext, rs: Ruleset): string {
   const layer = ctx.location ? rs.local?.layers[ctx.location] : undefined;
+  // Two different answers (Illinois attorney, 2026-11-19): an excluded residence still owes some
+  // duties under the ordinance; a town with its own ordinance has rules this tool does not check.
   if (layer && ctx.localCoverage === 'excluded') {
-    return `You said ${layer.name} does not cover this unit, so its fee limits are not applied here. ${layer.exclusion}`;
+    return layer.excludedNote ?? `You said this residence is excluded from ${layer.name}, so its fee limits are not applied here. ${layer.exclusion}`;
+  }
+  if (layer && ctx.localCoverage === 'own_ordinance') {
+    return layer.ownOrdinanceNote ?? `You said this unit is under a town's own ordinance instead of ${layer.name}. This tool has not checked that town's fee limits or disclosure rules.`;
   }
   if (layer && ctx.localCoverage !== 'covered') {
     return `${layer.coverageNote} Where a local limit is checked, it is checked as if the ordinance covers this unit; you have not confirmed that it does.`;
@@ -484,7 +497,7 @@ export function evaluateFee(fee: FeeInput, ctx: EvalContext, rs: Ruleset): FeeRe
 
   // Local layer: the main fee limits of the Chicago RLTO and the Cook County RTLO.
   // A unit the landlord says the ordinance does not cover is checked under the state law only.
-  const local = (ctx.location === 'chicago' || ctx.location === 'cook') && ctx.localCoverage !== 'excluded';
+  const local = localApplies(ctx);
   const layer = ctx.location ? rs.local?.layers[ctx.location] : undefined;
   const ruleIds = [...draft.ruleIds];
   const localCitations: string[] = [];
@@ -584,7 +597,7 @@ export function chargeGroups(fees: FeeInput[], ctx: EvalContext, rs: Ruleset): C
   add('application', priced.filter((f) => f.purpose === 'application' && f.subPurpose === 'app_fee'), rs.meta.applicationFeeCap);
 
   const layer =
-    (ctx.location === 'chicago' || ctx.location === 'cook') && ctx.localCoverage !== 'excluded' ? rs.local?.layers[ctx.location] : undefined;
+    localApplies(ctx) ? rs.local?.layers[ctx.location] : undefined;
   const rent = ctx.monthlyRent ?? null;
   if (layer && rent !== null) {
     const late = layer.limits.late;
@@ -617,9 +630,9 @@ export function groupWording(g: ChargeGroupCheck, fees: FeeInput[], ctx: EvalCon
     case 'late':
       return {
         headline: `Together over the ${layer?.shortName ?? 'local'} late fee limit`,
-        explanation: `Your late fees add up to ${money(g.total)} (${names}). Under ${layer?.name ?? 'the local ordinance'}, the late fee limit at ${rent} monthly rent is ${money(g.cap)} per month, and it applies to the total late charge for a month.`,
-        action: `Keep the total late charge for any month at ${money(g.cap)} or less. If these late fees can never apply in the same month, confirm that under the fee list.`,
-        confirmLabel: 'These late fees can never apply in the same month.',
+        explanation: `Your late fees add up to ${money(g.total)} (${names}). Under ${layer?.name ?? 'the local ordinance'}, the late fee limit at ${rent} monthly rent is ${money(g.cap)} per month, and it applies to all late charges on the same month's rent together.`,
+        action: `Keep all late charges on one month's rent at ${money(g.cap)} or less together. If these late fees can never apply to the same month's rent, confirm that under the fee list.`,
+        confirmLabel: "These late fees can never apply to the same month's rent.",
         citations: layer?.limits.late?.source ? [layer.limits.late.source] : [],
       };
     case 'deposit':

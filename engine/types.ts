@@ -35,7 +35,7 @@ export interface Intake {
   localCoverage?: LocalCoverage | null;
 }
 
-export type LocalCoverage = 'covered' | 'excluded';
+export type LocalCoverage = 'covered' | 'excluded' | 'own_ordinance';
 
 /**
  * Charges that are added up before they are compared with a limit: the application charges of one
@@ -236,6 +236,15 @@ export interface LocalLayer {
   citation: string;
   exclusion: string;
   coverageNote: string;
+  /**
+   * Said when the landlord answers that this residence is excluded from the ordinance: which local
+   * limits are then not checked, and which duties still apply (Illinois attorney's advice, 2026-11-19).
+   */
+  excludedNote?: string;
+  /** Cook County: said when the unit is in a town with its own qualifying ordinance (§ 42-101(d)). */
+  ownOrdinanceNote?: string;
+  /** What a tenant can recover when a lease term breaks the ordinance (explained apart from the limits). */
+  remedies?: string[];
   limits: Record<string, LocalLimit>;
   sources: { label: string; url: string }[];
 }

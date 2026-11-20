@@ -24,8 +24,12 @@ describe('page review byline', () => {
     expect(pageReviewScope('chicago-rlto', [ai, attorney])).toContain('not licensed in Illinois');
   });
 
-  it('never claims an Illinois attorney', () => {
-    const illinois: ReviewStep = { step: 'i', state: 'done', by: 'attorney_il', note: '' };
-    expect(pageReviewScope('chicago-rlto', [ai, attorney, illinois])).not.toMatch(/by an Illinois attorney/);
+  it('names the Illinois-licensed attorney only where that review covered content, and says what it covered', () => {
+    const illinois: ReviewStep = { step: 'i', state: 'done', date: '2026-11-19', by: 'attorney_il', note: '' };
+    expect(pageReviewScope('chicago-rlto', [ai, attorney])).not.toContain('Illinois-licensed');
+    expect(pageReviewScope('chicago-rlto', [ai, attorney, illinois])).toContain('an Illinois-licensed attorney reviewed adding late charges');
+    expect(pageReviewScope('application-fee', [ai, attorney, illinois])).toContain('the rest of this page has not been reviewed by an attorney');
+    for (const item of IL_ITEMS) expect(pageReviewScope(item.slug, [ai, attorney, illinois]), item.slug).not.toContain('Illinois-licensed');
+    expect(pageReviewScope('faq', [ai, attorney, illinois])).not.toContain('Illinois-licensed');
   });
 });

@@ -41,13 +41,13 @@ export function PackTool({ slug }: { slug: string }) {
     {
       id: 'first-page',
       label: 'First-page disclosure',
-      doc: buildFirstPage({ party, groups, utilities, options: firstPage, rs, scope, markDraft: policy.markDraft, deliveryNote: policy.deliveryNote }),
+      doc: buildFirstPage({ party, groups, utilities, options: firstPage, rs, markDraft: policy.markDraft, deliveryNote: policy.deliveryNote }),
       issues: firstPageIssues({ groups, utilities, options: firstPage }),
     },
     {
       id: 'addendum',
       label: 'Fee addendum',
-      doc: buildAddendum({ party, groups, utilities, rs, scope, noNonOptionalFees: firstPage.noNonOptionalFees }),
+      doc: buildAddendum({ party, groups, utilities, rs, noNonOptionalFees: firstPage.noNonOptionalFees }),
       issues: addendumIssues({ groups, utilities, rs, noNonOptionalFees: firstPage.noNonOptionalFees }),
     },
     { id: 'wording', label: 'Wording pack', doc: buildWordingPack({ groups, utilities, rs, scope }), issues: wordingPackIssues({ groups, utilities }) },

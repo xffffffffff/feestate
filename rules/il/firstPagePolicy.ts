@@ -15,6 +15,9 @@ import type { PageOrder } from '@/engine';
 //
 // History
 //   2026-11-15  Asked IDHR. Three options: lease_first, summary_first, undecided.
+//   2026-11-19  Illinois attorney's advice: keep the complete signed summary first and the fee page
+//               immediately after it; do not print "page 1" on the fee page; explain the open
+//               question before download or print. Footer removed, delivery note rewritten.
 //   2026-11-16  IDHR replied (email to FeeState; do not publish the email or its addressee).
 //               It said: the summary must be attached as the first page of a written residential
 //               lease, signed or initialled on each page; putting it at the back does not satisfy
@@ -55,15 +58,15 @@ export const IL_FIRST_PAGE_POLICY: FirstPagePolicy = {
   status: 'pending',
   asOf: '2026-11-16',
   heading: 'Where this page goes: what IDHR told us, and what is still open',
-  note: 'Illinois law (765 ILCS 752/20) requires the Summary of Rights for Safer Homes as the first page of a written residential lease, signed by each tenant at the bottom of each page. The Illinois Department of Human Rights told us that putting the summary at the back of the lease does not meet that requirement, and that nothing in that law prohibits putting the fee and utility disclosures on page 1 of the lease agreement right after the summary. IDHR does not interpret the fee law itself: whether that page is “the first page of the lease” under §35(b) has not been confirmed by the Attorney General or a court.',
+  note: 'Illinois law (765 ILCS 752/20) requires the Summary of Rights for Safer Homes as the first page of a written residential lease, signed by each tenant at the bottom of each page. The Illinois Department of Human Rights told us that putting the summary at the back of the lease does not meet that requirement, and that nothing in that law prohibits putting the fee and utility disclosures on page 1 of the lease agreement right after the summary. IDHR does not interpret the fee law itself. The summary is four pages, so the fee page usually comes fifth: whether that page is “the first page of the lease” under §35(b) has not been confirmed by any published decision or official interpretation.',
   markDraft: false,
   deliveryNote:
-    'Before you use this page: put the Summary of Rights for Safer Homes first, signed by each tenant at the bottom of each page, then this page as page 1 of the lease agreement. Whether that page is the first page under §35(b) has not been confirmed by the Attorney General or a court. Check that it prints on one page, and open the Word file to check it there too: Word lays out pages on its own.',
+    'Before you use this page: attach the complete Summary of Rights for Safer Homes first, signed by each tenant at the bottom of every page, and put this page immediately after it. The summary is four pages, so this page usually comes fifth. No published decision or official interpretation yet confirms that this order meets the §35(b) rule that fees be stated on the first page of the lease. Keep the signed summary pages: if you cannot produce each tenant’s signature at the bottom of every summary page, the law presumes, unless you show otherwise, that you did not meet the summary law’s disclosure duty (765 ILCS 752/25). Check that this page prints on one page, and open the Word file to check it there too: Word lays out pages on its own.',
   options: [
     {
       id: 'summary_first',
-      label: 'After the Summary of Rights for Safer Homes, as page 1 of the lease agreement',
-      basis: 'The order IDHR told us the summary law allows. Whether this page counts as the “first page” for §35(b) is not confirmed; ask an Illinois attorney.',
+      label: 'Immediately after the complete, signed Summary of Rights for Safer Homes',
+      basis: 'The order IDHR told us the summary law allows. The summary is four pages, so this page usually comes fifth; no published decision or official interpretation yet confirms that this meets the §35(b) first-page rule.',
     },
   ],
 };

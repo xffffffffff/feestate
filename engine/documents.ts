@@ -72,10 +72,13 @@ export function emptyFirstPageOptions(): FirstPageOptions {
   return { pageOrder: 'undecided', includeOptional: false, includeAck: true, noNonOptionalFees: false };
 }
 
-/** What the document says about where it sits relative to the Summary of Rights for Safer Homes. */
+/**
+ * What the document itself says about where it sits relative to the Summary of Rights for Safer
+ * Homes. Nothing (Illinois attorney's advice, 2026-11-19): the page no longer calls itself "page 1";
+ * the order and what is unresolved go in the delivery note, shown before download or print.
+ */
 export const PAGE_ORDER_LINE: Record<PageOrder, string | null> = {
-  summary_first:
-    'Placement: this page follows the Summary of Rights for Safer Homes and is page 1 of the lease agreement.',
+  summary_first: null,
   undecided: null,
 };
 
@@ -205,6 +208,11 @@ export function feeListIssues(args: { groups: FeeGroups; utilities: UtilitiesInf
   for (const h of groups.held) {
     issues.push(`Left out of this document until you settle it in the fee check — ${h.fee.name.trim()}: ${h.reason}.`);
   }
+  if (groups.held.length) {
+    issues.push(
+      'Before you hand over the lease, list each fee above that you will still charge as non-optional, or stop charging it. Under §35(b), a tenant is not liable for a non-optional fee left off the first page of a covered lease.',
+    );
+  }
   if (utilitiesSentence(utilities) === null) issues.push('No statement yet on whether rent includes utilities.');
   if (utilities.mode === 'some' && (!utilities.included.trim() || !utilities.tenantPays.trim())) {
     issues.push('List which utilities are included and which the tenant pays.');
@@ -232,11 +240,14 @@ export function firstPageIssues(args: {
 
 /**
  * Whether the section covers the lease a document is for: the checker's applicability outcome,
- * or null when it has not been answered. Documents state it instead of assuming coverage.
+ * or null when it has not been answered. Said only in what the landlord reads (the wording pack,
+ * the report), never on a document handed to the tenant (Illinois attorney's advice, 2026-11-19:
+ * §35(b) asks for the fees, not a coverage statement; a landlord's answers alone do not establish
+ * an exemption).
  */
 export type DocScope = ApplicabilityOutcome | null;
 
-/** One sentence on the section's reach, for the top of the first page (and, when not covered, the other documents). */
+/** One sentence on the section's reach, for the landlord: the wording pack's introduction. */
 export function scopeSentence(scope: DocScope, rs: Ruleset, part = '(b)'): string {
   const cite = `${rs.meta.statute.citation}${part}`;
   const eff = longDate(rs.meta.statute.effectiveDate);
@@ -254,14 +265,15 @@ export function scopeSentence(scope: DocScope, rs: Ruleset, part = '(b)'): strin
   }
 }
 
+/** The first page's title: neutral, the same whether or not the section covers the lease. */
+export const FIRST_PAGE_TITLE = 'Schedule of Non-Optional Rental Fees';
+
 export function buildFirstPage(args: {
   party: PartyInfo;
   groups: FeeGroups;
   utilities: UtilitiesInfo;
   options: FirstPageOptions;
   rs: Ruleset;
-  /** The checker's applicability outcome. Default 'covered' (the example page). */
-  scope?: DocScope;
   /** Overrides the DRAFT mark (used for the example page). */
   watermark?: string;
   /** Set by the state's first-page policy. false: never marked DRAFT, open items or not. Default true. */
@@ -284,8 +296,8 @@ export function buildFirstPage(args: {
   const noneConfirmed = options.noNonOptionalFees && complete;
 
   const blocks: Block[] = [
-    { t: 'title', text: 'Disclosure of Non-Optional Fees', kicker: `${rs.meta.stateName} residential lease` },
-    { t: 'p', text: scopeSentence(args.scope === undefined ? 'covered' : args.scope, rs), small: true },
+    // A neutral title, and no statement on whether the section applies (Illinois attorney, 2026-11-19).
+    { t: 'title', text: FIRST_PAGE_TITLE, kicker: `${rs.meta.stateName} residential lease` },
     { t: 'fields', rows: partyFields(party, true) },
   ];
 
@@ -344,7 +356,7 @@ export function buildFirstPage(args: {
 
   return {
     id: 'first-page',
-    title: 'Disclosure of Non-Optional Fees',
+    title: FIRST_PAGE_TITLE,
     filename: 'fee-disclosure-first-page',
     watermark: args.watermark ?? ((args.markDraft ?? true) && issues.length ? 'DRAFT' : null),
     blocks,
@@ -406,10 +418,8 @@ export function buildAddendum(args: {
   rs: Ruleset;
   /** The landlord confirmed the lease has no non-optional fees (first-page generator). */
   noNonOptionalFees?: boolean;
-  scope?: DocScope;
 }): DocModel {
   const { party, groups, utilities, rs } = args;
-  const scope = args.scope === undefined ? 'covered' : args.scope;
   const cite = rs.meta.statute.citation;
   const head = ['Fee', 'Amount', 'When charged'];
   const notCharged = rs.rules
@@ -460,10 +470,9 @@ export function buildAddendum(args: {
   blocks.push({ t: 'p', text: applicationSentence(groups.applicationFacts, rs) });
 
   blocks.push({ t: 'sign', lines: ['Tenant', 'Tenant', 'Landlord or agent'] });
-  const reach = scope === 'covered' ? '' : ` ${scopeSentence(scope, rs, '')}`;
   blocks.push({
     t: 'footer',
-    text: `Template prepared with FeeState, rules version ${rs.meta.version}, checked against ${cite} on ${longDate(rs.meta.lastVerified)}.${reach} It is a starting point, not legal advice. Local ordinances may add requirements. Have an Illinois attorney review it before use.`,
+    text: `Template prepared with FeeState, rules version ${rs.meta.version}, checked against ${cite} on ${longDate(rs.meta.lastVerified)}. It is a starting point, not legal advice. Local ordinances may add requirements. Have an Illinois attorney review it before use.`,
   });
 
   return { id: 'addendum', title: 'Fee Addendum to Residential Lease', filename: 'lease-fee-addendum', watermark: null, blocks };
@@ -643,6 +652,10 @@ export function buildLocalCard(args: { rs: Ruleset; location: 'chicago' | 'cook'
     }
   }
 
+  if (layer.remedies?.length) {
+    blocks.push({ t: 'h', text: 'If a lease term breaks the ordinance' });
+    blocks.push({ t: 'list', items: layer.remedies });
+  }
   blocks.push({ t: 'h', text: 'Who is outside the ordinance' });
   blocks.push({ t: 'p', text: layer.exclusion });
   blocks.push({ t: 'h', text: 'What this card does not cover' });
