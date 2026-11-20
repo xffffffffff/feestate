@@ -1,4 +1,6 @@
 # shellcheck shell=bash
+# Scripts that source this file read its constants, settings and certificate errors.
+# shellcheck disable=SC2034
 # Shared helpers for deploy/install.sh, update.sh and uninstall.sh. Source it; do not run it.
 # Kept compatible with bash 3.2 so the logic can be tested on macOS as well as on the server.
 # Never use `set -x` in these scripts: a private key passes through shell variables.
@@ -64,7 +66,7 @@ env_get() {
   local key="$1" def="${2:-}" val=""
   eval "val=\${$key:-}"
   if [ -z "$val" ] && [ -f "$REPO_DIR/.env" ]; then
-    val="$(sed -n "s/^[[:space:]]*$key[[:space:]]*=[[:space:]]*//p" "$REPO_DIR/.env" | tail -n 1 | sed -e 's/[[:space:]]*$//' -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/")"
+    val="$(sed -n "s/^[[:space:]]*${key}[[:space:]]*=[[:space:]]*//p" "$REPO_DIR/.env" | tail -n 1 | sed -e 's/[[:space:]]*$//' -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/")"
   fi
   printf '%s' "${val:-$def}"
 }
@@ -264,9 +266,9 @@ file_mtime() { stat -c '%Y' "$1" 2>/dev/null || stat -f '%m' "$1"; }
 port_listeners() {
   # Lines describing listeners on TCP port $1; empty when the port is free.
   local port="$1"
-  if [ -n "${SS_BIN:-}" ]; then "$SS_BIN" -ltn 2>/dev/null | grep -E "[:.]$port[[:space:]]" || true
-  elif have ss; then ss -ltn 2>/dev/null | grep -E "[:.]$port[[:space:]]" || true
-  elif have netstat; then netstat -an 2>/dev/null | grep -i listen | grep -E "[:.]$port[[:space:]]" || true
+  if [ -n "${SS_BIN:-}" ]; then "$SS_BIN" -ltn 2>/dev/null | grep -E "[:.]${port}[[:space:]]" || true
+  elif have ss; then ss -ltn 2>/dev/null | grep -E "[:.]${port}[[:space:]]" || true
+  elif have netstat; then netstat -an 2>/dev/null | grep -i listen | grep -E "[:.]${port}[[:space:]]" || true
   fi
 }
 

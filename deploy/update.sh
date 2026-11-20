@@ -182,8 +182,8 @@ rollback_release() {
 }
 
 wait_healthy() {
-  local container="$1" i status
-  for i in $(seq 1 30); do
+  local container="$1" _ status
+  for _ in $(seq 1 30); do
     status="$("$DOCKER_BIN" inspect -f '{{.State.Health.Status}}' "$container" 2>/dev/null || true)"
     case "$status" in
       healthy) return 0 ;;

@@ -150,7 +150,10 @@ credentials).
 ### Law change monitor
 
 Sources are defined in the backend (`server/src/monitor-sources.js`), each `{ id, label, url,
-kind: "html" | "pdf" }`. Initial list:
+kind: "html" | "pdf" | "json" }`. JSON sources can also set `list` (the top-level key of the
+record array), `fields` (the record fields to keep), and `sortBy` (the field to sort on).
+When `list` is omitted, `fields` and `sortBy` apply to the top-level array. These options
+are internal to the monitor.
 
 | id | label | url |
 |---|---|---|
@@ -158,17 +161,46 @@ kind: "html" | "pdf" }`. Initial list:
 | `il-752-20` | 765 ILCS 752/20 (Safer Homes summary on page 1) | ILGA document page |
 | `il-752-30` | 765 ILCS 752/30 (remedy) | ILGA document page |
 | `idhr-summary-page` | IDHR page for the Summary of Rights for Safer Homes (html; the PDF's file name carries a version, so the page is watched) | IDHR resource page |
-| `chicago-5-12` | Chicago RLTO, ch. 5-12 | American Legal Publishing page |
-| `cook-rtlo` | Cook County RTLO (County PDF) | County publication URL |
+| `chicago-elms-5-12` | Chicago City Council: Chapter 5-12 (RLTO) ordinances (eLMS) | [City Clerk eLMS matters query](https://api.chicityclerkelms.chicago.gov/matter?search=%225-12%22&top=100) |
+| `cook-rtlo-guidance` | Cook County RTLO guidance and FAQs | [County RTLO page](https://www.cookcountyil.gov/rtlo) |
+| `cook-legistar-rtlo` | Cook County Board: RTLO ordinances and amendments (Legistar) | [Legistar matters query](https://webapi.legistar.com/v1/cook-county/matters?$filter=(MatterTypeName%20eq%20%27Ordinance%27%20or%20MatterTypeName%20eq%20%27Ordinance%20Amendment%27)%20and%20(substringof(%27Residential%20Tenant%27,MatterTitle)%20or%20substringof(%2742-10%27,MatterTitle)%20or%20substringof(%2742-11%27,MatterTitle))&$select=MatterId,MatterFile,MatterTypeName,MatterName,MatterStatusName,MatterIntroDate,MatterAgendaDate,MatterPassedDate&$orderby=MatterId) |
+
+The Chicago eLMS query tracks the legislative record of ordinances whose text matches "5-12".
+The monitor cannot check the ordinance text itself because American Legal and chicago.gov return HTTP 403
+to automated requests. A new match or a change in status triggers an alert about the legislative
+record, and enactment requires separate confirmation.
+
+The Cook County guidance source tracks the visible wording of the county’s guidance. An amendment can
+precede a guidance update. Replacing a linked document while keeping its link text also leaves
+the HTML hash unchanged. The retired `cook-rtlo` URL identified the January 25, 2021 substitute
+draft for file 20-3562. The guidance page gets its own baseline on its first successful check.
+
+The Legistar query lists only `Ordinance` and `Ordinance Amendment` matters whose `MatterTitle`
+contains “Residential Tenant”, “42-10”, or “42-11”. It can pick up unrelated Chapter 42
+ordinances and miss RTLO amendments that use other wording. New matches and status changes
+both trigger alerts about the legislative record, so verify enactment before treating an alert
+as a change in law.
 
 Behaviour:
-- A check fetches each source (30 s timeout, polite User-Agent naming the site, no cookies),
-  extracts text (HTML: strip tags and scripts, decode entities; PDF: hash the bytes, no text
-  extraction required in v1), normalises whitespace, and hashes it.
+- A check fetches each source with a 30 s timeout, a User-Agent naming the site, and no cookies.
+  For HTML it hashes the extracted text after stripping markup and scripts, decoding entities,
+  and normalising whitespace. For PDFs it hashes the response bytes.
+- For JSON the monitor decodes UTF-8 and parses the response. If configured, it selects the
+  `list` array, sorts records by the string value of `sortBy` in ascending order, and keeps
+  the requested `fields` in the configured order, filling missing fields with `null`.
+  It stores, hashes, and diffs the result of `JSON.stringify(value, null, 2)`. Without projection
+  options, `value` is the full parsed response. Formatting whitespace is ignored. Reordering
+  keys can trigger an event if it changes the serialized text.
+- Invalid JSON, a missing or non-array `list`, or a top-level `meta.count` greater than the
+  number of records in the selected list counts as a fetch failure and preserves the last
+  successful baseline.
 - First successful check stores a baseline. A different hash later creates a **change event**
-  with a line diff (unified, ≤ 200 lines, ≤ 20 KB) for HTML sources, and the size/hash for PDFs.
-- Fetch failures are recorded per source (`lastError`, `lastErrorAt`) and are not change events;
-  three failures in a row are flagged.
+  with a line diff (unified, ≤ 200 lines, ≤ 20 KB) for HTML and JSON sources, and the size/hash for PDFs.
+- Fetch failures update the source's error state and consecutive failure count without creating
+  a change event. The admin console shows **Failing** from the third consecutive failure.
+  When `MONITOR_ALERT_EMAIL` is set, the monitor emails on the third failure and every seven
+  further consecutive failures (10, 17, 24, …). The email contains the source label, failure
+  count, and admin link. A successful check resets the count to zero.
 - Runs once a day (in process, at `MONITOR_HOUR_UTC`, default 14) and on demand.
 - New change events are emailed through Resend to `MONITOR_ALERT_EMAIL` when set (subject and
   source label only, plus a link to `/admin/#monitor`; no diff in the email).

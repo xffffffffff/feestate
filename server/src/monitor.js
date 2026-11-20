@@ -11,6 +11,28 @@ function htmlText(html) {
     .replace(/&(amp|lt|gt|quot|apos|nbsp);/gi, (_, n) => ({ amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:' ' })[n.toLowerCase()])
     .split('\n').map(line => line.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
 }
+function jsonText(bytes, { list, fields, sortBy }) {
+  const parsed = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+  let records = parsed;
+  if (list !== undefined) {
+    records = parsed?.[list];
+    if (!Array.isArray(records) || parsed.meta?.count > records.length) {
+      throw new Error('Expected a complete JSON list');
+    }
+  }
+  const fieldValue = (record, key) => record != null && Object.hasOwn(record, key) ? record[key] : null;
+  if (sortBy !== undefined) {
+    records.sort((a, b) => {
+      const left = String(fieldValue(a, sortBy));
+      const right = String(fieldValue(b, sortBy));
+      return left < right ? -1 : left > right ? 1 : 0;
+    });
+  }
+  if (fields) {
+    records = records.map(record => Object.fromEntries(fields.map(key => [key, fieldValue(record, key)])));
+  }
+  return JSON.stringify(records, null, 2);
+}
 function diff(oldText, newText) {
   const a = oldText.split('\n'), b = newText.split('\n');
   const lines = ['--- previous', '+++ current'];
@@ -36,7 +58,34 @@ export function createMonitor({ db, env, clock = () => Date.now(), fetchSource =
   const now = () => new Date(clock()).toISOString();
   function state() {
     const rows = new Map(db.prepare('SELECT * FROM monitor_sources').all().map(row => [row.id,row]));
-    return { sources: sources.map(source => { const row = rows.get(source.id); return { ...source, lastCheckedAt: row.last_checked_at, lastChangedAt: row.last_changed_at, lastError: row.last_error, failures: row.failures, openEvents: db.prepare("SELECT count(*) n FROM monitor_events WHERE source_id=? AND status='new'").get(source.id).n }; }), events: db.prepare('SELECT id,source_id sourceId,detected_at detectedAt,status,note,reviewed_at reviewedAt FROM monitor_events ORDER BY id DESC LIMIT 100').all() };
+    const openEvents = db.prepare("SELECT count(*) n FROM monitor_events WHERE source_id=? AND status='new'");
+    return {
+      sources: sources.map(({ id, label, url, kind }) => {
+        const row = rows.get(id);
+        return {
+          id, label, url, kind,
+          lastCheckedAt: row.last_checked_at, lastChangedAt: row.last_changed_at,
+          lastError: row.last_error, failures: row.failures, openEvents: openEvents.get(id).n,
+        };
+      }),
+      events: db.prepare('SELECT id,source_id sourceId,detected_at detectedAt,status,note,reviewed_at reviewedAt FROM monitor_events ORDER BY id DESC LIMIT 100').all(),
+    };
+  }
+  async function sendAlert(label, failures = 0) {
+    if (!env.MONITOR_ALERT_EMAIL || !mailer) return;
+    const link = `${(env.PUBLIC_SITE_URL || 'https://feestate.com').replace(/\/$/, '')}/admin/#monitor`;
+    const lines = [label];
+    if (failures) lines.push(`Consecutive failures: ${failures}`);
+    try {
+      await mailer.send({
+        to: env.MONITOR_ALERT_EMAIL,
+        subject: `FeeState monitor: ${label}${failures ? ' is failing' : ''}`,
+        text: [...lines, link].join('\n'),
+        html: lines.map(line => `<p>${line}</p>`).join('') + `<p><a href="${link}">Review in admin</a></p>`,
+      });
+    } catch (error) {
+      console.error('monitor alert failed', Number.isInteger(error?.status) ? error.status : 'unknown');
+    }
   }
   async function check() {
     if (running) { const error = new Error('Monitor check is running'); error.code = 'busy'; throw error; }
@@ -47,8 +96,13 @@ export function createMonitor({ db, env, clock = () => Date.now(), fetchSource =
           const response = await fetchSource(source.url, { headers: { 'User-Agent': 'FeeState law monitor (https://feestate.com)' }, signal: AbortSignal.timeout(30000) });
           if (!response.ok) throw new Error('fetch failed');
           const bytes = Buffer.from(await response.arrayBuffer());
-          const content = source.kind === 'html' ? htmlText(bytes.toString('utf8')) : null;
-          const value = hash(source.kind === 'html' ? content : bytes);
+          let content = null;
+          if (source.kind === 'html') {
+            content = htmlText(bytes.toString('utf8'));
+          } else if (source.kind === 'json') {
+            content = jsonText(bytes, source);
+          }
+          const value = hash(content ?? bytes);
           const previous = db.prepare('SELECT hash,content,size FROM monitor_sources WHERE id=?').get(source.id);
           const changed = previous.hash !== null && previous.hash !== value;
           const time = now();
@@ -56,14 +110,12 @@ export function createMonitor({ db, env, clock = () => Date.now(), fetchSource =
           if (changed) {
             const details = source.kind === 'pdf' ? `PDF size: ${previous.size} → ${bytes.length} bytes\nSHA-256: ${previous.hash} → ${value}` : diff(previous.content || '', content);
             db.prepare("INSERT INTO monitor_events (source_id,detected_at,status,note,reviewed_at,diff,old_hash,new_hash) VALUES (?,?,'new',NULL,NULL,?,?,?)").run(source.id,time,details,previous.hash,value);
-            if (env.MONITOR_ALERT_EMAIL && mailer) {
-              const link = `${(env.PUBLIC_SITE_URL || 'https://feestate.com').replace(/\/$/, '')}/admin/#monitor`;
-              try { await mailer.send({ to: env.MONITOR_ALERT_EMAIL, subject: `FeeState monitor: ${source.label}`, text: `${source.label}\n${link}`, html: `<p>${source.label}</p><p><a href="${link}">Review in admin</a></p>` }); }
-              catch (error) { console.error('monitor alert failed', Number.isInteger(error?.status) ? error.status : 'unknown'); }
-            }
+            await sendAlert(source.label);
           }
         } catch {
-          db.prepare('UPDATE monitor_sources SET last_checked_at=?,last_error=?,last_error_at=?,failures=failures+1 WHERE id=?').run(now(),'Source fetch failed',now(),source.id);
+          const time = now();
+          const { failures } = db.prepare('UPDATE monitor_sources SET last_checked_at=?,last_error=?,last_error_at=?,failures=failures+1 WHERE id=? RETURNING failures').get(time,'Source fetch failed',time,source.id);
+          if (failures >= 3 && (failures - 3) % 7 === 0) await sendAlert(source.label, failures);
         }
       }
       return state();

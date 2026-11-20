@@ -124,7 +124,7 @@ export interface MonitorSource {
   id: string;
   label: string;
   url: string;
-  kind: 'html' | 'pdf';
+  kind: 'html' | 'pdf' | 'json';
   lastCheckedAt: string | null;
   lastChangedAt: string | null;
   lastError: string | null;

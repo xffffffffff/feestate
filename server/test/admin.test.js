@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { createApp } from '../src/app.js';
 import { createAccessVerifier } from '../src/access.js';
 import { openStore } from '../src/storage.js';
+import { monitorSources } from '../src/monitor-sources.js';
 import { seedSettings, readSettings, effectivePrice } from '../src/settings.js';
 import { callApi } from './http.js';
 
@@ -17,7 +18,7 @@ async function fixture(t, extra={}) {
   const mails=[], intents=new Map(); let serial=0;
   const stripe={ paymentIntents:{ async create(input){ const id=`pi_${++serial}`; const pi={ ...input,id,client_secret:`${id}_secret_test`,status:'processing' }; intents.set(id,pi); return pi; }, async retrieve(id){ return intents.get(id); } }, webhooks:{ constructEvent(raw){ return JSON.parse(raw.toString()); } } };
   const env={ STRIPE_SECRET_KEY:'sk_test', RESEND_API_KEY:'re_test', MAIL_FROM:'FeeState <access@feestate.com>', LICENSE_SIGNING_SECRET:secret, PUBLIC_SITE_URL:'https://feestate.com', CF_ACCESS_TEAM_DOMAIN:'team.cloudflareaccess.com', CF_ACCESS_AUD:'aud_test', ...extra.env };
-  const mailer={ async send(message){ mails.push(message); } };
+  const mailer=extra.mailer ?? { async send(message){ mails.push(message); } };
   const app=createApp({ env,stripe,mailer,dataDir:dir,clock:()=>time,accessVerifier:extra.accessVerifier || (async()=>({email:'owner@example.com'})),fetchSource:extra.fetchSource,monitorSources:extra.monitorSources,http:extra.http });
   t.after(async()=>{ await app.close(); rmSync(dir,{recursive:true,force:true}); });
   const call = (path, method, value, headers) => callApi(app.server, path, method, value, { 'Cf-Access-Jwt-Assertion': 'test', ...headers });
@@ -340,6 +341,180 @@ test('PDF monitor compares byte hashes and reports sizes',async t=>{
   const result=await f.call('/api/admin/monitor/check','POST');
   const event=await f.call(`/api/admin/monitor/events/${result.body.events[0].id}`);
   assert.match(event.body.diff,/PDF size:/); assert.equal(event.body.oldHash.length,64); assert.equal(event.body.newHash.length,64);
+});
+test('JSON monitor keeps its baseline on parse failure and diffs the next valid change by line', async t => {
+  const source = { id: 'json', label: 'Board matters', url: 'https://example.com/matters', kind: 'json' };
+  const held = [{ MatterFile: '24-5318', MatterStatusName: 'Held / Deferred in Committee' }];
+  let body = JSON.stringify(held);
+  const f = await fixture(t, {
+    env: { MONITOR_ALERT_EMAIL: 'owner@example.com' },
+    fetchSource: async () => new Response(body),
+    monitorSources: [source],
+  });
+  const check = async () => (await f.call('/api/admin/monitor/check', 'POST')).body;
+  const baseline = f.app.db.prepare('SELECT hash,content,size FROM monitor_sources WHERE id=?');
+
+  const first = await check();
+  assert.equal(first.sources[0].failures, 0);
+  assert.equal(first.events.length, 0);
+  assert.equal(f.mails.length, 0);
+  const original = baseline.get(source.id);
+  assert.equal(original.content, JSON.stringify(held, null, 2));
+
+  body = '[{"MatterFile":';
+  const failed = await check();
+  assert.equal(failed.sources[0].failures, 1);
+  assert.equal(failed.sources[0].lastError, 'Source fetch failed');
+  assert.equal(failed.events.length, 0);
+  assert.equal(f.mails.length, 0);
+  assert.deepEqual(baseline.get(source.id), original);
+
+  const approved = [{ ...held[0], MatterStatusName: 'Approved' }];
+  body = JSON.stringify(approved);
+  const changed = await check();
+  assert.equal(changed.sources[0].failures, 0);
+  assert.equal(changed.events.length, 1);
+  assert.equal(f.mails.length, 1);
+  const updated = baseline.get(source.id);
+  assert.equal(updated.content, JSON.stringify(approved, null, 2));
+  const { body: event } = await f.call(`/api/admin/monitor/events/${changed.events[0].id}`);
+  assert.equal(event.oldHash, original.hash);
+  assert.equal(event.newHash, updated.hash);
+  assert.deepEqual(event.diff.split('\n').filter(line => /^[-+] /.test(line)), [
+    '-    "MatterStatusName": "Held / Deferred in Committee"',
+    '+    "MatterStatusName": "Approved"',
+  ]);
+});
+test('JSON monitor ignores whitespace and key reordering that produces identical serialized text', async t => {
+  let body = '{"2":"two","1":"one"}';
+  const f = await fixture(t, {
+    env: { MONITOR_ALERT_EMAIL: 'owner@example.com' },
+    fetchSource: async () => new Response(body),
+    monitorSources: [{ id: 'json', label: 'JSON', url: 'https://example.com/data', kind: 'json' }],
+  });
+  await f.call('/api/admin/monitor/check', 'POST');
+  body = '{\n  "1": "one",\n  "2": "two"\n}';
+  const result = await f.call('/api/admin/monitor/check', 'POST');
+  assert.equal(result.body.sources[0].failures, 0);
+  assert.equal(result.body.events.length, 0);
+  assert.equal(f.mails.length, 0);
+});
+test('Chicago eLMS monitor compares complete, sorted projections and exposes only public source fields', async t => {
+  const source = monitorSources.find(({ id }) => id === 'chicago-elms-5-12');
+  const first = {
+    recordNumber: 'O2026-001', type: 'Ordinance', title: 'Chapter 5-12 amendment', status: 'Introduced',
+    subStatus: 'In committee', introductionDate: '2026-10-01', finalActionDate: '2026-11-01',
+  };
+  const second = { recordNumber: 'O2026-002', title: 'RLTO notice' };
+  let payload = { data: [second, { ...first, lastPublicationDate: '2026-11-01' }], meta: { count: 2 } };
+  const f = await fixture(t, {
+    env: { MONITOR_ALERT_EMAIL: 'owner@example.com' },
+    fetchSource: async () => Response.json(payload), monitorSources: [source],
+  });
+  const check = async () => (await f.call('/api/admin/monitor/check', 'POST')).body;
+  const baseline = f.app.db.prepare('SELECT hash,content,size FROM monitor_sources WHERE id=?');
+  assert.equal((await check()).events.length, 0);
+  const original = baseline.get(source.id);
+  assert.equal(original.content, JSON.stringify([first, {
+    recordNumber: 'O2026-002', type: null, title: 'RLTO notice', status: null,
+    subStatus: null, introductionDate: null, finalActionDate: null,
+  }], null, 2));
+  const { body: state } = await f.call('/api/admin/monitor');
+  assert.deepEqual(state.sources, [{
+    id: 'chicago-elms-5-12', label: 'Chicago City Council: Chapter 5-12 (RLTO) ordinances (eLMS)',
+    url: 'https://api.chicityclerkelms.chicago.gov/matter?search=%225-12%22&top=100', kind: 'json',
+    lastCheckedAt: '2026-11-17T12:00:00.000Z', lastChangedAt: null, lastError: null, failures: 0, openEvents: 0,
+  }]);
+
+  const invalid = [{ data: {} }, { data: [first], meta: { count: 2 } }];
+  for (const [index, response] of invalid.entries()) {
+    payload = response;
+    const failed = await check();
+    assert.equal(failed.sources[0].failures, index + 1);
+    assert.equal(failed.sources[0].lastError, 'Source fetch failed');
+    assert.equal(failed.events.length, 0);
+    assert.deepEqual(baseline.get(source.id), original);
+  }
+
+  payload = { data: [{ ...first, lastPublicationDate: '2026-11-19', attachments: ['notice.pdf'] }, second], meta: { count: 2 } };
+  const recovered = await check();
+  assert.equal(recovered.sources[0].failures, 0);
+  assert.equal(recovered.events.length, 0);
+  assert.equal(baseline.get(source.id).hash, original.hash);
+  assert.equal(f.mails.length, 0);
+
+  payload.data[0].status = 'Passed';
+  const changed = await check();
+  assert.equal(changed.events.length, 1);
+  const { body: event } = await f.call(`/api/admin/monitor/events/${changed.events[0].id}`);
+  assert.equal(event.oldHash, original.hash);
+  assert.deepEqual(event.diff.split('\n').filter(line => /^[-+] /.test(line)), [
+    '-    "status": "Introduced",', '+    "status": "Passed",',
+  ]);
+  assert.equal(f.mails.length, 1);
+  assert.equal((await check()).events.length, 1);
+  assert.equal(f.mails.length, 1);
+});
+test('JSON monitor sorts a top-level array by string value even when the sort field is omitted from the projection', async t => {
+  const source = { id: 'array', label: 'Records', url: 'https://example.com', kind: 'json', fields: ['title'], sortBy: 'id' };
+  const f = await fixture(t, {
+    monitorSources: [source], fetchSource: async () => Response.json([{ id: 2, title: 'Two' }, { id: 10, title: 'Ten' }]),
+  });
+  await f.call('/api/admin/monitor/check', 'POST');
+  const row = f.app.db.prepare('SELECT content FROM monitor_sources WHERE id=?').get(source.id);
+  assert.equal(row.content, JSON.stringify([{ title: 'Ten' }, { title: 'Two' }], null, 2));
+});
+test('monitor emails failure counts at 3 and every 7 more, restarting after a successful check', async t => {
+  const source = { id: 'one', label: 'Test law', url: 'https://example.com/law', kind: 'html' };
+  let status = 403;
+  const f = await fixture(t, {
+    env: { MONITOR_ALERT_EMAIL: 'owner@example.com', PUBLIC_SITE_URL: 'https://admin.example.com/' },
+    monitorSources: [source], fetchSource: async () => new Response('Upstream details', { status }),
+  });
+  const check = async () => (await f.call('/api/admin/monitor/check', 'POST')).body;
+  async function failChecks(total) {
+    status = 403;
+    for (let count = 1; count <= total; count++) {
+      const sent = f.mails.length;
+      const result = await check();
+      assert.equal(result.sources[0].failures, count);
+      assert.equal(result.events.length, 0);
+      if ([3, 10, 17].includes(count)) {
+        assert.equal(f.mails.length, sent + 1);
+        const message = f.mails.at(-1);
+        assert.equal(message.to, 'owner@example.com');
+        assert.equal(message.subject, 'FeeState monitor: Test law is failing');
+        assert.equal(message.text, `Test law\nConsecutive failures: ${count}\nhttps://admin.example.com/admin/#monitor`);
+        assert.equal(message.html, `<p>Test law</p><p>Consecutive failures: ${count}</p><p><a href="https://admin.example.com/admin/#monitor">Review in admin</a></p>`);
+      } else {
+        assert.equal(f.mails.length, sent);
+      }
+    }
+  }
+  await failChecks(17);
+  status = 200;
+  assert.equal((await check()).sources[0].failures, 0);
+  assert.equal(f.mails.length, 3);
+  await failChecks(3);
+});
+test('monitor skips failure email when MONITOR_ALERT_EMAIL is unset', async t => {
+  const source = { id: 'one', label: 'Test law', url: 'https://example.com/law', kind: 'html' };
+  const f = await fixture(t, { monitorSources: [source], fetchSource: async () => new Response(null, { status: 403 }) });
+  for (let i = 0; i < 10; i++) await f.call('/api/admin/monitor/check', 'POST');
+  assert.equal((await f.call('/api/admin/monitor')).body.sources[0].failures, 10);
+  assert.equal(f.mails.length, 0);
+});
+test('failure email delivery errors log only the status code and preserve the failure count', async t => {
+  const log = t.mock.method(console, 'error', () => {});
+  const source = { id: 'one', label: 'Test law', url: 'https://example.com/law', kind: 'html' };
+  const f = await fixture(t, {
+    env: { MONITOR_ALERT_EMAIL: 'owner@example.com' },
+    mailer: { async send() { throw Object.assign(new Error('Private delivery details'), { status: 503 }); } },
+    monitorSources: [source], fetchSource: async () => new Response(null, { status: 403 }),
+  });
+  for (let i = 0; i < 4; i++) await f.call('/api/admin/monitor/check', 'POST');
+  assert.equal((await f.call('/api/admin/monitor')).body.sources[0].failures, 4);
+  assert.deepEqual(log.mock.calls.map(call => call.arguments), [['monitor alert failed', 503]]);
 });
 test('legacy refunded orders migrate once from schema versions one and two', t => {
   const created = '2026-11-01T00:00:00.000Z', paid = '2026-11-02T00:00:00.000Z';
