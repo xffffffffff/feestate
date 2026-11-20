@@ -11,7 +11,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     const rs = getRuleset(s.slug);
     entries.push({
       url: `${SITE_URL}/${s.slug}/`,
-      lastModified: rs.meta.lastVerified,
+      // The checker changes with each rules version, which can be newer than the last statute check.
+      lastModified: [rs.meta.lastVerified, rs.meta.version.slice(0, 10)].sort().at(-1),
       changeFrequency: 'weekly',
       priority: 1,
     });
@@ -24,7 +25,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       });
     }
   }
-  entries.push({ url: `${SITE_URL}/about/`, lastModified: '2026-11-19', changeFrequency: 'yearly', priority: 0.3 });
+  entries.push({ url: `${SITE_URL}/about/`, lastModified: '2026-11-20', changeFrequency: 'yearly', priority: 0.3 });
   entries.push({ url: `${SITE_URL}/privacy/`, lastModified: '2026-11-19', changeFrequency: 'yearly', priority: 0.2 });
   entries.push({ url: `${SITE_URL}/terms/`, lastModified: '2026-11-18', changeFrequency: 'yearly', priority: 0.2 });
   return entries;

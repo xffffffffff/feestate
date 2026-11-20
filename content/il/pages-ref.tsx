@@ -6,8 +6,6 @@ import type { ContentPage } from '../types';
 import { CHANGELOG, REVIEW_STEPS } from './changelog';
 import { Cite } from './pages-law';
 
-const UPDATED = '2026-11-18';
-
 export interface Faq {
   id: string;
   q: string;
@@ -262,7 +260,7 @@ export const methodologyPage: ContentPage = {
   h1: 'How the Illinois landlord fee checker works',
   lede: 'Every result traces back to a subsection of 765 ILCS 705/35. This page lists the sources, explains how results are reached, says what the tool does not cover, and logs each change to the rules.',
   short: 'Methodology and changelog',
-  updated: UPDATED,
+  updated: '2026-11-20',
   ownSources: true,
   Body: () => {
     const rs = ilRuleset;

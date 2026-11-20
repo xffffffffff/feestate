@@ -136,7 +136,7 @@ export const samplePage: ContentPage = {
   h1: 'Sample fee check: three worked examples',
   lede: 'These are the results the fee checker gives for fictional fee lists. They show how a fee, what it pays for and the property’s location lead to a result.',
   short: 'Sample report',
-  updated: '2026-11-18',
+  updated: '2026-11-19',
   Body: () => (
     <>
       <div className="panel info">

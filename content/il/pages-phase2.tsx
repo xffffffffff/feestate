@@ -279,7 +279,7 @@ export const chicagoPage: ContentPage = {
   h1: 'Chicago: the RLTO on top of the state fee law',
   lede: 'Chicago landlords have to meet both the state fee section and the city’s Residential Landlord and Tenant Ordinance. The state law caps application fees and prohibits ten kinds of fees; the RLTO is where the late fee limit and the deposit rules are.',
   short: 'Chicago RLTO',
-  updated: REVISED,
+  updated: '2026-11-20',
   ownSources: true,
   Body: () => <LocalBody location="chicago" />,
 };
@@ -293,7 +293,7 @@ export const cookPage: ContentPage = {
   h1: 'Suburban Cook County: the RTLO on top of the state fee law',
   lede: 'Outside Chicago, most Cook County rentals are covered by the county’s Residential Tenant and Landlord Ordinance as well as the state fee section. The RTLO caps late fees and deposits and sets conditions on move-in fees.',
   short: 'Cook County RTLO',
-  updated: REVISED,
+  updated: '2026-11-20',
   ownSources: true,
   Body: () => <LocalBody location="cook" />,
 };
@@ -493,7 +493,7 @@ export const packPage: ContentPage = {
   h1: 'Landlord Pack: your fee documents, in Word',
   lede: 'The fee checker and the first-page generator are free. The pack turns the same fee list into editable Word documents you can drop into your lease and listings.',
   short: 'Landlord Pack (templates)',
-  updated: UPDATED,
+  updated: '2026-11-20',
   printToolOnly: true,
   Tool: () => <PackTool slug="il" />,
   Body: () => (

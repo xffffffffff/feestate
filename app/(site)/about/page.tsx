@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SiteFooter, SiteHeader } from '@/components/SiteChrome';
+import { REVIEW_STEPS, type ReviewStep } from '@/content/il/changelog';
+import { longDate } from '@/engine/format';
 import {
   BRAND,
   ICO_REGISTER_URL,
@@ -21,7 +23,13 @@ export const metadata: Metadata = {
   ...shareMetadata({ title: `About ${BRAND}`, description, url: '/about/' }),
 };
 
+/** The review sentences follow the same records as the methodology page and page bylines. */
+const reviewDone = (by: ReviewStep['by']) =>
+  REVIEW_STEPS.find((s) => s.by === by && s.state === 'done' && s.date);
+
 export default function About() {
+  const attorney = reviewDone('attorney');
+  const illinois = reviewDone('attorney_il');
   return (
     <>
       <SiteHeader />
@@ -54,10 +62,24 @@ export default function About() {
 
           <h2 id="review">What review the content has had</h2>
           <p>
-            The rules have been checked against the statute with AI assistance. An attorney not
-            licensed in Illinois reviewed some topics on November 17, 2026, and each page says whether
-            that review covered it. Review by an Illinois-licensed landlord-tenant attorney has not
-            been done.
+            The rules have been checked against the statute with AI assistance.
+            {attorney ? (
+              <> An attorney not licensed in Illinois reviewed some topics on {longDate(attorney.date!)}.</>
+            ) : null}
+            {illinois ? (
+              <>
+                {' '}
+                On {longDate(illinois.date!)}, an Illinois-licensed attorney answered written questions
+                on some topics. The line at the top of each page says which review covered what on
+                that page. The rest of the site has not been reviewed by an Illinois-licensed attorney.
+              </>
+            ) : (
+              <>
+                {attorney ? ' Each page says whether that review covered it.' : null} Review by an
+                Illinois-licensed attorney has not been done.
+              </>
+            )}{' '}
+            The full list of checks is on <Link href="/il/methodology/#status">how we check</Link>.
           </p>
 
           <h2 id="not-advice">What this site is not</h2>
