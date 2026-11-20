@@ -70,6 +70,8 @@ export interface Settings {
   /** v1.3 */
   gscConfigured?: boolean;
   bingConfigured?: boolean;
+  /** v1.5 */
+  indexNowConfigured?: boolean;
   monitorAlertsTo: string | null;
 }
 export type SettingsPatch = Partial<
@@ -192,6 +194,33 @@ export interface CompetitorSource {
   questions: string[];
 }
 
+/** v1.4: Search Console URL Inspection for one site path. */
+export interface InspectionResult {
+  path: string;
+  verdict: 'PASS' | 'PARTIAL' | 'FAIL' | 'NEUTRAL' | 'VERDICT_UNSPECIFIED' | null;
+  coverageState: string | null;
+  indexingState: string | null;
+  robotsTxtState: string | null;
+  pageFetchState: string | null;
+  lastCrawlTime: string | null;
+  googleCanonical: string | null;
+  userCanonical: string | null;
+  inspectedAt: string | null;
+  pending: boolean;
+  error: null | 'upstream_error';
+}
+export type Inspections = { configured: false } | { configured: true; results: InspectionResult[] };
+
+/** v1.5: IndexNow submissions of new or changed sitemap URLs. */
+export interface IndexNowRun {
+  at: string;
+  status: 'submitted' | 'nothing_due' | 'error';
+  submitted: number;
+  urls: string[];
+  error: string | null;
+}
+export type IndexNow = { configured: false } | { configured: true; keyLocation: string; tracked: number; runs: IndexNowRun[] };
+
 export type IdeaStatus = 'planned' | 'later' | 'rejected' | 'done';
 export interface IdeaDecision {
   key: string;
@@ -256,6 +285,9 @@ export const adminApi = {
   competitors: () => call<{ sources: CompetitorSource[] }>('GET', '/competitors'),
   checkCompetitors: () => call<{ sources: CompetitorSource[] }>('POST', '/competitors/check'),
   ideas: () => call<{ decisions: IdeaDecision[] }>('GET', '/ideas'),
+  inspect: (paths: string[]) => call<Inspections>('POST', '/inspect', { paths }),
+  indexNow: () => call<IndexNow>('GET', '/indexnow'),
+  submitIndexNow: () => call<IndexNow>('POST', '/indexnow/submit'),
   decide: (key: string, status: IdeaStatus, note: string) =>
     call<{ decision: IdeaDecision }>('PUT', `/ideas/${encodeURIComponent(key)}`, { status, note }),
 };

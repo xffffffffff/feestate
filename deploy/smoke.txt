@@ -30,5 +30,7 @@
 /robots.txt 200
 /sitemap.xml 200
 /llms.txt 200
+/llms-full.txt 200
+/7dca9709f82e6412dff4ce915061f477.txt 200
 /__nope__ 404
 /404/ 404

@@ -132,7 +132,7 @@ export const samplePage: ContentPage = {
   group: 'more',
   title: 'Sample Illinois Rental Fee Check: Worked Examples',
   description:
-    'Worked examples of the Illinois fee checker: fictional fees for a rental elsewhere in Illinois, in Chicago and in suburban Cook County, with each result and citation.',
+    'Worked examples of the Illinois fee checker: fictional fees for rentals in Chicago, suburban Cook County and elsewhere in Illinois, with results and citations.',
   h1: 'Sample fee check: three worked examples',
   lede: 'These are the results the fee checker gives for fictional fee lists. They show how a fee, what it pays for and the property’s location lead to a result.',
   short: 'Sample report',

@@ -45,7 +45,7 @@ export const IL_ITEMS: ItemInfo[] = [
   },
   {
     ruleId: 'il-705-35-c-4',
-    title: "Illinois Rental Eviction Notice and Filing Fees: Court-Order Limit",
+    title: "Illinois Eviction Notice & Filing Charges Before Court Order",
     h1: "Eviction notice and filing charges before a court order: limits and the court-cost exception",
     action: "Do not charge for an eviction notice or filing before a court grants an eviction order, in lease agreements entered into after January 1, 2027. The section does not limit recovering court costs and filing fees.",
     slug: 'eviction-notice-fee',
@@ -79,7 +79,7 @@ export const IL_ITEMS: ItemInfo[] = [
   },
   {
     ruleId: 'il-705-35-c-7',
-    title: "Illinois Rental Travel Fees for Needed Maintenance or Safety Repairs",
+    title: "Illinois Trip Fees for Needed Maintenance or Safety Repairs",
     h1: "Travel fees for needed maintenance or safety repairs: prohibited",
     slug: 'maintenance-trip-fee',
     metaDescription: 'Illinois §35(c)(7) bars travel or trip fees for maintenance or necessary safety repairs, for leases entered into after January 1, 2027.',
@@ -101,7 +101,7 @@ export const IL_ITEMS: ItemInfo[] = [
   },
   {
     ruleId: 'il-705-35-c-9',
-    title: "Illinois Rental Routine Maintenance and Upkeep Fees: Prohibited",
+    title: "Illinois Rental Unit Routine Maintenance and Upkeep Fees",
     h1: "Routine maintenance and upkeep fees: prohibited",
     slug: 'routine-maintenance-fee',
     metaDescription: 'Illinois §35(c)(9) bars a fee or fine for routine, ordinary maintenance and upkeep, for leases entered into after January 1, 2027.',

@@ -4,6 +4,8 @@ import { createTraffic } from './traffic.js';
 import { createGoogleAuth } from './google-auth.js';
 import { createBing } from './bing.js';
 import { createSearch } from './search.js';
+import { createIndexNow } from './indexnow.js';
+import { createInspect } from './inspect.js';
 import { createCompetitors } from './competitors.js';
 import { createIdeas } from './ideas.js';
 import { createMonitor } from './monitor.js';
@@ -23,17 +25,19 @@ const derivedStatuses = new Map([
   ['refunded', 'refunded_at IS NOT NULL'],
   ['disputed', 'disputed_at IS NOT NULL'],
 ]);
-export function createAdmin({ db, env, clock, send, fail, body, knownIds, mailer, accessVerifier, fetchJwks, http, fetchSource, monitorSources }) {
+export function createAdmin({ db, env, siteUrl, clock, send, fail, body, knownIds, mailer, accessVerifier, fetchJwks, http, fetchSource, monitorSources }) {
   const configured = Boolean(env.CF_ACCESS_TEAM_DOMAIN && env.CF_ACCESS_AUD);
   const verify = accessVerifier || createAccessVerifier({ env, clock, fetchJwks });
   const accessToken = createGoogleAuth({ env, clock, http });
   const traffic = createTraffic({ env, clock, http, accessToken });
   const bing = createBing({ db, env, clock, http });
   const search = createSearch({ env, clock, http, accessToken, bing });
+  const inspect = createInspect({ db, siteUrl, property: env.GSC_SITE_URL, configured: search.gscConfigured, clock, http, accessToken });
+  const indexNow = createIndexNow({ db, siteUrl, key: env.INDEXNOW_KEY, clock, http });
   const ideas = createIdeas({ db, clock });
   const monitor = createMonitor({ db, env, clock, fetchSource, mailer, sources: monitorSources });
   const competitors = createCompetitors({ db, clock, http: fetchSource ?? http });
-  const settingsShape = () => ({ ...readSettings(db), stripeConfigured: Boolean(env.STRIPE_SECRET_KEY), resendConfigured: Boolean(env.RESEND_API_KEY), gaConfigured: Boolean(env.GA4_PROPERTY_ID && env.GA4_CREDENTIALS_FILE), gscConfigured: search.gscConfigured, bingConfigured: bing.configured, monitorAlertsTo: env.MONITOR_ALERT_EMAIL || null });
+  const settingsShape = () => ({ ...readSettings(db), stripeConfigured: Boolean(env.STRIPE_SECRET_KEY), resendConfigured: Boolean(env.RESEND_API_KEY), gaConfigured: Boolean(env.GA4_PROPERTY_ID && env.GA4_CREDENTIALS_FILE), gscConfigured: search.gscConfigured, bingConfigured: bing.configured, indexNowConfigured: indexNow.configured, monitorAlertsTo: env.MONITOR_ALERT_EMAIL || null });
   const writeLog = (action, email) => console.info('admin write', action, email, new Date(clock()).toISOString());
   function sales(url) {
     const today = new Date(clock()).toISOString().slice(0,10);
@@ -79,6 +83,7 @@ export function createAdmin({ db, env, clock, send, fail, body, knownIds, mailer
   async function handle(req,res,path,url) {
     if (!path.startsWith('/api/admin/')) return false;
     if (!configured) { fail(res,'not_found'); return true; }
+    const startedAt = clock();
     let admin;
     try { admin=await verify(req.headers['cf-access-jwt-assertion']); } catch { admin=null; }
     if (!admin?.email) { fail(res,'unauthorized'); return true; }
@@ -114,6 +119,22 @@ export function createAdmin({ db, env, clock, send, fail, body, knownIds, mailer
       writeLog('keywords', admin.email);
       send(res, 200, result);
     }
+    else if (path === '/api/admin/inspect' && req.method === 'POST') {
+      const result = await inspect(await body(req, 65536), startedAt);
+      writeLog('inspect', admin.email);
+      send(res, 200, result);
+    }
+    else if (path === '/api/admin/indexnow' && req.method === 'GET') send(res, 200, indexNow.state());
+    else if (path === '/api/admin/indexnow/submit' && req.method === 'POST') {
+      try {
+        const result = await indexNow.submit();
+        writeLog('indexnow submit', admin.email);
+        send(res, 200, result);
+      } catch (error) {
+        if (error.code === 'busy') fail(res, 'busy', 'IndexNow submission is running');
+        else throw error;
+      }
+    }
     else if (path === '/api/admin/competitors' && req.method === 'GET') send(res, 200, competitors.state());
     else if (path === '/api/admin/competitors/check' && req.method === 'POST') {
       try {
@@ -133,5 +154,5 @@ export function createAdmin({ db, env, clock, send, fail, body, knownIds, mailer
     else fail(res,'not_found');
     return true;
   }
-  return { handle, close() { monitor.close(); competitors.close(); } };
+  return { handle, close() { monitor.close(); competitors.close(); indexNow.close(); } };
 }

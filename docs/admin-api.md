@@ -1,4 +1,4 @@
-# Admin console and runtime settings — contract (v1.3, 2026-11-20: search data, competitor pages and page ideas; v1.2, 2026-11-19: banner end, refunds apart from revokes, new events)
+# Admin console and runtime settings — contract (v1.5, 2026-11-20: IndexNow; v1.4, 2026-11-20: Google index status; v1.3, 2026-11-20: search data, competitor pages and page ideas; v1.2, 2026-11-19: banner end, refunds apart from revokes, new events)
 
 The admin console is a static page at `/admin/` (same site, `noindex`) that talks to the backend
 under `/api/admin/`. This document is the contract between the page (Claude) and the backend
@@ -79,8 +79,8 @@ Errors as in the payments contract: `{ error, message }`. Writes take and return
 
 ### `GET /api/admin/settings` · `PUT /api/admin/settings`
 GET returns all settings above plus `{ "stripeConfigured": bool, "resendConfigured": bool,
-"gaConfigured": bool, "gscConfigured": bool, "bingConfigured": bool, "monitorAlertsTo": string | null }`
-(`gscConfigured`, `bingConfigured`: v1.3, see "Search data and page ideas"). PUT takes a partial object of the
+"gaConfigured": bool, "gscConfigured": bool, "bingConfigured": bool, "indexNowConfigured": bool, "monitorAlertsTo": string | null }`
+(`gscConfigured`, `bingConfigured`: v1.3, see "Search data and page ideas"; `indexNowConfigured`: v1.5, see "IndexNow"). PUT takes a partial object of the
 writable keys and returns the full GET shape. Validation errors → `400 bad_request` with a message
 naming the field.
 
@@ -338,6 +338,78 @@ The console derives ideas and gives each a stable key (e.g. `fee:pet-fee`, `loca
   "note": string ≤ 1000 (optional, default "") }` → `200 { "decision": { … } }`. The decoded key must
   match `^[a-z0-9:/_.-]{1,160}$`; otherwise, or for a bad status or note, `400 bad_request`. Upserts;
   logged as a write (key and status only, not the note).
+
+### Google index status (v1.4)
+Search Console's URL Inspection API, for the site's own pages: whether Google has indexed each one.
+Uses the same service account and `GSC_SITE_URL` as `/api/admin/search`, plus `PUBLIC_SITE_URL`
+(the site origin, already set for mail links).
+
+`POST /api/admin/inspect` body `{ "paths": string[] }`: 1–60 site paths, each matching
+`^/[A-Za-z0-9/_.~-]{0,199}$`; duplicates dropped. Otherwise `400 bad_request`. The inspected URL is
+`PUBLIC_SITE_URL` + path; the console never sends a full URL.
+```
+200 {
+  "configured": true,
+  "results": [ { "path": "/il/hb-3564/",
+                 "verdict": "PASS" | "PARTIAL" | "FAIL" | "NEUTRAL" | "VERDICT_UNSPECIFIED" | null,
+                 "coverageState": "Submitted and indexed" | string | null,
+                 "indexingState": string | null, "robotsTxtState": string | null,
+                 "pageFetchState": string | null, "lastCrawlTime": "ISO" | null,
+                 "googleCanonical": string | null, "userCanonical": string | null,
+                 "inspectedAt": "ISO" | null, "pending": false, "error": null | "upstream_error" } ]
+}
+```
+- Google: `POST https://searchconsole.googleapis.com/v1/urlInspection/index:inspect` with
+  `{ inspectionUrl, siteUrl: GSC_SITE_URL, languageCode: "en-US" }`; the fields above are copied from
+  `inspectionResult.indexStatusResult` (missing → `null`).
+- Each path is cached for 24 hours (the path and Google's fields only). Errors are not cached.
+- Google allows 2,000 inspections a day and 600 a minute per property; the site has about 30 pages.
+- At most 4 inspections run at once; none is started once 15 s have passed since the request began,
+  and calls in flight are abandoned at 25 s (nginx's read timeout is 30 s). Paths not reached come
+  back with `"pending": true` and the console asks again.
+- Not configured (`gscConfigured` false) → `200 { "configured": false }`.
+
+The console turns a verdict other than `PASS` into an "improve" idea (not indexed, with Google's
+coverage state and last crawl), and a Google canonical that differs from the page's own into another.
+
+## IndexNow (v1.5)
+
+Tells search engines that take IndexNow (Bing, and through it Copilot and ChatGPT search; also
+Yandex, Seznam, Naver and others; not Google) which pages are new or changed, so they are crawled
+sooner. Google is reached through the sitemap only.
+
+- **Key.** `INDEXNOW_KEY` (8–128 characters, `[A-Za-z0-9-]`). The site serves it as a public file,
+  `/<key>.txt` containing the key and nothing else (`public/<key>.txt`; the key is not a secret,
+  it proves the site is ours). Compose passes the repository's key by default, so the two match.
+  No key → `configured: false` and nothing runs.
+- **What is due.** The backend reads `PUBLIC_SITE_URL` + `/sitemap.xml` (30 s timeout, at most 5 MB)
+  and takes each `<url>`'s `<loc>` and optional `<lastmod>`, keeping only URLs on the site's own
+  host. A URL is due if it has never been submitted, or its `lastmod` differs from the one recorded
+  at its last successful submission. The site keeps each page's `lastmod` (the page's `updated`
+  date) current, which is what makes a changed page due again.
+- **Key check.** Before submitting, the backend fetches `PUBLIC_SITE_URL` + `/<key>.txt` and requires
+  `200` with the body (trimmed) equal to the key; otherwise the run ends as `error`
+  `key_unreachable` and nothing is sent.
+- **Submit.** All due URLs in one `POST https://api.indexnow.org/indexnow`, `Content-Type:
+  application/json; charset=utf-8`, body `{ "host", "key", "keyLocation", "urlList" }` (at most
+  10,000; the site has about 30). `200` or `202` → each URL is recorded as submitted with its
+  `lastmod`. Any other answer → the run is `error` with `bad_request` (400), `key_invalid` (403),
+  `url_mismatch` (422), `too_many_requests` (429) or `upstream_error`, and the URLs stay due.
+- **When.** About 60 s after the API starts (so after each deploy, once the new sitemap is live),
+  then daily, and on demand. One run at a time. Nothing due → a run recorded as `nothing_due`,
+  no request to IndexNow.
+- **Storage.** `indexnow_urls(url TEXT PRIMARY KEY, lastmod TEXT, submitted_at TEXT NOT NULL)` and
+  `indexnow_runs(id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, status TEXT NOT NULL,
+  submitted INTEGER NOT NULL, urls TEXT, error TEXT)` (`urls`: JSON array of the URLs sent), the newest 50 runs kept; created with
+  `CREATE TABLE IF NOT EXISTS` at start, `user_version` stays 3 (rollback-safe, as above).
+
+Endpoints:
+- `GET /api/admin/indexnow` → `200 { "configured": true, "keyLocation": "https://feestate.com/<key>.txt",
+  "tracked": n, "runs": [ { "at": "ISO", "status": "submitted" | "nothing_due" | "error",
+  "submitted": n, "urls": [ string ] (the URLs sent, at most 50 listed), "error": string | null } ] }`
+  (newest first, at most 20). Not configured → `200 { "configured": false }`.
+- `POST /api/admin/indexnow/submit` → runs now and returns the GET shape; `409 busy` while a run is
+  going. Logged as a write.
 
 ## What the site page does with this
 

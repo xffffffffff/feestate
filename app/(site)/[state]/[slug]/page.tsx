@@ -3,8 +3,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getPage, getPageReviewScope, getPages } from '@/content';
 import { longDate } from '@/engine/format';
-import { BRAND, PRODUCTS, SITE_URL, STATES } from '@/lib/site';
-import { breadcrumbs, jsonLd, organizationRef, productNode, shareMetadata } from '@/lib/structuredData';
+import { BRAND, PRODUCTS, SITE_LAUNCHED, SITE_URL, STATES } from '@/lib/site';
+import { SHARE_IMAGE_URL, breadcrumbs, jsonLd, legislationNode, organizationRef, pageTitle, productNode, shareMetadata } from '@/lib/structuredData';
 import { getRuleset } from '@/rules';
 
 type Props = { params: Promise<{ state: string; slug: string }> };
@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!page) return {};
   const url = `/${state}/${slug}/`;
   return {
-    title: page.title,
+    title: pageTitle(page.title),
     description: page.description,
     alternates: { canonical: url },
     ...(page.noindex ? { robots: { index: false, follow: true } } : {}),
@@ -50,7 +50,10 @@ export default async function ContentRoute({ params }: Props) {
 
   // Structured data, matching what is visible on the page: the breadcrumb trail shown above the
   // title, an Article for guides, and the Product with its current offer for the pack. No author
-  // is shown on the page, so the organisation is named; only the date the page shows is given.
+  // is shown on the page, so the organisation is named; the dates are the ones the byline shows.
+  // `about` names the state fee section shown in the header, plus any local law the page covers.
+  const published = page.published ?? SITE_LAUNCHED;
+  const statuteUrl = rs.meta.sources.find((s) => s.id === 'ilcs')?.url ?? null;
   const pageUrl = `${SITE_URL}/${state}/${slug}/`;
   const crumbs = [
     { name: BRAND, url: `${SITE_URL}/` },
@@ -63,12 +66,25 @@ export default async function ContentRoute({ params }: Props) {
       '@type': 'Article',
       headline: page.h1,
       description: page.description,
+      datePublished: published,
       dateModified: page.updated,
+      image: SHARE_IMAGE_URL,
+      about: [
+        legislationNode(rs.meta.statute.citation, rs.meta.statute.citation, statuteUrl, rs.meta.stateName),
+        ...(page.aboutLaws ?? []).map((l) => legislationNode(l.name, l.identifier, l.url, l.jurisdiction)),
+      ],
       inLanguage: 'en-US',
       mainEntityOfPage: pageUrl,
       author: organizationRef,
       publisher: organizationRef,
     });
+    if (page.faqs?.length) {
+      // The questions and answers shown on the page, word for word.
+      graph.push({
+        '@type': 'FAQPage',
+        mainEntity: page.faqs.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+      });
+    }
   } else if (slug === PRODUCTS.pack.path) {
     const product = productNode('pack', page.description, pageUrl);
     if (product) graph.push(product);
@@ -99,7 +115,7 @@ export default async function ContentRoute({ params }: Props) {
         <h1>{page.h1}</h1>
         <p className="lede">{page.lede}</p>
         <p className="byline">
-          Updated {longDate(page.updated)} · {getPageReviewScope(state, slug) ?? 'review status not recorded'} · rules version{' '}
+          {published === page.updated ? '' : `Published ${longDate(published)} · `}Updated {longDate(page.updated)} · {getPageReviewScope(state, slug) ?? 'review status not recorded'} · rules version{' '}
           {rs.meta.version} ·{' '}
           <Link href={`/${state}/methodology/`}>how we check</Link>
         </p>

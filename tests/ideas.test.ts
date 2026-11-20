@@ -198,3 +198,88 @@ describe('helpers', () => {
     expect(hash8('abc')).toMatch(/^[0-9a-f]{8}$/);
   });
 });
+
+describe('v1.4: rising searches, index status, competitor page chrome', () => {
+  const base = search.google.configured && !search.google.error ? search.google : null;
+  if (!base) throw new Error('fixture');
+  const withHistory: Search = {
+    ...search,
+    google: {
+      ...base,
+      previous: [
+        { query: 'illinois application fee cap', clicks: 1, impressions: 100, position: 9 },
+        { query: 'can illinois landlords charge pet fees', clicks: 0, impressions: 30, position: 15 },
+      ],
+    },
+  };
+  const chrome: CompetitorSource = {
+    ...competitors[0]!,
+    id: 'chrome',
+    label: 'Chrome Blog',
+    headings: [
+      { level: 2, text: 'How can we help you?' },
+      { level: 2, text: 'What’s next?' },
+    ],
+    questions: ['How can we help you?'],
+  };
+  const r = buildIdeas({
+    inventory,
+    search: withHistory,
+    competitors: [chrome],
+    inspections: [
+      { path: '/il/tenants/', verdict: 'NEUTRAL', coverageState: 'Discovered - currently not indexed', indexingState: null, robotsTxtState: 'ALLOWED', pageFetchState: null, lastCrawlTime: null, googleCanonical: null, userCanonical: null, inspectedAt: '2026-11-20T00:00:00Z', pending: false, error: null },
+      { path: '/il/sample-report/', verdict: 'PASS', coverageState: 'Submitted and indexed', indexingState: 'INDEXING_ALLOWED', robotsTxtState: 'ALLOWED', pageFetchState: 'SUCCESSFUL', lastCrawlTime: '2026-11-18T10:00:00Z', googleCanonical: 'https://feestate.com/il/sample-report/', userCanonical: 'https://feestate.com/il/sample-report/', inspectedAt: '2026-11-20T00:00:00Z', pending: false, error: null },
+      { path: '/il/checklist-dup/', verdict: 'PASS', coverageState: 'Submitted and indexed', indexingState: null, robotsTxtState: null, pageFetchState: null, lastCrawlTime: null, googleCanonical: null, userCanonical: null, inspectedAt: null, pending: false, error: null },
+      { path: '/il/compliance-checklist/', verdict: 'PASS', coverageState: 'Duplicate, Google chose different canonical than user', indexingState: null, robotsTxtState: null, pageFetchState: null, lastCrawlTime: null, googleCanonical: 'https://feestate.com/il/banned-fees/', userCanonical: 'https://feestate.com/il/compliance-checklist/', inspectedAt: null, pending: false, error: null },
+      { path: '/il/pest-control-fee/', verdict: null, coverageState: null, indexingState: null, robotsTxtState: null, pageFetchState: null, lastCrawlTime: null, googleCanonical: null, userCanonical: null, inspectedAt: null, pending: true, error: null },
+    ],
+  });
+  const key = (k: string) => r.ideas.find((i) => i.key === k);
+
+  it('lists queries that are new or have doubled, and raises the score of their ideas', () => {
+    expect(r.trendAvailable).toBe(true);
+    // Sorted by the gain: 300 vs 100, 120 vs 30, then the two new ones.
+    expect(r.rising.map((q) => q.query)).toEqual([
+      'illinois application fee cap',
+      'can illinois landlords charge pet fees',
+      'does illinois cap late fees',
+      'how long does a landlord have to give an application fee receipt',
+    ]);
+    expect(r.rising[1]).toMatchObject({ now: 120, before: 30, page: '/il/banned-fees/' });
+    const pet = key('fee:pet-fee')!;
+    expect(pet.parts.trend).toBe(2); // 120 now vs 30 before: growth capped at +1
+    expect(pet.evidence.find((e) => e.source === 'google')?.previous).toBe(30);
+    expect(key('fee:late-fee')!.parts.trend).toBe(2); // new query
+  });
+
+  it('has no trend while Google has no earlier period', () => {
+    expect(result.trendAvailable).toBe(false);
+    expect(result.rising).toEqual([]);
+    expect(result.ideas.every((i) => i.parts.trend === 1)).toBe(true);
+  });
+
+  it('turns Google index status into ideas', () => {
+    const tenants = key('improve:/il/tenants/:not-indexed')!;
+    expect(tenants.note).toMatch(/Discovered - currently not indexed \(never crawled\)/);
+    expect(tenants.parts.demand).toBe(20);
+    expect(key('improve:/il/tenants/:no-impressions')).toBeUndefined();
+    expect(key('improve:/il/sample-report/:no-impressions')!.note).toMatch(/Google has indexed the page/);
+    expect(key('improve:/il/compliance-checklist/:canonical')!.note).toMatch(/banned-fees/);
+    // Pending or unknown pages fall back to the old hint.
+    expect(key('improve:/il/pest-control-fee/:no-impressions')!.note).toMatch(/Index status not loaded/);
+  });
+
+  it('drops competitor site chrome', () => {
+    expect(r.stats.competitorItems).toBe(0);
+    expect(r.ideas.some((i) => i.kind === 'competitor')).toBe(false);
+  });
+
+  it('puts rising searches and the trend factor in the Markdown report', () => {
+    const md = ideasMarkdown(r.ideas, { date: '2026-12-20', range: '28 days', sources: [], rising: r.rising, trendAvailable: r.trendAvailable });
+    expect(md).toContain('## Rising searches (4)');
+    expect(md).toContain('“can illinois landlords charge pet fees” — 120 impressions, 30 the period before');
+    expect(md).toMatch(/Score \d+ = [\d.]+ × [\d.]+ × [\d.]+ × 2 × 1/);
+    const none = ideasMarkdown([], { date: 'x', range: 'y', sources: [], rising: [], trendAvailable: false });
+    expect(none).toContain('No earlier period to compare yet');
+  });
+});

@@ -21,7 +21,7 @@ export const lawPage: ContentPage = {
   slug: 'hb-3564',
   title: 'Illinois HB 3564: The 2027 Rental Fee Law Explained',
   description:
-    'What HB 3564 requires of Illinois landlords for leases entered into after January 1, 2027: fee disclosure, the $50 application fee cap, ten prohibited fees, exemptions.',
+    'Illinois HB 3564, for covered leases entered into after January 1, 2027: fee disclosure, ten prohibited fees, the $50 application fee cap and its exception.',
   h1: 'Illinois HB 3564: what the 2027 rental fee law requires of landlords',
   lede: 'HB 3564 adds a new Section 35 to the Landlord and Tenant Act. It applies to residential lease agreements entered into after the January 1, 2027 effective date. Here is what it requires, who it covers, and what it leaves alone.',
   short: 'HB 3564 explained',
@@ -198,7 +198,7 @@ export const lawPage: ContentPage = {
 
 export const bannedPage: ContentPage = {
   slug: 'banned-fees',
-  title: 'Illinois Prohibited Rental Fees 2027: The Full List for Landlords',
+  title: 'Illinois Prohibited Rental Fees 2027: The §35(c) List',
   description:
     'Illinois §35(c) caps application fees at $50, subject to a third-party background-check exception, and prohibits ten specified fees or fines for covered leases.',
   h1: 'Rental fees Illinois landlords may not charge under the 2027 law',

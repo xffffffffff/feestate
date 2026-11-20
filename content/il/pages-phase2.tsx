@@ -13,6 +13,7 @@ import { ilRuleset } from '@/rules/il';
 import type { ContentPage } from '../types';
 import { IL_ITEMS } from './items-data';
 import { Cite } from './pages-law';
+import { citationUrl } from './citations';
 
 const UPDATED = '2026-11-17';
 const REVISED = '2026-11-18';
@@ -34,7 +35,9 @@ export const itemPages: ContentPage[] = IL_ITEMS.map((item) => {
     h1: item.h1,
     lede: `${rule.summary} This applies to Illinois residential leases entered into after January 1, 2027; units in owner-occupied premises with six or fewer units are exempt.`,
     short: Name,
-    updated: REVISED,
+    // FAQ answers rewritten to stand on their own (40–80 words) on 2026-11-20.
+    updated: '2026-11-20',
+    faqs: detail?.faq,
     Body: () => (
       <>
         <h2 id="rule">What the statute says</h2>
@@ -280,6 +283,14 @@ export const chicagoPage: ContentPage = {
   lede: 'Chicago landlords have to meet both the state fee section and the city’s Residential Landlord and Tenant Ordinance. The state law caps application fees and prohibits ten kinds of fees; the RLTO is where the late fee limit and the deposit rules are.',
   short: 'Chicago RLTO',
   updated: '2026-11-20',
+  aboutLaws: [
+    {
+      name: 'Chicago Residential Landlord and Tenant Ordinance',
+      identifier: 'Chicago Municipal Code ch. 5-12',
+      url: citationUrl('Chicago Municipal Code ch. 5-12'),
+      jurisdiction: 'Chicago, Illinois',
+    },
+  ],
   ownSources: true,
   Body: () => <LocalBody location="chicago" />,
 };
@@ -294,6 +305,14 @@ export const cookPage: ContentPage = {
   lede: 'Outside Chicago, most Cook County rentals are covered by the county’s Residential Tenant and Landlord Ordinance as well as the state fee section. The RTLO caps late fees and deposits and sets conditions on move-in fees.',
   short: 'Cook County RTLO',
   updated: '2026-11-20',
+  aboutLaws: [
+    {
+      name: 'Cook County Residential Tenant and Landlord Ordinance',
+      identifier: 'Cook County Code ch. 42, art. IV',
+      url: citationUrl('Cook County Code ch. 42, art. IV'),
+      jurisdiction: 'Cook County, Illinois',
+    },
+  ],
   ownSources: true,
   Body: () => <LocalBody location="cook" />,
 };
@@ -363,7 +382,7 @@ export const checklistPage: ContentPage = {
   group: 'more',
   title: 'Illinois Landlord Checklist for the 2027 Fee Law',
   description:
-    'A printable checklist for Illinois landlords preparing for 765 ILCS 705/35: prohibited fees, the application fee cap, first-page and listing disclosure, local rules.',
+    'Printable checklist for Illinois landlords under 765 ILCS 705/35: prohibited fees, the application fee cap, first-page and listing disclosure, local rules.',
   h1: 'Landlord checklist for the 2027 Illinois rental fee law',
   lede: 'One page to work through before your first lease or renewal dated January 1, 2027 or later. Section 35 reaches leases entered into after that date; this list includes January 1 itself as a precaution. Print it, or tick the boxes here.',
   short: 'Printable checklist',
@@ -407,7 +426,7 @@ export const tenantsPage: ContentPage = {
   group: 'more',
   title: 'Illinois Tenants: Fees You May Not Owe Under the 2027 Law',
   description:
-    'For Illinois renters with leases entered into after January 1, 2027: prohibited fees, fees left off the first page, the $50 application fee cap, and where to get help.',
+    'Covered Illinois leases entered into after January 1, 2027: prohibited fees, first-page disclosure, the $50 application fee cap and its exception, getting help.',
   h1: 'For tenants: fees you may not owe under the 2027 Illinois law',
   lede: 'This site is written for landlords, but the law it explains gives tenants specific protections. Here is what it says, in plain terms, and what it does not cover.',
   short: 'For tenants',
@@ -489,7 +508,7 @@ export const packPage: ContentPage = {
   group: 'product',
   title: 'Illinois Landlord Pack: Fee Disclosure Templates in Word',
   description:
-    'Word templates filled in from your own fee list: first-page fee disclosure, lease fee addendum, listing and notice wording, Chicago and Cook County key-point cards.',
+    'Word templates filled in from your fee list: first-page fee disclosure, lease fee addendum, listing and notice wording, Chicago and Cook County key-point cards.',
   h1: 'Landlord Pack: your fee documents, in Word',
   lede: 'The fee checker and the first-page generator are free. The pack turns the same fee list into editable Word documents you can drop into your lease and listings.',
   short: 'Landlord Pack (templates)',
@@ -543,9 +562,9 @@ export const packPage: ContentPage = {
 export const portfolioPage: ContentPage = {
   slug: 'portfolio',
   group: 'product',
-  title: 'FeeState Portfolio: Check Rental Fees Across Many Illinois Properties',
+  title: 'FeeState Portfolio: Fee Checks for Many Illinois Rentals',
   description:
-    'For property managers: check fee lists for many Illinois properties against the 2027 rental fee law in one workspace, see repeated problems, track fixes, and export a review record.',
+    'For property managers: check fee lists for many Illinois properties against the 2027 fee law in one workspace, spot repeated problems and track fixes.',
   h1: 'Portfolio: one fee check for every property you manage',
   lede: 'For property managers and owners with several buildings. Each property keeps its own location and lease answers; the summary shows where the same fee is a problem across the portfolio.',
   short: 'Portfolio (property managers)',

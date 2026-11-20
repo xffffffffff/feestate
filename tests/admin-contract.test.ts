@@ -28,6 +28,7 @@ describe.skipIf(!existsSync(SERVER))('admin console client against the backend (
   let close: () => void;
   let dir: string;
   const gscBodies: { dimensions: string[] }[] = [];
+  const inspectBodies: { inspectionUrl: string; siteUrl: string }[] = [];
 
   const http = async (url: string, init?: { body?: string; headers?: Record<string, string> }) => {
     if (url.startsWith('https://oauth2.googleapis.com/token')) return Response.json({ access_token: 'token', expires_in: 3600 });
@@ -63,6 +64,25 @@ describe.skipIf(!existsSync(SERVER))('admin console client against the backend (
           ],
         });
       return Response.json({ rows: [{ keys: ['illinois application fee cap'], clicks: 3, impressions: 90, ctr: 0.033, position: 6 }] });
+    }
+    if (url.includes('urlInspection/index:inspect')) {
+      const body = JSON.parse(init?.body ?? '{}') as { inspectionUrl: string; siteUrl: string };
+      inspectBodies.push(body);
+      const tenants = body.inspectionUrl.endsWith('/il/tenants/');
+      return Response.json({
+        inspectionResult: {
+          indexStatusResult: {
+            verdict: tenants ? 'NEUTRAL' : 'PASS',
+            coverageState: tenants ? 'Discovered - currently not indexed' : 'Submitted and indexed',
+            robotsTxtState: 'ALLOWED',
+            indexingState: 'INDEXING_ALLOWED',
+            pageFetchState: tenants ? undefined : 'SUCCESSFUL',
+            lastCrawlTime: tenants ? undefined : '2026-11-18T10:00:00Z',
+            googleCanonical: tenants ? undefined : body.inspectionUrl,
+            userCanonical: tenants ? undefined : body.inspectionUrl,
+          },
+        },
+      });
     }
     if (url.includes('ssl.bing.com/webmaster/api.svc/json/')) {
       const method = new URL(url).pathname.split('/').pop();
@@ -177,11 +197,27 @@ describe.skipIf(!existsSync(SERVER))('admin console client against the backend (
     await expect(api.adminApi.decide(key, 'maybe' as never, '')).rejects.toMatchObject({ status: 400 });
   });
 
+  it('asks Google whether the site paths are indexed (v1.4)', async () => {
+    const res = await api.adminApi.inspect(['/il/hb-3564/', '/il/tenants/']);
+    if (!res.configured) throw new Error('inspect not configured');
+    expect(res.results.find((r) => r.path === '/il/hb-3564/')).toMatchObject({
+      verdict: 'PASS',
+      coverageState: 'Submitted and indexed',
+      lastCrawlTime: '2026-11-18T10:00:00Z',
+      pending: false,
+      error: null,
+    });
+    expect(res.results.find((r) => r.path === '/il/tenants/')).toMatchObject({ verdict: 'NEUTRAL', lastCrawlTime: null, googleCanonical: null });
+    expect(inspectBodies).toContainEqual(expect.objectContaining({ inspectionUrl: 'https://feestate.com/il/hb-3564/', siteUrl: 'sc-domain:feestate.com' }));
+    await expect(api.adminApi.inspect(['https://evil.example/x'])).rejects.toMatchObject({ status: 400 });
+  });
+
   it('feeds the page-ideas engine', async () => {
     const t = await api.adminApi.traffic('28d');
     const k = await api.adminApi.keywords(seeds);
     const c = await api.adminApi.competitors();
     const d = await api.adminApi.ideas();
+    const ins = await api.adminApi.inspect(['/il/tenants/']);
     // Imported here, not at the top: the page data imports lib/site, which fixes the API base on
     // first import, and that has to happen after beforeAll has set it.
     const { buildInventory } = await import('@/lib/seo/inventory');
@@ -192,7 +228,9 @@ describe.skipIf(!existsSync(SERVER))('admin console client against the backend (
       competitors: c.sources,
       landingPages: t.configured ? t.landingPages : [],
       decisions: d.decisions,
+      inspections: ins.configured ? ins.results : [],
     });
+    expect(ideas.find((i) => i.key === 'improve:/il/tenants/:not-indexed')?.note).toMatch(/Discovered - currently not indexed/);
     const pet = ideas.find((i) => i.key === 'fee:pet-fee');
     expect(pet?.totals.google).toBe(80);
     expect(pet?.totals.bing).toBe(14);

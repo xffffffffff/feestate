@@ -172,7 +172,7 @@ export function createApp({ env = process.env, stripe, mailer, dataDir = env.DAT
     if (!order.active) { fail(res, 'license_revoked'); return null; }
     return { claims, order };
   }
-  const admin = createAdmin({ db, env, clock, send, fail, body, knownIds, mailer: sender, accessVerifier, fetchJwks, http, fetchSource, monitorSources });
+  const admin = createAdmin({ db, env, siteUrl, clock, send, fail, body, knownIds, mailer: sender, accessVerifier, fetchJwks, http, fetchSource, monitorSources });
   const server = createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff'); res.setHeader('Cache-Control', 'no-store');
     const origin = req.headers.origin;

@@ -10,6 +10,8 @@ next-env.d.ts
 *.key
 *.crt
 .deploy/
+# Server secrets never live in the checkout (keys go to /etc/feestate); ignored in case one is put here.
+/secrets/
 .DS_Store
 npm-debug.log*
 

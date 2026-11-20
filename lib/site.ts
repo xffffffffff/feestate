@@ -3,6 +3,9 @@
 
 export const BRAND = 'FeeState';
 
+/** The day the site went live (deployed 2026-11-17); every page present then was published that day. */
+export const SITE_LAUNCHED = '2026-11-17';
+
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://feestate.com').replace(/\/+$/, '');
 
 /**
@@ -32,7 +35,7 @@ export const STATES: StateInfo[] = [
     label: 'Illinois',
     title: 'Illinois Landlord Fee Checker — HB 3564 (2027)',
     description:
-      'Check every fee you charge against the Illinois rental fee law (765 ILCS 705/35) for lease agreements entered into after January 1, 2027. Free. Your fee list stays in your browser.',
+      'Screen your rental fees under 765 ILCS 705/35 for covered Illinois leases entered into after January 1, 2027. Free; your fee list stays in your browser.',
     live: true,
   },
 ];

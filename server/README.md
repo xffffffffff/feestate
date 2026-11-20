@@ -39,6 +39,7 @@ curl http://127.0.0.1:8787/api/health
 | `GSC_SITE_URL` | Search Console 属性标识，例如 `sc-domain:feestate.com` 或 `https://feestate.com/`。与凭据路径同时配置时启用 |
 | `BING_WEBMASTER_API_KEY` | Bing Webmaster Tools 的服务端 API 密钥 |
 | `BING_SITE_URL` | Bing 已验证的站点地址，例如 `https://feestate.com/`。与 Bing 密钥同时配置时启用搜索和关键词数据 |
+| `INDEXNOW_KEY` | IndexNow 站点验证键，8–128 个英文字母、数字或连字符。Compose 默认使用仓库中 `public/<key>.txt` 对应的键。独立运行 API 时，未配置有效键会停用提交。 |
 | `MONITOR_ALERT_EMAIL` | 可选，法条监控变更邮件收件人 |
 | `MONITOR_HOUR_UTC` | 每日检查的 UTC 小时，默认 `14` |
 

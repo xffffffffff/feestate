@@ -5,6 +5,7 @@ import { ilRuleset } from '@/rules/il';
 import type { ContentPage } from '../types';
 import { CHANGELOG, REVIEW_STEPS } from './changelog';
 import { Cite } from './pages-law';
+import { inlineText } from '@/lib/plainText';
 
 export interface Faq {
   id: string;
@@ -230,6 +231,8 @@ export const faqPage: ContentPage = {
   lede: 'Much of what is written about this law describes early drafts. These answers follow the enacted text. Each one says where an earlier draft differed.',
   short: 'FAQ and myths',
   updated: '2026-11-19',
+  // The answers as the page shows them: the bold first sentence, then the rest.
+  faqs: IL_FAQS.map((f) => ({ q: f.q, a: inlineText(<><strong>{f.short}</strong> {f.a}</>) })),
   Body: () => (
     <>
       <div className="panel info">

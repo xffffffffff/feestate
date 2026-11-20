@@ -5,6 +5,7 @@ out
 .git
 .gitignore
 .deploy
+secrets
 .env
 .env.*
 deploy/*.sh

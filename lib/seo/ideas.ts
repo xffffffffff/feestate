@@ -5,8 +5,8 @@
 // cases, changelog, menu, smoke list, review byline); nothing here writes or publishes content.
 // Contract for the data: docs/admin-api.md, "Search data and page ideas (v1.3)".
 
-import type { CompetitorSource, IdeaDecision, KeywordResult, LandingPageRow, Search } from '@/lib/adminApi';
-import { AUDIENCE_TERMS, FEE_TERMS, OTHER_SCOPES, PLACES, TOPIC_TERMS, classify, normalize, similarity, type Classified } from './terms';
+import type { CompetitorSource, IdeaDecision, InspectionResult, KeywordResult, LandingPageRow, Search } from '@/lib/adminApi';
+import { AUDIENCE_TERMS, DOMAIN_RE, FEE_TERMS, OTHER_SCOPES, PLACES, TOPIC_TERMS, classify, normalize, similarity, type Classified } from './terms';
 import type { InventoryPage, SiteInventory } from './types';
 
 export type IdeaKind = 'new-page' | 'new-local' | 'faq' | 'improve' | 'competitor' | 'other-state';
@@ -21,6 +21,8 @@ export interface Evidence {
   position: number | null;
   /** Google: the site page that showed for it. Competitor: the competitor's label. */
   where?: string;
+  /** Google: impressions in the period before, when Google has data for it (v1.4). */
+  previous?: number | null;
 }
 
 export interface Idea {
@@ -36,7 +38,8 @@ export interface Idea {
   flags: IdeaFlag[];
   evidence: Evidence[];
   totals: { google: number; bing: number; keyword: number; competitors: number; clicks: number };
-  parts: { demand: number; opportunity: number; value: number; risk: number };
+  /** trend: 1 + growth of Google impressions over the period before (1 when there is no earlier data). */
+  parts: { demand: number; opportunity: number; value: number; trend: number; risk: number };
   score: number;
   /** Too little data to act on yet. */
   watch: boolean;
@@ -52,10 +55,25 @@ export interface IdeasInput {
   competitors?: CompetitorSource[];
   landingPages?: LandingPageRow[];
   decisions?: IdeaDecision[];
+  /** v1.4: Google's index status for the site's pages. */
+  inspections?: InspectionResult[];
+}
+
+export interface RisingQuery {
+  query: string;
+  /** The site page Google showed most for it. */
+  page?: string;
+  now: number;
+  before: number;
+  position: number;
 }
 
 export interface IdeasResult {
   ideas: Idea[];
+  /** Google queries new in this period, or with at least twice the impressions of the period before. */
+  rising: RisingQuery[];
+  /** False while Google has no data for the period before (the site is newer than two periods). */
+  trendAvailable: boolean;
   stats: { queries: number; unrelated: number; brand: number; competitorItems: number };
 }
 
@@ -162,6 +180,8 @@ interface Entry {
   keyword: number;
   competitors: Set<string>;
   pages: Map<string, number>;
+  /** Google impressions in the period before. */
+  prevGoogle: number;
 }
 
 function pool(input: IdeasInput) {
@@ -184,12 +204,14 @@ function pool(input: IdeasInput) {
         keyword: 0,
         competitors: new Set(),
         pages: new Map(),
+        prevGoogle: 0,
       };
       entries.set(n, e);
     }
     return e;
   };
   const g = input.search?.google;
+  let previousTotal = 0;
   if (g && g.configured && !g.error) {
     for (const r of g.rows) {
       const e = get(r.query);
@@ -199,6 +221,12 @@ function pool(input: IdeasInput) {
       e.googlePosSum += r.position * r.impressions;
       const p = pathOf(r.page);
       e.pages.set(p, (e.pages.get(p) ?? 0) + r.impressions);
+    }
+    // The period before: only for queries seen now (a query that faded is not an idea).
+    for (const r of g.previous) {
+      previousTotal += r.impressions;
+      const e = entries.get(normalize(r.query));
+      if (e) e.prevGoogle += r.impressions;
     }
   }
   const b = input.search?.bing;
@@ -229,26 +257,27 @@ function pool(input: IdeasInput) {
     const items = [...c.headings.filter((h) => h.level > 1).map((h) => h.text), ...c.questions];
     for (const text of new Set(items)) {
       const cls = classify(text);
-      // Competitor headings are on topic by definition, but "Key takeaways" says nothing: keep
-      // only those that name a fee, topic, place or audience, or ask a question.
-      if (!(cls.fee || cls.topic || cls.place || cls.audience || cls.question)) continue;
+      // Competitor pages also carry site chrome ("Key takeaways", "How can we help you?", "What's
+      // next?"): keep a heading only if it names a fee, topic, place or audience, or is a question
+      // about rental fees.
+      if (!(cls.fee || cls.topic || cls.place || cls.audience || (cls.question && DOMAIN_RE.test(cls.normalized)))) continue;
       const e = get(text);
       if (!e) continue;
       e.competitors.add(c.label);
       competitorItems += 1;
     }
   }
-  return { entries: [...entries.values()], competitorItems };
+  return { entries: [...entries.values()], competitorItems, trendAvailable: previousTotal > 0 };
 }
 
 const googlePos = (e: Entry) => (e.google ? e.googlePosSum / e.google : null);
 const bingPos = (e: Entry) => (e.bingPosImpr ? e.bingPosSum / e.bingPosImpr : null);
 
-function evidenceOf(e: Entry): Evidence[] {
+function evidenceOf(e: Entry, trendKnown: boolean): Evidence[] {
   const out: Evidence[] = [];
   if (e.google) {
     const top = [...e.pages.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
-    out.push({ text: e.text, source: 'google', impressions: e.google, clicks: e.googleClicks, position: round1(googlePos(e) ?? 0), where: top });
+    out.push({ text: e.text, source: 'google', impressions: e.google, clicks: e.googleClicks, position: round1(googlePos(e) ?? 0), where: top, previous: trendKnown ? e.prevGoogle : null });
   }
   if (e.bing) out.push({ text: e.text, source: 'bing', impressions: e.bing, clicks: e.bingClicks, position: bingPos(e) === null ? null : round1(bingPos(e)!) });
   if (e.keyword) out.push({ text: e.text, source: 'bing-keyword', impressions: e.keyword, clicks: null, position: null });
@@ -272,6 +301,8 @@ interface Draft {
   note?: string;
   /** Improve ideas use page totals instead of entries. */
   pageTotals?: { google: number; clicks: number };
+  /** Index problems: a fixed demand, since an unindexed page gets no searches to measure. */
+  fixedDemand?: number;
 }
 
 const ILLINOIS = /\b(illinois|il)\b/;
@@ -281,7 +312,10 @@ export function buildIdeas(input: IdeasInput): IdeasResult {
   const byPath = new Map(pages.map((p) => [p.path, p]));
   const faqPage = pages.find((p) => p.path === '/il/faq/');
   const landing = new Map(landingSummary(input.landingPages).map((s) => [s.path, s]));
-  const { entries, competitorItems } = pool(input);
+  const { entries, competitorItems, trendAvailable } = pool(input);
+  const inspected = new Map(
+    (input.inspections ?? []).filter((r) => !r.pending && !r.error && r.verdict).map((r) => [pathOf(r.path), r]),
+  );
   const stats = { queries: 0, unrelated: 0, brand: 0, competitorItems };
 
   const dedicatedFor = (kind: keyof InventoryPage['dedicated'], id: string) =>
@@ -466,6 +500,37 @@ export function buildIdeas(input: IdeasInput): IdeasResult {
     if (p.noindex) continue;
     const s = perPage.get(p.path);
     const base = { page: p.path, coveredBy: [], flags: [] as IdeaFlag[], risk: 1 };
+    // Google's own index status (v1.4), when the console has it for this page.
+    const ins = inspected.get(p.path);
+    const notIndexed = Boolean(ins && ins.verdict !== 'PASS');
+    if (ins && notIndexed) {
+      const crawled = ins.lastCrawlTime ? `last crawled ${ins.lastCrawlTime.slice(0, 10)}` : 'never crawled';
+      improve.push({
+        ...base,
+        key: `improve:${p.path}:not-indexed`,
+        kind: 'improve',
+        title: `Google has not indexed ${p.path}`,
+        note: `Search Console says: ${ins.coverageState ?? 'no coverage state'} (${crawled}${ins.pageFetchState ? `, page fetch ${ins.pageFetchState}` : ''}). Request indexing in Search Console, and link to the page from pages that are indexed. Scored with a fixed demand of 20: an unindexed page gets no searches to measure.`,
+        entries: [],
+        opportunity: 0.9,
+        fixedDemand: 20,
+        pageTotals: { google: s?.impressions ?? 0, clicks: s?.clicks ?? 0 },
+      });
+    }
+    const canon = (u: string | null) => (u ? pathOf(u) : null);
+    if (ins && ins.googleCanonical && ins.userCanonical && canon(ins.googleCanonical) !== canon(ins.userCanonical)) {
+      improve.push({
+        ...base,
+        key: `improve:${p.path}:canonical`,
+        kind: 'improve',
+        title: `Google chose another page as canonical for ${p.path}`,
+        note: `Google uses ${ins.googleCanonical} instead of the page's own ${ins.userCanonical}, so this page does not show in search on its own. Make it more distinct from that page, or merge the two. Scored with a fixed demand of 15.`,
+        entries: [],
+        opportunity: 0.8,
+        fixedDemand: 15,
+        pageTotals: { google: s?.impressions ?? 0, clicks: s?.clicks ?? 0 },
+      });
+    }
     if (s && s.impressions > 0) {
       const pos = s.posSum / s.impressions;
       const ctr = s.clicks / s.impressions;
@@ -493,15 +558,17 @@ export function buildIdeas(input: IdeasInput): IdeasResult {
           pageTotals: { google: s.impressions, clicks: s.clicks },
         });
       }
-    } else if (googleOk && p.group !== 'about') {
+    } else if (googleOk && p.group !== 'about' && !notIndexed) {
       improve.push({
         ...base,
         key: `improve:${p.path}:no-impressions`,
         kind: 'improve',
         title: `No Google impressions for ${p.path}`,
-        note: 'Check in Search Console (URL inspection) whether the page is indexed. A page under two weeks old can be normal.',
+        note: ins
+          ? 'Google has indexed the page, but it showed in no searches in this period: it may answer questions few people search for. Compare its title with the searches in the other tabs.'
+          : 'Index status not loaded: check in Search Console (URL inspection) whether the page is indexed. A page under two weeks old can be normal.',
         entries: [],
-        opportunity: 0.5,
+        opportunity: ins ? 0.3 : 0.5,
         pageTotals: { google: 0, clicks: 0 },
       });
     }
@@ -521,14 +588,28 @@ export function buildIdeas(input: IdeasInput): IdeasResult {
   }
 
   const decisions = new Map((input.decisions ?? []).map((d) => [d.key, d]));
-  const all = [...groups.values(), ...merged, ...improve].map((d) => finish(d, landing, decisions));
+  const all = [...groups.values(), ...merged, ...improve].map((d) => finish(d, landing, decisions, trendAvailable));
   all.sort((a, b) => Number(a.watch) - Number(b.watch) || b.score - a.score || a.key.localeCompare(b.key));
-  return { ideas: all, stats };
+
+  const rising: RisingQuery[] = trendAvailable
+    ? entries
+        .filter((e) => e.google >= 10 && !e.cls.brand && e.cls.relevant && (e.prevGoogle === 0 || e.google >= 2 * e.prevGoogle))
+        .map((e) => ({
+          query: e.text,
+          page: [...e.pages.entries()].sort((a, b) => b[1] - a[1])[0]?.[0],
+          now: e.google,
+          before: e.prevGoogle,
+          position: round1(googlePos(e) ?? 0),
+        }))
+        .sort((a, b) => b.now - b.before - (a.now - a.before) || a.query.localeCompare(b.query))
+        .slice(0, 30)
+    : [];
+  return { ideas: all, rising, trendAvailable, stats };
 }
 
-function finish(d: Draft, landing: Map<string, LandingSummary>, decisions: Map<string, IdeaDecision>): Idea {
+function finish(d: Draft, landing: Map<string, LandingSummary>, decisions: Map<string, IdeaDecision>, trendKnown: boolean): Idea {
   const evidence = d.entries
-    .flatMap(evidenceOf)
+    .flatMap((e) => evidenceOf(e, trendKnown))
     .sort((a, b) => (b.impressions ?? -1) - (a.impressions ?? -1) || a.text.localeCompare(b.text))
     .slice(0, 12);
   const sum = (f: (e: Entry) => number) => d.entries.reduce((n, e) => n + f(e), 0);
@@ -552,10 +633,16 @@ function finish(d: Draft, landing: Map<string, LandingSummary>, decisions: Map<s
   const l = page ? landing.get(page) : undefined;
   const checkRate = l && l.sessions ? l.checks / l.sessions : 0;
   const purchaseRate = l && l.sessions ? l.purchases / l.sessions : 0;
-  const demand = round1(10 * Math.log10(1 + totals.google + totals.bing) + 5 * Math.log10(1 + totals.keyword) + 3 * totals.competitors);
+  const demand =
+    d.fixedDemand ??
+    round1(10 * Math.log10(1 + totals.google + totals.bing) + 5 * Math.log10(1 + totals.keyword) + 3 * totals.competitors);
   const value = round1(1 + Math.min(2, 2 * checkRate + 20 * purchaseRate));
-  const parts = { demand, opportunity: d.opportunity, value, risk: d.risk };
-  const score = Math.round(demand * d.opportunity * value * d.risk);
+  // Growth of Google impressions over the period before, for ideas built from queries.
+  const before = sum((e) => e.prevGoogle);
+  const trend =
+    trendKnown && !d.pageTotals && totals.google > 0 ? round1(1 + Math.min(1, Math.max(0, (totals.google - before) / Math.max(before, 20)))) : 1;
+  const parts = { demand, opportunity: d.opportunity, value, trend, risk: d.risk };
+  const score = Math.round(demand * d.opportunity * value * trend * d.risk);
   const watch =
     d.kind !== 'improve' && totals.google + totals.bing < 10 && totals.keyword < 100 && totals.competitors < 2;
   return {
@@ -582,6 +669,9 @@ export interface ReportMeta {
   date: string;
   range: string;
   sources: { label: string; state: string }[];
+  /** v1.4: rising Google queries, listed before the ideas. */
+  rising?: RisingQuery[];
+  trendAvailable?: boolean;
 }
 
 const SOURCE_LABEL: Record<EvidenceSource, string> = {
@@ -596,6 +686,7 @@ function evidenceLine(e: Evidence): string {
   if (e.impressions !== null) bits.push(`${e.impressions} impressions`);
   if (e.clicks !== null && e.source !== 'bing-keyword') bits.push(`${e.clicks} clicks`);
   if (e.position !== null) bits.push(`position ${e.position}`);
+  if (e.previous !== undefined && e.previous !== null) bits.push(`${e.previous} impressions the period before`);
   if (e.where) bits.push(e.source === 'competitor' ? e.where : `on ${e.where}`);
   return `  - “${e.text}” — ${bits.join(', ')}`;
 }
@@ -609,9 +700,17 @@ export function ideasMarkdown(ideas: Idea[], meta: ReportMeta): string {
     '',
     'Suggestions from fixed rules, not legal content. Before any page is written: rules/il JSON (version, lastVerified), cases.json, changelog, menu, deploy/smoke.txt, and the review byline. Google hides rare queries; GA4 purchases undercount real orders.',
     '',
-    'Score = demand × opportunity × value × risk. Demand = 10·log10(1 + Google + Bing impressions) + 5·log10(1 + keyword volume) + 3 × competitor pages. Value = 1 + check and purchase rate of the page searchers land on.',
+    'Score = demand × opportunity × value × trend × risk. Demand = 10·log10(1 + Google + Bing impressions) + 5·log10(1 + keyword volume) + 3 × competitor pages (index problems use a fixed demand). Value = 1 + check and purchase rate of the page searchers land on. Trend = 1 + growth of Google impressions over the period before, at most 2.',
     '',
   ];
+  if (meta.trendAvailable === false) {
+    lines.push('## Rising searches', '', 'No earlier period to compare yet: Google has no data for the period before this one.', '');
+  } else if (meta.rising?.length) {
+    lines.push(`## Rising searches (${meta.rising.length})`, '');
+    for (const r of meta.rising)
+      lines.push(`- “${r.query}” — ${r.now} impressions, ${r.before ? `${r.before} the period before` : 'new'}, position ${r.position}${r.page ? `, on ${r.page}` : ''}`);
+    lines.push('');
+  }
   const kinds: IdeaKind[] = ['new-page', 'new-local', 'faq', 'improve', 'competitor', 'other-state'];
   for (const kind of kinds) {
     const list = ideas.filter((i) => i.kind === kind);
@@ -622,7 +721,7 @@ export function ideasMarkdown(ideas: Idea[], meta: ReportMeta): string {
       lines.push(`### ${i.title}${i.watch ? ' (watch)' : ''}${decision}`, '');
       lines.push(`- Key: \`${i.key}\`${i.slug ? ` · suggested slug: \`${i.slug}\`` : ''}${i.page ? ` · page: ${i.page}` : ''}`);
       lines.push(
-        `- Score ${i.score} = ${i.parts.demand} × ${i.parts.opportunity} × ${i.parts.value} × ${i.parts.risk} · Google ${i.totals.google} impressions, Bing ${i.totals.bing}, keyword volume ${i.totals.keyword}, competitor pages ${i.totals.competitors}, clicks ${i.totals.clicks}`,
+        `- Score ${i.score} = ${i.parts.demand} × ${i.parts.opportunity} × ${i.parts.value} × ${i.parts.trend} × ${i.parts.risk} · Google ${i.totals.google} impressions, Bing ${i.totals.bing}, keyword volume ${i.totals.keyword}, competitor pages ${i.totals.competitors}, clicks ${i.totals.clicks}`,
       );
       if (i.note) lines.push(`- ${i.note}`);
       if (i.coveredBy.length) lines.push(`- Already touched on: ${i.coveredBy.join(', ')}`);

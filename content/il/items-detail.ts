@@ -2,6 +2,8 @@
 // Drafted by Codex against the enacted text of 765 ILCS 705/35 (2026-11-17), reviewed by Claude for
 // the project's legal-content rules. Sentences that are our interpretation start with "Our reading:".
 // Not yet seen by the reviewing attorney: have it checked before relying on it.
+// 2026-11-20: FAQ answers expanded to 40–80 words so each stands on its own when quoted (citation,
+// the leases covered, and the item's own limits, no new conclusions); checked again by Codex online.
 
 export interface ItemDetail {
   /** What the item covers and does not, in plain English. */
@@ -33,11 +35,11 @@ export const IL_ITEM_DETAIL: Record<string, ItemDetail> = {
     "faq": [
       {
         "q": "Can I bill separately for a credit report?",
-        "a": "A separate charge intended to duplicate screening costs covered by the application fee falls within §35(c)(2). Section 35(c)(1) separately governs the application fee and its third-party background-check exception."
+        "a": "Section 35(c)(2) of 765 ILCS 705/35 bars an add-on imposed at the time of application if it is intended to duplicate screening costs or to include costs unrelated to screening. It applies to Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units. Our reading: a separate credit-report charge falls within that rule if it meets those conditions. The application fee itself is governed by §35(c)(1)."
       },
       {
         "q": "Does calling an add-on an administration fee change the result?",
-        "a": "No. Section 35(e) says a landlord may not rename a fee to avoid the section; what the add-on pays for matters."
+        "a": "Not by itself. Section 35(e) of 765 ILCS 705/35 bars a landlord from renaming a fee to evade the section. Our reading: calling an application-stage add-on an administration fee does not take it out of §35(c)(2) if it is imposed at application and intended to duplicate screening costs or to include unrelated costs. Section 35 covers Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units."
       }
     ]
   },
@@ -58,11 +60,11 @@ export const IL_ITEM_DETAIL: Record<string, ItemDetail> = {
     "faq": [
       {
         "q": "Can I charge when the tenant asks for the amendment?",
-        "a": "Section 35(c)(3) gives no exception for a tenant-requested modification."
+        "a": "Section 35(c)(3) of 765 ILCS 705/35 bars a fee or fine for modifying or renewing a lease agreement. For Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units, the text states no exception based on who requested the change or how much work it takes, so a tenant's request does not open one. Section 35 does not address the amount of rent."
       },
       {
         "q": "Does the rule cover a renewal with no other changes?",
-        "a": "Yes. The text names renewal separately from modification."
+        "a": "Yes. Section 35(c)(3) of 765 ILCS 705/35 names renewing a lease separately from modifying it, so for Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units, it bars a renewal fee even when the terms stay the same. Our reading: a re-signing or processing charge falls within it if charged for the renewal itself. Section 35(e) bars renaming a charge to evade the section."
       }
     ]
   },
@@ -84,11 +86,11 @@ export const IL_ITEM_DETAIL: Record<string, ItemDetail> = {
     "faq": [
       {
         "q": "Does this paragraph bar recovery of the court filing fee?",
-        "a": "No. It expressly says it does not limit recovery of court costs and filing fees."
+        "a": "No. Section 35(c)(4) of 765 ILCS 705/35 bars a fee or fine for an eviction notice, or for filing an eviction action, before a court grants an eviction order, but it says it does not limit recovery of court costs and filing fees. That rule applies to Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units. The paragraph does not say how or when those costs are recovered."
       },
       {
         "q": "When and how may I recover those costs?",
-        "a": "Section 35(c)(4) does not specify a recovery procedure or timing. Its exception should be assessed separately from the ban on pre-order notice and filing fees."
+        "a": "Section 35(c)(4) of 765 ILCS 705/35 does not specify a procedure or timing for recovering court costs and filing fees. It preserves that recovery and separately bars a charge for an eviction notice or for filing an eviction action before the court grants an eviction order, for Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units. FeeState does not cover the recovery procedure."
       }
     ]
   },
@@ -109,11 +111,11 @@ export const IL_ITEM_DETAIL: Record<string, ItemDetail> = {
     "faq": [
       {
         "q": "Does an emergency request fall outside this item?",
-        "a": "Section 35(c)(5) states no emergency exception to its ban on fees for after-hours maintenance requests."
+        "a": "No. Section 35(c)(5) of 765 ILCS 705/35 bars a fee or fine for making a maintenance request after business hours and states no exception for an urgent request. It applies to Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units. Section 35(c)(7) separately addresses travel required for necessary maintenance work or safety repairs."
       },
       {
         "q": "What if the repair happens the next morning?",
-        "a": "The paragraph concerns when the request is made. Delaying the work does not change a fee imposed for making an after-hours request."
+        "a": "Section 35(c)(5) of 765 ILCS 705/35 addresses the after-hours request itself and sets no condition based on whether the repair takes place that night or the next morning. It applies to Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units. Our reading: a charge solely for after-hours labor is not identified by the paragraph's request wording, though other parts of Section 35 may still apply."
       }
     ]
   },
@@ -134,11 +136,11 @@ export const IL_ITEM_DETAIL: Record<string, ItemDetail> = {
     "faq": [
       {
         "q": "Does an online message count as contact?",
-        "a": "Our reading: A message sent to the owner or manager about a listed tenancy matter is contact under §35(c)(6), regardless of the communication channel."
+        "a": "Section 35(c)(6) of 765 ILCS 705/35 bars charging a tenant for contacting the building owner or property manager about maintenance, service, lease questions or other matters directly related to the tenancy, and names no channel. It applies to Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units. Our reading: a portal, email or app message about such a matter counts as contact."
       },
       {
         "q": "Can I charge to answer a lease question that takes staff time?",
-        "a": "The text specifically includes lease-related questions and states no staff-time exception."
+        "a": "Section 35(c)(6) of 765 ILCS 705/35 includes lease-related questions among the matters a tenant may not be charged for contacting the building owner or property manager about, and states no staff-time exception. It applies to Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units. Our reading: staff time does not justify a fee imposed on the tenant for that contact."
       }
     ]
   },
@@ -159,11 +161,11 @@ export const IL_ITEM_DETAIL: Record<string, ItemDetail> = {
     "faq": [
       {
         "q": "What if the contractor includes a trip fee on its invoice?",
-        "a": "Our reading: Passing a separately identified travel charge to the tenant for needed maintenance or a safety repair falls within this paragraph's wording."
+        "a": "Section 35(c)(7) of 765 ILCS 705/35 addresses a tenant charge for travel required for necessary maintenance work or safety repairs, for Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units. Our reading: passing a contractor's separately identified travel charge on to the tenant falls within it, whoever first billed it; a trip, mileage or dispatch charge does so only insofar as the tenant is charged for that travel."
       },
       {
         "q": "Does this paragraph prohibit every repair charge?",
-        "a": "No. This paragraph addresses required travel; other listed items may address the work itself."
+        "a": "No. Section 35(c)(7) of 765 ILCS 705/35 addresses a tenant charge for travel required to carry out necessary maintenance work or safety repairs, and sets no general rule for repair bills. Other items may reach the work: §35(c)(9) covers routine maintenance and upkeep of the unit. Our reading: parts or labor for repairing damage the tenant caused are not travel charges."
       }
     ]
   },
@@ -184,11 +186,11 @@ export const IL_ITEM_DETAIL: Record<string, ItemDetail> = {
     "faq": [
       {
         "q": "Can I charge for hotline access if the tenant never calls?",
-        "a": "The text separately names a fee for the hotline service, so the absence of a call does not remove that category."
+        "a": "No. Section 35(c)(8) of 765 ILCS 705/35 names a fee or fine for the maintenance hotline service itself, separately from a fee for calling it, so a hotline access charge is within it even without a call. It applies to Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units, and also covers calls about maintenance or service requests, lease questions and other matters directly related to the tenancy."
       },
       {
         "q": "Is a lease question outside the hotline rule?",
-        "a": "No. Lease-related questions are expressly included when the charge is for a call to the maintenance hotline."
+        "a": "No. Section 35(c)(8) of 765 ILCS 705/35 expressly includes lease-related questions among the matters covered when the charge is for a call to the maintenance hotline. For Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units, a hotline charge for a call about the lease is within it. Section 35(c)(6) covers a fee for contacting the building owner or property manager directly about that question."
       }
     ]
   },
@@ -210,11 +212,11 @@ export const IL_ITEM_DETAIL: Record<string, ItemDetail> = {
     "faq": [
       {
         "q": "Can I collect a fixed monthly maintenance fee?",
-        "a": "A fixed amount is still within §35(c)(9) if it pays for routine maintenance and upkeep of the unit."
+        "a": "Section 35(c)(9) of 765 ILCS 705/35 bars a fee or fine for the unit's routine maintenance and upkeep and states no exception for a fixed monthly fee. It applies to Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units. Section 35(e) also bars renaming the fee to evade the section."
       },
       {
         "q": "Does this ban every repair bill?",
-        "a": "No. This item names routine maintenance and upkeep. Other listed items may apply to a particular repair charge."
+        "a": "No. Section 35(c)(9) of 765 ILCS 705/35 names routine maintenance and upkeep of the unit, its ordinary ongoing care, not every repair or claim for damage. Other paragraphs may apply: §35(c)(7) addresses travel required for necessary maintenance work or safety repairs. Our reading: a claim for repairing specific damage the tenant caused, beyond routine upkeep, is not identified by §35(c)(9)."
       }
     ]
   },
@@ -236,11 +238,11 @@ export const IL_ITEM_DETAIL: Record<string, ItemDetail> = {
     "faq": [
       {
         "q": "Does finding pests in the tenant's unit establish contribution?",
-        "a": "Section 35 does not say what evidence establishes contribution. Our reading: the location alone does not establish that the tenant contributed."
+        "a": "Section 35 of 765 ILCS 705/35 does not say what evidence establishes that a tenant contributed to an infestation. Section 35(c)(10) bars a pest-abatement or removal charge when the tenant in no way contributed, for Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units. The section does not say whether finding pests in the tenant's unit is sufficient evidence of contribution."
       },
       {
         "q": "Does tenant contribution automatically authorize a charge?",
-        "a": "No such authorization appears in §35(c)(10). The paragraph states when its prohibition applies, but does not set a charging rule for other circumstances."
+        "a": "No such authorization appears in §35(c)(10) of 765 ILCS 705/35. The paragraph says when its prohibition applies, to a fee or fine for pest abatement where the tenant in no way contributed to the infestation, but it sets no rule for what may be charged when the tenant did contribute. For Illinois residential leases entered into after January 1, 2027, whether and how much may then be charged is not decided by §35(c)(10)."
       }
     ]
   },
@@ -261,11 +263,11 @@ export const IL_ITEM_DETAIL: Record<string, ItemDetail> = {
     "faq": [
       {
         "q": "Can I charge if the tenant requests the walk-through?",
-        "a": "Section 35(c)(11) states no exception based on who requested the in-person walk-through."
+        "a": "Section 35(c)(11) of 765 ILCS 705/35 names a fee or fine for an in-person walk-through of the unit at move-in and move-out, and states no exception based on who requested it. It applies to Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units. Our reading: a charge solely for reviewing photos remotely is outside the paragraph's in-person wording."
       },
       {
         "q": "Does this item ban every move-in fee?",
-        "a": "No. It names a fee for an in-person walk-through. Section 35 does not impose a general move-in fee ban."
+        "a": "No. Section 35(c)(11) of 765 ILCS 705/35 addresses in-person walk-throughs at move-in and move-out, and Section 35 contains no general ban on move-in fees. For Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units, a non-optional move-in fee must be stated on the first page of the lease and disclosed clearly and conspicuously in the listing, or a linked page, when posted."
       }
     ]
   }

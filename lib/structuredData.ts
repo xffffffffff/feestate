@@ -13,6 +13,18 @@ const SHARE_IMAGE = {
   alt: `${BRAND}: check Illinois rental fees against the 2027 fee law, 765 ILCS 705/35.`,
 };
 
+/** Search results cut titles at about 60 characters. */
+export const TITLE_MAX = 60;
+
+/**
+ * The <title> for a page: "Title · FeeState" (the root layout's template) when that fits in
+ * TITLE_MAX characters and the title does not already name the brand; otherwise the title alone.
+ */
+export function pageTitle(title: string): string | { absolute: string } {
+  const suffix = ` · ${BRAND}`;
+  return title.includes(BRAND) || title.length + suffix.length > TITLE_MAX ? { absolute: title } : title;
+}
+
 /** Open Graph and Twitter tags for a page. A page's openGraph replaces its parent's, so each page sets all of it. */
 export function shareMetadata(page: { title: string; description: string; url: string; type?: 'website' | 'article' }) {
   const { title, description, url, type = 'website' } = page;
@@ -75,6 +87,20 @@ export function productNode(id: ProductId, description: string, url: string): No
       seller: { '@id': ORG_ID },
       ...(lastDay ? { priceValidUntil: lastDay } : {}),
     },
+  };
+}
+
+/** The share image, as a full URL, for Article and Product nodes. */
+export const SHARE_IMAGE_URL = `${SITE_URL}${SHARE_IMAGE.url}`;
+
+/** A law the page is about, as schema.org Legislation. Only laws the page names in its header or body. */
+export function legislationNode(name: string, identifier: string, url: string | null, jurisdiction: string): Node {
+  return {
+    '@type': 'Legislation',
+    name,
+    legislationIdentifier: identifier,
+    legislationJurisdiction: jurisdiction,
+    ...(url ? { url } : {}),
   };
 }
 

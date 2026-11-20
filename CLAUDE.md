@@ -74,7 +74,9 @@ bash deploy/tests/run.sh  # 部署脚本桩测试
 - 页眉导航的数据在 `content/il/menu.ts`；新增指南页要加进去，否则 `tests/menu.test.ts` 会失败。
 - 新增页面要同时加进 `deploy/smoke.txt`。
 - 首页“怎么用”的演示是 HTML/CSS 动画（`components/CheckerDemo.tsx`，样式在 globals.css 的 “Checker demo” 一节），文字取自规则数据；检查器卡片样式大改时同步改它的外观。首页的费用附件截图由 `scripts/capture-home-media.mjs` 生成（Playwright 驱动本机 Chrome；先按 `NEXT_PUBLIC_UNLOCK_ALL=0` 构建并请用户开预览，脚本不启动服务），文件在 `public/media/home/`，尺寸写进 `content/il/home-media.json`。文档模板改了要重跑，跑完恢复正常构建。素材只用虚构数据并标 Fictional example，不得拍到 Portfolio、支付界面或横幅。
-- 法条引用用 `Cite`，链接规则在 `content/il/citations.ts`；结构化数据共用 `lib/structuredData.ts`。`/llms.txt` 由页面数据生成（`content/llms.ts`），不要手写法律结论。
+- 法条引用用 `Cite`，链接规则在 `content/il/citations.ts`；结构化数据共用 `lib/structuredData.ts`。`/llms.txt` 和 `/llms-full.txt` 由页面数据生成（`content/llms.ts`；全文由 `lib/plainText.ts` 从页面组件取文字），不要手写法律结论。
+- 搜索摘要（2026-11-20 GEO 审计后）：标题用 `pageTitle()`，加「 · FeeState」超过 60 字符就不加后缀；描述不超过 160 字符（`tests/seo-content.test.ts` 守着）。Article 带 `datePublished`（`page.published`，缺省为上线日 `SITE_LAUNCHED`，署名行同步显示）、`image`、`about`（州法条，加上 `page.aboutLaws` 里的地方条例）。页面有 `faqs`（纯文本、与页面所示逐字一致）时输出 FAQPage；单项收费页的问答每条 40–80 词、带款项。
+- IndexNow：`public/<key>.txt` 是公开密钥文件，必须与服务器 `INDEXNOW_KEY` 一致（compose 默认就是它）；后端按站点地图的 `lastmod` 只提交新增或变化的网址。所以改了页面正文就要更新该页 `updated`，否则 Bing 不会被告知。新页面上线时给它设 `published`。
 - `'use client'` 文件里导出的普通常量，服务端组件拿不到值。共享数据放非 client 模块（例：`lib/products.ts`）。
 - 生成的文档（第一页披露、附件、文案包、要点卡）共用 `engine/documents.ts` 的块模型，屏幕、打印、Word 三种输出都从它来。改内容改这里，不要分别改三处。
 - 第一页披露打印必须在一页内：`components/DocPreview.tsx` 在打印前量高并缩放，改版式后要重新量。

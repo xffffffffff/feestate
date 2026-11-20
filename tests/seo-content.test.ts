@@ -54,3 +54,74 @@ describe('machine-readable summary', () => {
     expect(text).not.toMatch(/\b(compliant|guarantee[sd]?|certified)\b/i);
   });
 });
+
+describe('search snippets (GEO audit 2026-11-20)', () => {
+  it('keep every page title within 60 characters, with the brand only when it fits', async () => {
+    const { pageTitle, TITLE_MAX } = await import('@/lib/structuredData');
+    for (const p of getPages('il').filter((x) => !x.noindex)) {
+      const t = pageTitle(p.title);
+      const shown = typeof t === 'string' ? `${t} · FeeState` : t.absolute;
+      expect(shown.length, p.slug).toBeLessThanOrEqual(TITLE_MAX);
+    }
+  });
+
+  it('keep every description within 160 characters', async () => {
+    const { STATES } = await import('@/lib/site');
+    for (const p of getPages('il')) expect(p.description.length, p.slug).toBeLessThanOrEqual(160);
+    for (const s of STATES) expect(s.description.length, s.slug).toBeLessThanOrEqual(160);
+  });
+});
+
+describe('FAQ structured data', () => {
+  it('uses the answers as the FAQ page shows them', async () => {
+    const { IL_FAQS } = await import('@/content/il/pages-ref');
+    const faq = getPages('il').find((p) => p.slug === 'faq')!;
+    expect(faq.faqs).toHaveLength(IL_FAQS.length);
+    for (const [i, f] of IL_FAQS.entries()) {
+      expect(faq.faqs![i]!.q).toBe(f.q);
+      expect(faq.faqs![i]!.a.startsWith(f.short), f.id).toBe(true);
+      expect(faq.faqs![i]!.a, f.id).not.toMatch(/\[object|undefined|  /);
+    }
+    // Inline citations keep their text.
+    expect(faq.faqs!.some((f) => f.a.includes('§35(b)'))).toBe(true);
+  });
+
+  it('gives each prohibited-fee page answers that stand on their own (40–80 words, with the section)', () => {
+    for (const p of getPages('il').filter((x) => x.group === 'item')) {
+      expect(p.faqs?.length, p.slug).toBeGreaterThan(0);
+      for (const f of p.faqs!) {
+        const words = f.a.split(/\s+/).length;
+        expect(words, `${p.slug}: ${f.q}`).toBeGreaterThanOrEqual(40);
+        expect(words, `${p.slug}: ${f.q}`).toBeLessThanOrEqual(80);
+        expect(f.a, `${p.slug}: ${f.q}`).toMatch(/§35\(|Section 35/);
+      }
+    }
+  });
+});
+
+describe('full-text file for AI crawlers', () => {
+  it('has every public page, word for word, and nothing hidden', async () => {
+    const { buildLlmsFullTxt } = await import('@/content/llms');
+    const text = buildLlmsFullTxt();
+    for (const p of getPages('il').filter((x) => !x.noindex)) expect(text, p.slug).toContain(`/il/${p.slug}/`);
+    expect(text).not.toContain('/il/portfolio/');
+    expect(text).toContain('Questions landlords ask');
+    const pest = getPages('il').find((p) => p.slug === 'pest-control-fee')!;
+    expect(text).toContain(pest.faqs![0]!.a);
+    expect(text).not.toMatch(/\[object Object\]/);
+    // The methodology page says there is no "compliant" state; nothing else may use these words.
+    expect(text.replace('There is no “compliant” state.', '')).not.toMatch(/\b(compliant|guarantee[sd]?|certified)\b/i);
+    expect(buildLlmsTxt()).toContain('/llms-full.txt');
+  });
+});
+
+describe('IndexNow key file', () => {
+  it('is one public file whose content is its own name', async () => {
+    const { readdirSync, readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const dir = join(__dirname, '..', 'public');
+    const keys = readdirSync(dir).filter((f) => /^[A-Za-z0-9-]{8,128}\.txt$/.test(f));
+    expect(keys).toHaveLength(1);
+    expect(readFileSync(join(dir, keys[0]!), 'utf8')).toBe(keys[0]!.replace(/\.txt$/, ''));
+  });
+});

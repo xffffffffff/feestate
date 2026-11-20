@@ -126,7 +126,7 @@ export const listingPage: ContentPage = {
   slug: 'listing-disclosure',
   title: 'Illinois Rental Listing Fee Disclosure (2027)',
   description:
-    'For covered Illinois residential leases, clearly and conspicuously disclose non-optional fees in the listing or on a page linked when it is posted. State whether rent includes utilities in the lease disclosure or listing.',
+    'Covered units: disclose non-optional fees clearly and conspicuously in the listing or a linked page when posted; lease or listing says if rent covers utilities.',
   h1: 'Fee disclosure in Illinois rental listings',
   lede: 'For Illinois residential leases entered into after January 1, 2027, non-optional fees have to be disclosed clearly and conspicuously in the listing or on a web page it links to, when the unit is listed. The lease disclosure or the listing has to say whether rent includes utilities. Paste your ad below to see what is missing.',
   short: 'Listing disclosure check',

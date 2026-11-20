@@ -13,6 +13,12 @@ export interface ContentPage {
   group?: 'core' | 'item' | 'local' | 'product' | 'more';
   /** ISO date the page was last reviewed. */
   updated: string;
+  /** ISO date the page first went live; defaults to the site's launch (SITE_LAUNCHED). */
+  published?: string;
+  /** Questions the page answers, as shown on it, in plain text (schema.org FAQPage). */
+  faqs?: { q: string; a: string }[];
+  /** Laws besides the state fee section that the page is about (schema.org Legislation). */
+  aboutLaws?: { name: string; identifier: string; url: string | null; jurisdiction: string }[];
   /** Rendered above the article, full width (interactive tools). */
   Tool?: () => ReactNode;
   /** When printing, show only the tool (used by the first-page draft). */

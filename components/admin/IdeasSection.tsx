@@ -12,6 +12,8 @@ import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/Segme
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { HStack, VStack } from '@astryxdesign/core/Stack';
 import { Switch } from '@astryxdesign/core/Switch';
+import { Tab, TabList } from '@astryxdesign/core/TabList';
+import { Table, pixel, proportional } from '@astryxdesign/core/Table';
 import { Text } from '@astryxdesign/core/Text';
 import { TextArea } from '@astryxdesign/core/TextArea';
 import {
@@ -20,22 +22,37 @@ import {
   type CompetitorSource,
   type IdeaDecision,
   type IdeaStatus,
+  type IndexNow,
+  type InspectionResult,
+  type Inspections,
   type KeywordResult,
   type Keywords,
   type Search,
   type SearchRange,
   type Traffic,
 } from '@/lib/adminApi';
-import { FLAG_TEXT, KIND_LABEL, buildIdeas, ideasMarkdown, type Evidence, type Idea, type IdeaKind } from '@/lib/seo/ideas';
+import {
+  FLAG_TEXT,
+  KIND_LABEL,
+  buildIdeas,
+  ideasMarkdown,
+  type Evidence,
+  type Idea,
+  type IdeaKind,
+  type RisingQuery,
+} from '@/lib/seo/ideas';
 import { keywordSeeds } from '@/lib/seo/terms';
 import type { SiteInventory } from '@/lib/seo/types';
 
 // Page ideas: suggestions for pages to add or improve, from Search Console, Bing, GA4 landing
-// pages and competitor outlines, scored by fixed rules in lib/seo/ideas.ts. Nothing here writes
-// or publishes content; the owner records a decision per idea. Contract: docs/admin-api.md (v1.3).
+// pages, competitor outlines and Google's index status, scored by fixed rules in lib/seo/ideas.ts.
+// Nothing here writes or publishes content; the owner records a decision per idea.
+// Contract: docs/admin-api.md (v1.3, v1.4). One tab per kind of idea, plus rising searches and
+// the index status of the site's pages.
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
 const KINDS: IdeaKind[] = ['new-page', 'new-local', 'faq', 'improve', 'competitor', 'other-state'];
+type TabId = IdeaKind | 'rising' | 'index' | 'indexnow';
 const STATUSES: { id: IdeaStatus; label: string }[] = [
   { id: 'planned', label: 'Planned' },
   { id: 'later', label: 'Later' },
@@ -46,6 +63,8 @@ const STATUS_BADGE: Record<IdeaStatus, 'success' | 'info' | 'neutral'> = { plann
 const SOURCE_NAME: Record<Evidence['source'], string> = { google: 'Google', bing: 'Bing', 'bing-keyword': 'Bing keyword research', competitor: 'Competitor' };
 
 type Loaded<T> = { state: 'loading' } | { state: 'ok'; value: T } | { state: 'failed'; message: string };
+type RisingRow = Record<string, unknown> & RisingQuery & { key: string };
+type IndexRow = Record<string, unknown> & InspectionResult;
 
 function sourceState(s: Search['google'] | Search['bing'] | undefined): string {
   if (!s) return 'loading';
@@ -54,17 +73,39 @@ function sourceState(s: Search['google'] | Search['bing'] | undefined): string {
   return s.dataThrough ? `data through ${s.dataThrough}` : 'connected, no data yet';
 }
 
+/** Ask the server again while it reports pending items (it stops starting new ones after 15 s). */
+async function untilDone<T extends { configured: boolean }>(
+  load: () => Promise<T>,
+  pending: (r: T) => boolean,
+  set: (r: T) => void,
+  stopped: () => boolean,
+  rounds = 8,
+): Promise<void> {
+  for (let round = 0; round < rounds && !stopped(); round += 1) {
+    const res = await load();
+    if (stopped()) return;
+    set(res);
+    if (!res.configured || !pending(res)) return;
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+}
+
 export function IdeasSection({ inventory }: { inventory: SiteInventory }) {
   const [range, setRange] = useState<SearchRange>('28d');
+  const [tab, setTab] = useState<TabId | null>(null);
   const [search, setSearch] = useState<Loaded<Search>>({ state: 'loading' });
   const [traffic, setTraffic] = useState<Loaded<Traffic>>({ state: 'loading' });
   const [competitors, setCompetitors] = useState<Loaded<CompetitorSource[]>>({ state: 'loading' });
   const [decisions, setDecisions] = useState<IdeaDecision[]>([]);
   const [keywords, setKeywords] = useState<{ configured: boolean | null; results: KeywordResult[] }>({ configured: null, results: [] });
+  const [inspections, setInspections] = useState<{ configured: boolean | null; results: InspectionResult[] }>({ configured: null, results: [] });
+  const [indexNow, setIndexNow] = useState<Loaded<IndexNow>>({ state: 'loading' });
   const [error, setError] = useState<string | null>(null);
   const [hideDecided, setHideDecided] = useState(true);
   const [fetching, setFetching] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  const indexable = useMemo(() => inventory.pages.filter((p) => !p.noindex).map((p) => p.path), [inventory]);
 
   useEffect(() => {
     setSearch({ state: 'loading' });
@@ -76,33 +117,25 @@ export function IdeasSection({ inventory }: { inventory: SiteInventory }) {
   useEffect(() => {
     adminApi.competitors().then((r) => setCompetitors({ state: 'ok', value: r.sources })).catch((e) => setCompetitors({ state: 'failed', message: errorText(e) }));
     adminApi.ideas().then((r) => setDecisions(r.decisions)).catch((e) => setError(errorText(e)));
-    // Keyword research: the server fetches at most 20 new keywords per request (and stops starting
-    // new ones after 15 s); ask again for the rest.
+    adminApi.indexNow().then((value) => setIndexNow({ state: 'ok', value })).catch((e) => setIndexNow({ state: 'failed', message: errorText(e) }));
     let stop = false;
-    (async () => {
-      const seeds = keywordSeeds();
-      for (let round = 0; round < 8 && !stop; round += 1) {
-        let res: Keywords;
-        try {
-          res = await adminApi.keywords(seeds);
-        } catch (e) {
-          setError(errorText(e));
-          return;
-        }
-        if (stop) return;
-        if (!res.configured) {
-          setKeywords({ configured: false, results: [] });
-          return;
-        }
-        setKeywords({ configured: true, results: res.results });
-        if (!res.results.some((r) => r.pending)) return;
-        await new Promise((r) => setTimeout(r, 1500));
-      }
-    })();
+    const stopped = () => stop;
+    untilDone<Keywords>(
+      () => adminApi.keywords(keywordSeeds()),
+      (r) => r.configured && r.results.some((k) => k.pending),
+      (r) => setKeywords(r.configured ? { configured: true, results: r.results } : { configured: false, results: [] }),
+      stopped,
+    ).catch((e) => setError(errorText(e)));
+    untilDone<Inspections>(
+      () => adminApi.inspect(indexable),
+      (r) => r.configured && r.results.some((k) => k.pending),
+      (r) => setInspections(r.configured ? { configured: true, results: r.results } : { configured: false, results: [] }),
+      stopped,
+    ).catch((e) => setError(errorText(e)));
     return () => {
       stop = true;
     };
-  }, []);
+  }, [indexable]);
 
   const result = useMemo(() => {
     if (search.state === 'loading') return null;
@@ -113,9 +146,11 @@ export function IdeasSection({ inventory }: { inventory: SiteInventory }) {
       competitors: competitors.state === 'ok' ? competitors.value : [],
       landingPages: traffic.state === 'ok' && traffic.value.configured ? (traffic.value.landingPages ?? []) : [],
       decisions,
+      inspections: inspections.results,
     });
-  }, [inventory, search, keywords, competitors, traffic, decisions]);
+  }, [inventory, search, keywords, competitors, traffic, decisions, inspections]);
 
+  const checked = inspections.results.filter((r) => r.verdict && !r.pending && !r.error);
   const sources = [
     { label: 'Google Search Console', state: search.state === 'ok' ? sourceState(search.value.google) : search.state === 'failed' ? 'error' : 'loading' },
     { label: 'Bing Webmaster', state: search.state === 'ok' ? sourceState(search.value.bing) : search.state === 'failed' ? 'error' : 'loading' },
@@ -127,6 +162,28 @@ export function IdeasSection({ inventory }: { inventory: SiteInventory }) {
           : !keywords.configured
             ? 'not connected'
             : `${keywords.results.filter((r) => r.impressions !== null).length} of ${keywords.results.length} keywords`,
+    },
+    {
+      label: 'Google index status',
+      state:
+        inspections.configured === null
+          ? 'loading'
+          : !inspections.configured
+            ? 'not connected'
+            : `${checked.length} of ${indexable.length} pages checked, ${checked.filter((r) => r.verdict !== 'PASS').length} not indexed`,
+    },
+    {
+      label: 'IndexNow',
+      state:
+        indexNow.state !== 'ok'
+          ? indexNow.state === 'failed'
+            ? 'error'
+            : 'loading'
+          : !indexNow.value.configured
+            ? 'not connected'
+            : indexNow.value.runs[0]
+              ? `last run ${when(indexNow.value.runs[0].at)}: ${indexNow.value.runs[0].status === 'submitted' ? `${indexNow.value.runs[0].submitted} pages sent` : indexNow.value.runs[0].status === 'nothing_due' ? 'nothing new' : `failed (${indexNow.value.runs[0].error})`}`
+              : 'no run yet',
     },
     {
       label: 'GA4 landing pages',
@@ -144,6 +201,10 @@ export function IdeasSection({ inventory }: { inventory: SiteInventory }) {
   ];
 
   const visible = (result?.ideas ?? []).filter((i) => !(hideDecided && i.decision));
+  const counts = Object.fromEntries(KINDS.map((k) => [k, visible.filter((i) => i.kind === k).length])) as Record<IdeaKind, number>;
+  // Open on the first kind that has ideas, until the owner picks a tab.
+  const current: TabId = tab ?? KINDS.find((k) => counts[k] > 0) ?? 'new-page';
+  const notIndexed = checked.filter((r) => r.verdict !== 'PASS').length;
 
   async function decide(idea: Idea, status: IdeaStatus, note: string) {
     try {
@@ -157,7 +218,13 @@ export function IdeasSection({ inventory }: { inventory: SiteInventory }) {
   function exportMarkdown() {
     if (!result) return;
     const date = new Date().toISOString().slice(0, 10);
-    const md = ideasMarkdown(result.ideas, { date, range: range === '28d' ? 'last 28 days' : 'last 90 days', sources });
+    const md = ideasMarkdown(result.ideas, {
+      date,
+      range: range === '28d' ? 'last 28 days' : 'last 90 days',
+      sources,
+      rising: result.rising,
+      trendAvailable: result.trendAvailable,
+    });
     navigator.clipboard?.writeText(md).then(
       () => setCopied(true),
       () => setCopied(false),
@@ -208,18 +275,18 @@ export function IdeasSection({ inventory }: { inventory: SiteInventory }) {
             />
           </HStack>
           <VStack gap={1}>
-            {sources.map((s) => (
-              <HStack key={s.label} gap={2} vAlign="center">
-                <Badge
-                  variant={s.state === 'not connected' || s.state === 'error' || s.state === 'failed' ? 'warning' : s.state === 'loading' ? 'neutral' : 'success'}
-                  label={s.state === 'not connected' || s.state === 'error' || s.state === 'failed' || s.state === 'loading' ? s.state : 'ok'}
-                />
-                <Text>
-                  {s.label}
-                  {!['not connected', 'error', 'failed', 'loading'].includes(s.state) ? ` · ${s.state}` : ''}
-                </Text>
-              </HStack>
-            ))}
+            {sources.map((s) => {
+              const bad = ['not connected', 'error', 'failed'].includes(s.state);
+              return (
+                <HStack key={s.label} gap={2} vAlign="center">
+                  <Badge variant={bad ? 'warning' : s.state === 'loading' ? 'neutral' : 'success'} label={bad || s.state === 'loading' ? s.state : 'ok'} />
+                  <Text>
+                    {s.label}
+                    {!bad && s.state !== 'loading' ? ` · ${s.state}` : ''}
+                  </Text>
+                </HStack>
+              );
+            })}
           </VStack>
           {competitors.state === 'ok' && competitors.value.some((c) => c.error) ? (
             <Text type="supporting" color="secondary">
@@ -240,33 +307,218 @@ export function IdeasSection({ inventory }: { inventory: SiteInventory }) {
 
       {!result ? <Spinner label="Loading…" /> : null}
       {result ? (
-        <Switch label="Hide ideas with a decision" value={hideDecided} onChange={(v) => setHideDecided(v)} />
+        <>
+          <TabList value={current} onChange={(v) => setTab(v as TabId)} hasDivider>
+            {KINDS.map((k) => (
+              <Tab key={k} value={k} label={`${KIND_LABEL[k]} (${counts[k]})`} />
+            ))}
+            <Tab value="rising" label={`Rising searches (${result.rising.length})`} />
+            <Tab value="index" label={`Google index${notIndexed ? ` (${notIndexed} not indexed)` : ''}`} />
+            <Tab value="indexnow" label="IndexNow" />
+          </TabList>
+          {current === 'rising' ? (
+            <RisingTab rising={result.rising} available={result.trendAvailable} />
+          ) : current === 'index' ? (
+            <IndexTab results={inspections.results} configured={inspections.configured} />
+          ) : current === 'indexnow' ? (
+            <IndexNowTab
+              data={indexNow}
+              onSubmit={async () => {
+                try {
+                  setIndexNow({ state: 'ok', value: await adminApi.submitIndexNow() });
+                } catch (e) {
+                  setError(errorText(e));
+                }
+              }}
+            />
+          ) : (
+            <IdeasTab
+              kind={current}
+              ideas={visible.filter((i) => i.kind === current)}
+              hideDecided={hideDecided}
+              setHideDecided={setHideDecided}
+              onDecide={decide}
+            />
+          )}
+        </>
       ) : null}
-      {result && visible.length === 0 ? (
+    </>
+  );
+}
+
+function IdeasTab({
+  kind,
+  ideas,
+  hideDecided,
+  setHideDecided,
+  onDecide,
+}: {
+  kind: IdeaKind;
+  ideas: Idea[];
+  hideDecided: boolean;
+  setHideDecided: (v: boolean) => void;
+  onDecide: (idea: Idea, status: IdeaStatus, note: string) => Promise<void>;
+}) {
+  return (
+    <VStack gap={3}>
+      <Switch label="Hide ideas with a decision" value={hideDecided} onChange={(v) => setHideDecided(v)} />
+      {ideas.length === 0 ? (
         <Card padding={6}>
           <EmptyState
-            title="No ideas to show"
-            description="Connect Search Console and Bing on the server (see deploy/README.md), or wait for search data to build up. Ideas with a decision are hidden by the switch above."
+            isCompact
+            title={`No ideas of this kind: ${KIND_LABEL[kind].toLowerCase()}`}
+            description="Search data builds up over days. Ideas with a decision are hidden by the switch above."
           />
         </Card>
-      ) : null}
-      {result
-        ? KINDS.map((kind) => {
-            const list = visible.filter((i) => i.kind === kind);
-            if (!list.length) return null;
-            return (
-              <VStack key={kind} gap={3}>
-                <Heading level={2}>
-                  {KIND_LABEL[kind]} ({list.length})
-                </Heading>
-                {list.map((idea) => (
-                  <IdeaCard key={idea.key} idea={idea} onDecide={decide} />
-                ))}
+      ) : (
+        ideas.map((idea) => <IdeaCard key={idea.key} idea={idea} onDecide={onDecide} />)
+      )}
+    </VStack>
+  );
+}
+
+function RisingTab({ rising, available }: { rising: RisingQuery[]; available: boolean }) {
+  if (!available)
+    return (
+      <Card padding={6}>
+        <EmptyState
+          isCompact
+          title="No earlier period to compare yet"
+          description="Google has no data for the period before this one, so there is nothing to compare against. Rising searches appear once the site has search data for two full periods (switch to 28 days for the soonest result)."
+        />
+      </Card>
+    );
+  if (!rising.length)
+    return (
+      <Card padding={6}>
+        <EmptyState isCompact title="No rising searches" description="No Google query is new or has at least doubled its impressions (at 10 or more)." />
+      </Card>
+    );
+  return (
+    <Card padding={4}>
+      <VStack gap={3}>
+        <Text type="supporting" color="secondary">
+          Google queries that are new in this period, or have at least twice the impressions of the period before (at 10 or more). Rising queries also raise the score of the ideas they belong to (the trend factor).
+        </Text>
+        <Table<RisingRow>
+          data={rising.map((r) => ({ ...r, key: r.query }))}
+          idKey="key"
+          density="compact"
+          textOverflow="truncate"
+          columns={[
+            { key: 'query', header: 'Search', width: proportional(3) },
+            { key: 'page', header: 'Shown page', width: proportional(2), renderCell: (r) => r.page ?? '—' },
+            { key: 'now', header: 'Now', width: pixel(80), align: 'end' },
+            { key: 'before', header: 'Before', width: pixel(80), align: 'end', renderCell: (r) => (r.before ? r.before.toLocaleString('en-US') : 'new') },
+            { key: 'position', header: 'Position', width: pixel(90), align: 'end' },
+          ]}
+        />
+      </VStack>
+    </Card>
+  );
+}
+
+const VERDICT_BADGE: Record<string, 'success' | 'warning' | 'error' | 'neutral'> = { PASS: 'success', PARTIAL: 'warning', FAIL: 'error', NEUTRAL: 'warning' };
+
+function IndexTab({ results, configured }: { results: InspectionResult[]; configured: boolean | null }) {
+  if (configured === null) return <Spinner label="Asking Google…" />;
+  if (!configured)
+    return (
+      <Card padding={6}>
+        <EmptyState isCompact title="Search Console is not connected" description="Set GSC_SITE_URL on the server (see deploy/README.md)." />
+      </Card>
+    );
+  const rows = [...results].sort(
+    (a, b) => Number(a.verdict === 'PASS') - Number(b.verdict === 'PASS') || a.path.localeCompare(b.path),
+  ) as IndexRow[];
+  return (
+    <Card padding={4}>
+      <VStack gap={3}>
+        <Text type="supporting" color="secondary">
+          Google’s own answer for each page (Search Console URL inspection), checked at most once a day. Pages Google has not indexed, or indexed under another page, also appear under “Improve a page”.
+        </Text>
+        <Table<IndexRow>
+          data={rows}
+          idKey="path"
+          density="compact"
+          textOverflow="truncate"
+          columns={[
+            { key: 'path', header: 'Page', width: proportional(2) },
+            {
+              key: 'verdict',
+              header: 'Indexed',
+              width: pixel(110),
+              renderCell: (r) =>
+                r.pending ? (
+                  <Badge variant="neutral" label="checking" />
+                ) : r.error ? (
+                  <Badge variant="warning" label="error" />
+                ) : (
+                  <Badge variant={VERDICT_BADGE[r.verdict ?? ''] ?? 'neutral'} label={r.verdict === 'PASS' ? 'yes' : (r.verdict ?? '—').toLowerCase()} />
+                ),
+            },
+            { key: 'coverageState', header: 'Google says', width: proportional(3), renderCell: (r) => r.coverageState ?? '—' },
+            { key: 'lastCrawlTime', header: 'Last crawl', width: pixel(110), renderCell: (r) => (r.lastCrawlTime ? r.lastCrawlTime.slice(0, 10) : '—') },
+          ]}
+        />
+      </VStack>
+    </Card>
+  );
+}
+
+const RUN_BADGE: Record<string, 'success' | 'neutral' | 'error'> = { submitted: 'success', nothing_due: 'neutral', error: 'error' };
+
+function IndexNowTab({ data, onSubmit }: { data: Loaded<IndexNow>; onSubmit: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  if (data.state === 'loading') return <Spinner label="Loading…" />;
+  if (data.state === 'failed') return <Banner status="error" title="Could not load IndexNow" description={data.message} />;
+  if (!data.value.configured)
+    return (
+      <Card padding={6}>
+        <EmptyState isCompact title="IndexNow is not set up" description="Set INDEXNOW_KEY on the server to the key in public/<key>.txt (see deploy/README.md)." />
+      </Card>
+    );
+  const v = data.value;
+  return (
+    <Card padding={4}>
+      <VStack gap={3}>
+        <Text type="supporting" color="secondary">
+          After each deploy, and once a day, the server reads the sitemap and tells IndexNow (Bing and the engines that share it; not Google) about pages that are new or whose date changed. {v.tracked} pages tracked. Key file: {v.keyLocation}
+        </Text>
+        <HStack gap={2}>
+          <Button
+            label="Send changed pages now"
+            size="sm"
+            variant="secondary"
+            isLoading={busy}
+            onClick={async () => {
+              setBusy(true);
+              await onSubmit();
+              setBusy(false);
+            }}
+          />
+        </HStack>
+        {v.runs.length === 0 ? (
+          <EmptyState isCompact title="No run yet" description="The first run starts about a minute after the API starts." />
+        ) : (
+          <VStack gap={2}>
+            {v.runs.map((r) => (
+              <VStack key={r.at} gap={1}>
+                <HStack gap={2} vAlign="center">
+                  <Badge variant={RUN_BADGE[r.status] ?? 'neutral'} label={r.status === 'submitted' ? `${r.submitted} sent` : r.status === 'nothing_due' ? 'nothing new' : `failed: ${r.error}`} />
+                  <Text>{when(r.at)}</Text>
+                </HStack>
+                {r.urls.length ? (
+                  <Text type="supporting" color="secondary">
+                    {r.urls.map((u) => u.replace(/^https?:\/\/[^/]+/, '')).join(', ')}
+                  </Text>
+                ) : null}
               </VStack>
-            );
-          })
-        : null}
-    </>
+            ))}
+          </VStack>
+        )}
+      </VStack>
+    </Card>
   );
 }
 
@@ -286,6 +538,7 @@ function IdeaCard({ idea, onDecide }: { idea: Idea; onDecide: (idea: Idea, statu
       <VStack gap={2}>
         <HStack gap={2} vAlign="center">
           <Badge variant="blue" label={`Score ${idea.score}`} />
+          {idea.parts.trend > 1 ? <Badge variant="green" label="Rising" /> : null}
           {idea.watch ? <Badge variant="neutral" label="Watch: little data" /> : null}
           {idea.decision ? <Badge variant={STATUS_BADGE[idea.decision.status]} label={STATUSES.find((s) => s.id === idea.decision!.status)!.label} /> : null}
           <Text weight="medium">{idea.title}</Text>
@@ -315,6 +568,7 @@ function IdeaCard({ idea, onDecide }: { idea: Idea; onDecide: (idea: Idea, statu
                   <Text key={`${e.source}-${e.text}-${i}`} type="supporting">
                     “{e.text}” — {SOURCE_NAME[e.source]}
                     {e.impressions !== null ? `, ${e.impressions} impressions` : ''}
+                    {e.previous !== undefined && e.previous !== null ? ` (${e.previous} the period before)` : ''}
                     {e.clicks !== null && e.source !== 'bing-keyword' ? `, ${e.clicks} clicks` : ''}
                     {e.position !== null ? `, position ${e.position}` : ''}
                     {e.where ? (e.source === 'competitor' ? `, ${e.where}` : `, on ${e.where}`) : ''}
@@ -327,7 +581,7 @@ function IdeaCard({ idea, onDecide }: { idea: Idea; onDecide: (idea: Idea, statu
               </Text>
             )}
             <Text type="supporting" color="secondary">
-              Score {idea.score} = demand {idea.parts.demand} × opportunity {idea.parts.opportunity} × value {idea.parts.value} × risk {idea.parts.risk}. Key: {idea.key}
+              Score {idea.score} = demand {idea.parts.demand} × opportunity {idea.parts.opportunity} × value {idea.parts.value} × trend {idea.parts.trend} × risk {idea.parts.risk}. Key: {idea.key}
             </Text>
             <TextArea label="Note" description="Saved with the decision." value={note} onChange={setNote} rows={2} maxLength={1000} />
             <HStack gap={2}>
