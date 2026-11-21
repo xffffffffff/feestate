@@ -19,6 +19,8 @@ export interface ContentPage {
   faqs?: { q: string; a: string }[];
   /** Laws besides the state fee section that the page is about (schema.org Legislation). */
   aboutLaws?: { name: string; identifier: string; url: string | null; jurisdiction: string }[];
+  /** Rendered under the lede, above the byline (the pack's buy box, so the price and Buy button are in the first screen). */
+  Lead?: () => ReactNode;
   /** Rendered above the article, full width (interactive tools). */
   Tool?: () => ReactNode;
   /** When printing, show only the tool (used by the first-page draft). */

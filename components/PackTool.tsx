@@ -4,13 +4,11 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { addendumIssues, buildAddendum, buildFirstPage, buildLocalCard, buildWordingPack, firstPageIssues, wordingPackIssues, type DocModel } from '@/engine';
 import { DocPreview } from '@/components/DocPreview';
-import { BuyBox } from '@/components/Paywall';
 import { DocActions } from '@/components/docs/DocActions';
 import { useDocs } from '@/components/docs/useDocs';
 import { useEntitlement } from '@/lib/entitlements';
 import { EXAMPLE_GROUPS, EXAMPLE_PARTY, EXAMPLE_UTILITIES } from '@/components/docs/examples';
 import { getFirstPagePolicy } from '@/rules';
-import { PACK_INCLUDES } from '@/lib/products';
 
 
 type DocId = 'first-page' | 'addendum' | 'wording' | 'chicago' | 'cook';
@@ -70,12 +68,7 @@ export function PackTool({ slug }: { slug: string }) {
 
   return (
     <div id="tool">
-      {!unlocked ? (
-        <div className="no-print" style={{ marginBottom: 16 }}>
-          <BuyBox product="pack" includes={PACK_INCLUDES} />
-        </div>
-      ) : null}
-
+      {/* The buy box is the page's Lead, above the byline (content/il/pages-phase2.tsx). */}
       <div className="card no-print">
         <h2>Your documents</h2>
         {!loaded ? (

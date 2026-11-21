@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { PackTool } from '@/components/PackTool';
+import { BuyBoxUntilUnlocked } from '@/components/Paywall';
 import { RestoreLink } from '@/components/RestoreLink';
 import { PortfolioTool } from '@/components/PortfolioTool';
 import { BuyLink } from '@/components/CheckoutHost';
@@ -386,7 +387,7 @@ export const checklistPage: ContentPage = {
   h1: 'Landlord checklist for the 2027 Illinois rental fee law',
   lede: 'One page to work through before your first lease or renewal dated January 1, 2027 or later. Section 35 reaches leases entered into after that date; this list includes January 1 itself as a precaution. Print it, or tick the boxes here.',
   short: 'Printable checklist',
-  updated: REVISED,
+  updated: '2026-11-21',
   Body: () => (
     <>
       {CHECKLIST.map((group) => (
@@ -408,6 +409,12 @@ export const checklistPage: ContentPage = {
         </Link>
         <AlertsLink />
       </div>
+      <p className="no-print">
+        For the disclosures, the free{' '}
+        <Link href="/il/first-page-disclosure/#tool">first-page generator</Link> builds the fee page.
+        The <Link href="/il/landlord-pack/">Landlord Pack</Link> turns the same fee list into Word
+        documents: the first page, a fee addendum, and wording for listings and notices.
+      </p>
       <p className="small muted">
         The boxes are not saved. This checklist follows the enacted text of 765 ILCS 705/35 and the
         local items on our <Link href="/il/chicago-rlto/">Chicago</Link> and{' '}
@@ -514,6 +521,7 @@ export const packPage: ContentPage = {
   short: 'Landlord Pack (templates)',
   updated: '2026-11-20',
   printToolOnly: true,
+  Lead: () => <BuyBoxUntilUnlocked product="pack" includes={PACK_INCLUDES} />,
   Tool: () => <PackTool slug="il" />,
   Body: () => (
     <>

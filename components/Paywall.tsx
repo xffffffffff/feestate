@@ -26,11 +26,7 @@ export function BuyBox({ product, includes }: { product: ProductId; includes: st
         </span>
       </div>
       <PromoNote product={product} />
-      <ul>
-        {includes.map((i) => (
-          <li key={i}>{i}</li>
-        ))}
-      </ul>
+      {/* Buttons before the list, so Buy is in the first screen on a phone. */}
       <div className="btn-row">
         {selling ? (
           <BuyLink className="btn" product={product}>
@@ -57,6 +53,11 @@ export function BuyBox({ product, includes }: { product: ProductId; includes: st
           Restore a purchase
         </RestoreLink>
       </div>
+      <ul>
+        {includes.map((i) => (
+          <li key={i}>{i}</li>
+        ))}
+      </ul>
       <p className="hint" style={{ marginTop: 10 }}>
         One payment, no subscription. Card details are entered on our payment processor’s secure
         form and never reach this site. This browser is unlocked the moment you pay; on another
@@ -65,6 +66,12 @@ export function BuyBox({ product, includes }: { product: ProductId; includes: st
       </p>
     </div>
   );
+}
+
+/** The buy box, until the product is unlocked in this browser. */
+export function BuyBoxUntilUnlocked({ product, includes }: { product: ProductId; includes: string[] }) {
+  const { unlocked } = useEntitlement(product);
+  return unlocked ? null : <BuyBox product={product} includes={includes} />;
 }
 
 /** Shows `children` when the product is unlocked in this browser, `locked` otherwise. */

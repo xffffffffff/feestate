@@ -1823,6 +1823,10 @@ details.tool > div {
   color: var(--ink-3);
   margin: 0 0 1.6em;
 }
+/* Between the lede and the byline (the pack page's buy box). */
+.page-lead {
+  margin: 20px 0 16px;
+}
 .layout-2 {
   display: grid;
   grid-template-columns: minmax(0, var(--prose)) 260px;

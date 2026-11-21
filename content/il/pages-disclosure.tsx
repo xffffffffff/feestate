@@ -5,8 +5,6 @@ import { ListingChecker } from '@/components/ListingChecker';
 import type { ContentPage } from '../types';
 import { Cite } from './pages-law';
 
-const UPDATED = '2026-11-18';
-
 export const firstPagePage: ContentPage = {
   slug: 'first-page-disclosure',
   title: 'Illinois Lease First-Page Fee Disclosure (2027)',
@@ -15,7 +13,7 @@ export const firstPagePage: ContentPage = {
   h1: 'Fees on the first page of the lease',
   lede: 'For Illinois residential leases entered into after January 1, 2027, every non-optional fee has to be stated on the first page of the lease. A fee left off that page is one the tenant does not have to pay. The Safer Homes summary also goes at the front of the lease; how the two fit is only partly settled.',
   short: 'First-page fee disclosure',
-  updated: '2026-11-20',
+  updated: '2026-11-21',
   printToolOnly: true,
   Tool: () => <FirstPageGenerator slug="il" policy={IL_FIRST_PAGE_POLICY} />,
   Body: () => (
@@ -118,6 +116,13 @@ export const firstPagePage: ContentPage = {
         Non-optional fees must also be disclosed in the listing or on a page it links to. See{' '}
         <Link href="/il/listing-disclosure/">listing disclosure</Link>.
       </p>
+
+      <h2 id="word">A Word version</h2>
+      <p>
+        The generator above is free: print the page or save it as a PDF. The{' '}
+        <Link href="/il/landlord-pack/">Landlord Pack</Link> gives you the same page as an editable
+        Word document, with a fee addendum and listing wording built from the same fee list.
+      </p>
     </>
   ),
 };
@@ -130,7 +135,7 @@ export const listingPage: ContentPage = {
   h1: 'Fee disclosure in Illinois rental listings',
   lede: 'For Illinois residential leases entered into after January 1, 2027, non-optional fees have to be disclosed clearly and conspicuously in the listing or on a web page it links to, when the unit is listed. The lease disclosure or the listing has to say whether rent includes utilities. Paste your ad below to see what is missing.',
   short: 'Listing disclosure check',
-  updated: UPDATED,
+  updated: '2026-11-21',
   Tool: () => <ListingChecker slug="il" />,
   Body: () => (
     <>
@@ -174,6 +179,11 @@ export const listingPage: ContentPage = {
           sure the link works from every place the ad appears.
         </li>
       </ul>
+      <p>
+        The wording pack in the <Link href="/il/landlord-pack/">Landlord Pack</Link> has this block
+        filled in from your own fee list, plus a short version with a link for listing sites that
+        limit your text, as a Word document.
+      </p>
 
       <h2 id="limits">What the checker can and cannot tell you</h2>
       <p>

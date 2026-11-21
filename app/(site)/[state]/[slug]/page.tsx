@@ -114,6 +114,11 @@ export default async function ContentRoute({ params }: Props) {
         </span>
         <h1>{page.h1}</h1>
         <p className="lede">{page.lede}</p>
+        {page.Lead ? (
+          <div className="page-lead no-print">
+            <page.Lead />
+          </div>
+        ) : null}
         <p className="byline">
           {published === page.updated ? '' : `Published ${longDate(published)} · `}Updated {longDate(page.updated)} · {getPageReviewScope(state, slug) ?? 'review status not recorded'} · rules version{' '}
           {rs.meta.version} ·{' '}
