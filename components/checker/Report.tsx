@@ -159,6 +159,7 @@ export function Report({
                 <StatusBadge status={r.status} />
               </div>
               <p className="headline">{r.headline}</p>
+              {r.qualifier ? <p className="qualifier">{r.qualifier}</p> : null}
               <p>{r.explanation}</p>
 
               {r.actions.length > 0 ? (
@@ -300,8 +301,9 @@ export function Report({
       <p className="small muted" style={{ marginTop: 18 }}>
         Rules version {rs.meta.version} · last checked against the statute {longDate(rs.meta.lastVerified)}.
         This is a self-check against the enacted text of {rs.meta.statute.citation}. It is general
-        information, not legal advice, and it does not mean a lease complies with the law. Local
-        ordinances are checked only where a result names one.
+        information, not legal advice, and it does not mean a lease complies with the law. Results
+        depend on your answers being accurate and complete. Using this tool does not create an
+        attorney-client relationship. Local ordinances are checked only where a result names one.
       </p>
     </section>
   );

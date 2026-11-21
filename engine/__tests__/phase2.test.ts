@@ -38,7 +38,7 @@ const fees: FeeInput[] = [
   { ...emptyFee('pet'), name: 'Pet fee', amount: 35, frequency: 'monthly', purpose: 'amenities', optional: false },
   { ...emptyFee('trash'), name: 'Trash valet', amount: 25, frequency: 'monthly', purpose: 'amenities', optional: false },
   { ...emptyFee('park'), name: 'Garage parking', amount: 150, frequency: 'monthly', purpose: 'amenities', optional: true },
-  { ...emptyFee('app'), name: 'Application fee', amount: 45, frequency: 'one_time', purpose: 'application', subPurpose: 'app_fee' },
+  { ...emptyFee('app'), name: 'Application fee', amount: 45, frequency: 'one_time', purpose: 'application', subPurpose: 'app_fee', reportPolicy: 'exempt' },
   { ...emptyFee('admin'), name: 'Administrative fee', amount: 150, frequency: 'one_time' },
 ];
 const results = evaluateFees(fees, { location: 'other_il' }, rs);
@@ -68,9 +68,11 @@ describe('first-page disclosure', () => {
     expect(docToText(draft).startsWith('[DRAFT]')).toBe(true);
   });
 
-  it('never discloses a prohibited fee or an application fee', () => {
+  it('never discloses a prohibited fee; the application fee only as paid before signing (attorney, 2026-11-21)', () => {
     expect(text).not.toContain('Lease renewal fee');
-    expect(text).not.toContain('Application fee');
+    expect(text).not.toContain('Application fee |');
+    expect(text).toContain('Application fee previously paid: $45. Balance due: $0.');
+    expect(text).not.toContain('Application fee | $45');
   });
   it('lists non-optional fees with amounts, and totals only for a settled list', () => {
     expect(text).toContain('Move-in fee | $400 | one-time');
@@ -154,7 +156,7 @@ describe('addendum section 5 is stated from the fee list, never assumed', () => 
     const doc = docToText(buildAddendum({ party, groups: g, utilities, rs }));
     return { line: doc.split('5. APPLICATION AND SCREENING').pop() ?? doc, issues: addendumIssues({ groups: g, utilities, rs }) };
   };
-  const app = { ...emptyFee('a'), name: 'Application fee', frequency: 'one_time' as const, purpose: 'application', subPurpose: 'app_fee' };
+  const app = { ...emptyFee('a'), name: 'Application fee', frequency: 'one_time' as const, purpose: 'application', subPurpose: 'app_fee', reportPolicy: 'exempt' as const };
 
   it('states the amount when it is within the cap', () => {
     const r = s5([{ ...app, amount: 45 }]);
@@ -168,6 +170,68 @@ describe('addendum section 5 is stated from the fee list, never assumed', () => 
   });
   it('leaves a placeholder when there is no application fee in the list', () => {
     expect(s5([]).issues.join(' ')).toContain('no application fee in your fee list');
+  });
+});
+
+// Illinois attorney's written answers, 2026-11-21 (Q16–Q18, Q21, Q26).
+describe('documents follow the answers of 2026-11-21', () => {
+  const opts = { ...emptyFirstPageOptions(), pageOrder: 'summary_first' as const };
+  const list: FeeInput[] = [
+    { ...emptyFee('mi'), name: 'Move-in fee', amount: 400, frequency: 'one_time', purpose: 'deposit_movein_late', subPurpose: 'move_in', optional: false, onFirstPage: true, inListing: true },
+    { ...emptyFee('fob'), name: 'Key fob', amount: 50, frequency: 'one_time', purpose: 'amenities', optional: false, onFirstPage: true, inListing: true },
+    { ...emptyFee('pet'), name: 'Pet fee', amount: 35, frequency: 'monthly', purpose: 'amenities', optional: false, onFirstPage: true, inListing: true },
+    { ...emptyFee('late'), name: 'Late fee', amount: 50, frequency: 'per_occurrence', trigger: 'rent still unpaid after the 5th', purpose: 'deposit_movein_late', subPurpose: 'late', optional: false, onFirstPage: true, inListing: true },
+    { ...emptyFee('dep'), name: 'Security deposit', amount: 1850, frequency: 'one_time', purpose: 'deposit_movein_late', subPurpose: 'deposit', optional: false, onFirstPage: true, inListing: true },
+    { ...emptyFee('dmg'), name: 'Damage repair', amount: null, frequency: 'per_occurrence', purpose: 'maintenance', subPurpose: 'tenant_damage' },
+  ];
+  const g = groupFees(list, evaluateFees(list, { location: 'other_il' }, rs));
+  const page = docToText(buildFirstPage({ party, groups: g, utilities, options: opts, rs }));
+
+  it('shows a refundable deposit on its own line, outside every fee total', () => {
+    expect(g.deposits.map((f) => f.id)).toEqual(['dep']);
+    expect(g.nonOptional.map((f) => f.id)).not.toContain('dep');
+    expect(page).toContain('Security deposit | $1,850 | Refundable, less deductions the lease and applicable law allow');
+    expect(page).toContain('One-time fees, total: $450');
+    expect(page).toContain('Total one-time non-optional fees: $450');
+    expect(page).toContain('Refundable security deposit: $1,850');
+  });
+  it('lists a fee charged only when something happens with its trigger, outside the totals', () => {
+    expect(page).toContain('Fee | Amount | When it applies');
+    expect(page).toContain('Late fee | $50 | rent still unpaid after the 5th');
+    expect(page).toContain('Not included in any total above.');
+  });
+  it('a fee charged each time it applies, without its trigger, is held back', () => {
+    const noTrigger = [{ ...list[3]!, trigger: '' }];
+    const h = groupFees(noTrigger, evaluateFees(noTrigger, { location: 'other_il' }, rs));
+    expect(h.nonOptional).toHaveLength(0);
+    expect(h.held[0]?.reason).toContain('when this fee applies');
+  });
+  it('keeps repair of tenant-caused damage out of every fee list, with a note to put it in the lease', () => {
+    expect(g.leaseTerms.map((f) => f.id)).toEqual(['dmg']);
+    expect(page).not.toContain('Damage repair');
+    expect(docToText(buildAddendum({ party, groups: g, utilities, rs }))).not.toContain('Damage repair |');
+    expect(firstPageIssues({ groups: g, utilities, options: opts }).join(' ')).toContain("Describe the tenant's liability for damage in the lease");
+  });
+  it('lists optional fees on the first page by default', () => {
+    expect(emptyFirstPageOptions().includeOptional).toBe(true);
+  });
+  it('the renewal notice does not repeat one-time charges or the deposit', () => {
+    const text = docToText(buildWordingPack({ groups: g, utilities, rs }));
+    const renewal = text.split('7. Renewal notice').pop() ?? '';
+    expect(renewal).toContain('Pet fee $35 (per month)');
+    expect(renewal).toContain('Late fee $50 (each time it applies (rent still unpaid after the 5th))');
+    expect(renewal).not.toContain('Move-in fee');
+    expect(renewal).not.toContain('Key fob');
+    expect(renewal).not.toContain('$1,850');
+    expect(renewal).toContain('lawful basis of its own');
+  });
+  it('the background-check notice says section 30 can still bar a fee of $50 or less', () => {
+    expect(docToText(buildWordingPack({ groups: g, utilities, rs }))).toContain('765 ILCS 705/30 can still bar it');
+  });
+  it('the addendum shows the deposit apart from the fees', () => {
+    const text = docToText(buildAddendum({ party, groups: g, utilities, rs }));
+    expect(text).toContain('Refundable security deposit: Security deposit $1,850. It is shown on its own line and is not included in any fee total.');
+    expect(text).not.toContain('Security deposit | $1,850');
   });
 });
 
@@ -186,7 +250,14 @@ describe('pack documents', () => {
     for (const r of rs.rules.filter((x) => x.kind === 'prohibited')) expect(text).toContain(r.title);
     expect(text).not.toContain('Lease renewal fee: $100');
     expect(text).toContain('Garage parking | $150 | per month');
-    expect(text).toContain('not legal advice');
+    // The signed copy keeps to the parties' terms; the guidance goes before download (attorney, 2026-11-21).
+    expect(text).not.toContain('not legal advice');
+    expect(text).not.toContain('starting point');
+    expect(text).toContain('FeeState fee addendum template · rules version');
+    const doc = buildAddendum({ party, groups, utilities, rs });
+    expect(doc.deliveryNote).toContain('not legal advice');
+    expect(doc.deliveryNote).toContain('Illinois attorney');
+    expect(text).toContain('It was paid before this lease was signed and is not charged again under it.');
   });
   it('wording pack fills in the fee list and the 14-day notice', () => {
     const text = docToText(buildWordingPack({ groups, utilities, rs }));
@@ -374,7 +445,7 @@ describe('documents follow the check (review 2026-11-19)', () => {
   });
 
   it('two $40 application charges: section 5 is left open, not stated', () => {
-    const apps = ['a', 'b'].map((id) => ({ ...emptyFee(id), name: `Charge ${id}`, amount: 40, frequency: 'one_time' as const, purpose: 'application', subPurpose: 'app_fee' }));
+    const apps = ['a', 'b'].map((id) => ({ ...emptyFee(id), name: `Charge ${id}`, amount: 40, frequency: 'one_time' as const, purpose: 'application', subPurpose: 'app_fee', reportPolicy: 'exempt' as const }));
     const { g, text } = allDocs(apps, { location: 'other_il' });
     expect(g.applicationFacts).toEqual({ kind: 'open', why: 'unresolved' });
     expect(text).not.toContain('was $80');
@@ -382,14 +453,14 @@ describe('documents follow the check (review 2026-11-19)', () => {
   });
 
   it('$80 charged for a $65 check: the addendum does not claim the exception', () => {
-    const app = { ...emptyFee('app'), name: 'Application fee', amount: 80, frequency: 'one_time' as const, purpose: 'application', subPurpose: 'app_fee', thirdPartyActualCost: 65, landlordPaidUpfront: true, billedWithin14DaysWithReceipt: true };
+    const app = { ...emptyFee('app'), name: 'Application fee', amount: 80, frequency: 'one_time' as const, purpose: 'application', subPurpose: 'app_fee', thirdPartyActualCost: 65, landlordPaidUpfront: true, billedWithin14DaysWithReceipt: true, reportPolicy: 'exempt' as const };
     const { g, text } = allDocs([app], { location: 'other_il' });
     expect(text).not.toContain('charge was for a third-party background check');
     expect(addendumIssues({ groups: g, utilities, rs }).join(' ')).toContain('Section 5');
   });
 
   it('the exception is stated only when the check reports it met and the bill matches the receipt', () => {
-    const app = { ...emptyFee('app'), name: 'Application fee', amount: 65, frequency: 'one_time' as const, purpose: 'application', subPurpose: 'app_fee', thirdPartyActualCost: 65, landlordPaidUpfront: true, billedWithin14DaysWithReceipt: true };
+    const app = { ...emptyFee('app'), name: 'Application fee', amount: 65, frequency: 'one_time' as const, purpose: 'application', subPurpose: 'app_fee', thirdPartyActualCost: 65, landlordPaidUpfront: true, billedWithin14DaysWithReceipt: true, reportPolicy: 'exempt' as const };
     const { g, text } = allDocs([app], { location: 'other_il' });
     expect(g.applicationFacts).toEqual({ kind: 'exception', total: 65 });
     expect(text).toContain('The $65 charge was for a third-party background check');
@@ -416,7 +487,7 @@ describe('documents follow the check (review 2026-11-19)', () => {
   });
 
   it('a list with only an application fee still shows open items', () => {
-    const only = [{ ...emptyFee('app'), name: 'Application fee', amount: 45, frequency: 'one_time' as const, purpose: 'application', subPurpose: 'app_fee' }];
+    const only = [{ ...emptyFee('app'), name: 'Application fee', amount: 45, frequency: 'one_time' as const, purpose: 'application', subPurpose: 'app_fee', reportPolicy: 'exempt' as const }];
     const g = groupFees(only, evaluateFees(only, { location: 'other_il' }, rs));
     expect(addendumIssues({ groups: g, utilities, rs }).join(' ')).toContain('Section 1 lists no non-optional fees');
   });

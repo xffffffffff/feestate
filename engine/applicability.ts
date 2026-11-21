@@ -70,7 +70,11 @@ export function assessApplicability(intake: Intake, rs: Ruleset): Applicability 
         `A new lease agreement entered into after ${eff}, including one entered into at renewal, is covered unless the §35(e) exemption applies. Section 35 does not separately address automatic continuation of an existing lease.`,
         'If a new agreement is entered into at renewal, its fee list has to meet the new rules.',
       ],
-      notes: ['You can run the check now to see what would have to change at the next renewal.'],
+      notes: [
+        'You can run the check now to see what would have to change at the next renewal.',
+        // Illinois attorney, 2026-11-21 (Q20): what counts as a new agreement is general lease law.
+        'Whether a new agreement is entered into depends on what the parties actually agree. A replacement lease or materially renegotiated terms point toward one; an automatic renewal or an option exercised under the old lease may carry the old agreement forward; an established month-to-month tenancy does not become a new agreement each month.',
+      ],
       ruleIds: [applicability.id],
       citations: [applicability.source],
     };
@@ -80,7 +84,7 @@ export function assessApplicability(intake: Intake, rs: Ruleset): Applicability 
   const notes: string[] = [];
   if (onEffectiveDate) {
     notes.push(
-      `§35(e) says “after the effective date” and does not expressly include ${eff}. Checking a lease entered into on that day as if the section applies is this tool’s cautious screening choice.`,
+      `§35(e) says “after the effective date” and does not expressly include ${eff}: read literally, coverage starts the next day, and no court or official interpretation has addressed ${eff} itself. Checking a lease entered into on that day as if the section applies is this tool’s cautious screening choice. Record the date the agreement was entered into; the move-in date alone does not decide coverage.`,
     );
   }
 

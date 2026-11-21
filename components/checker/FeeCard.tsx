@@ -11,9 +11,16 @@ import {
   type FeeInput,
   type FeeResult,
   type Frequency,
+  type ReportPolicy,
   type Ruleset,
 } from '@/engine';
 import { MoneyInput, StatusBadge, YesNo } from '@/components/ui/bits';
+
+const REPORT_POLICIES: { value: ReportPolicy; label: string }[] = [
+  { value: 'exempt', label: 'No — they are not charged it' },
+  { value: 'charged', label: 'Yes — every applicant pays it' },
+  { value: 'unsure', label: 'Not settled yet, or not sure whether a report qualifies' },
+];
 
 const FREQUENCIES: { value: Frequency; label: string }[] = [
   { value: 'one_time', label: 'One-time' },
@@ -58,7 +65,9 @@ export function FeeCard({
 
   const showAppEvidence =
     outcome?.type === 'application_fee_cap' && fee.amount !== null && fee.amount > cap;
+  const showReportQuestion = outcome?.type === 'application_fee_cap';
   const showDisclosure = outcome?.type === 'disclosure';
+  const showTrigger = showDisclosure && fee.optional !== true && fee.frequency === 'per_occurrence';
   const showMismatch =
     result.flags.includes('name_suggests_other_purpose') || fee.confirmedNotWhatNameSuggests;
 
@@ -184,6 +193,32 @@ export function FeeCard({
               </fieldset>
             ) : null}
 
+            {showReportQuestion ? (
+              <fieldset>
+                <legend className="legend">
+                  If an applicant gives you a reusable tenant screening report that meets 765 ILCS
+                  705/30, do they pay this fee?
+                </legend>
+                <div className="choices">
+                  {REPORT_POLICIES.map((o) => (
+                    <label className="choice" key={o.value}>
+                      <input
+                        type="radio"
+                        name={`${uid}-report`}
+                        checked={fee.reportPolicy === o.value}
+                        onChange={() => onChange({ reportPolicy: o.value })}
+                      />
+                      <span>{o.label}</span>
+                    </label>
+                  ))}
+                </div>
+                <p className="hint">
+                  Section 30 bars a fee to access such a report and an application screening fee for
+                  that applicant, whatever the amount.
+                </p>
+              </fieldset>
+            ) : null}
+
             {showAppEvidence ? (
               <>
                 <p className="hint">
@@ -237,6 +272,21 @@ export function FeeCard({
                       value={fee.inListing}
                       onChange={(inListing) => onChange({ inListing })}
                     />
+                    {showTrigger ? (
+                      <div className="field">
+                        <label htmlFor={`${uid}-trigger`}>When does it apply?</label>
+                        <input
+                          id={`${uid}-trigger`}
+                          type="text"
+                          autoComplete="off"
+                          maxLength={200}
+                          placeholder="e.g. rent still unpaid after the 5th of the month"
+                          value={fee.trigger}
+                          onChange={(e) => onChange({ trigger: e.target.value })}
+                        />
+                        <p className="hint">The event that triggers it. It is listed with the fee on the fee page.</p>
+                      </div>
+                    ) : null}
                   </>
                 ) : null}
               </>
@@ -260,6 +310,7 @@ export function FeeCard({
 
         <p className="mini-result">
           <strong>{result.headline}.</strong> {result.status === 'unknown' ? result.explanation : null}
+          {result.status === 'clear' ? 'Based on your answers; the provisions checked are listed in the report.' : null}
         </p>
         {onToggleCollapse && fee.purpose ? (
           <div className="btn-row">

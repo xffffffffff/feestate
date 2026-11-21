@@ -102,7 +102,7 @@ export function FirstPageGenerator({ slug, policy }: { slug: string; policy: Fir
   // Nothing of the visitor's own to show yet: preview an example instead of an empty page.
   const confirmedNone = groups.nonOptional.length === 0 && groups.held.length === 0 && options.noNonOptionalFees;
   const showExample =
-    loaded && groups.nonOptional.length === 0 && groups.optional.length === 0 && groups.held.length === 0 && !confirmedNone;
+    loaded && groups.nonOptional.length === 0 && groups.deposits.length === 0 && groups.optional.length === 0 && groups.held.length === 0 && !confirmedNone;
   // Ways to bring an overlong page back onto one sheet, offered next to the warning.
   const fixes = [
     ...(options.includeOptional && groups.optional.length ? [{ label: 'Leave out the optional fees', run: () => setOptions({ includeOptional: false }) }] : []),
@@ -149,8 +149,8 @@ export function FirstPageGenerator({ slug, policy }: { slug: string; policy: Fir
                 onChange={(e) => setOptions({ noNonOptionalFees: e.target.checked })}
               />
               <span>
-                <strong>This lease has no non-optional fees.</strong> Tick this only if, apart from rent, the tenant has to
-                pay nothing to rent the unit. The page will then say that there are none.
+                <strong>This lease has no non-optional fees.</strong> Tick this only if, apart from rent and a refundable
+                security deposit, the tenant has to pay nothing to rent the unit. The page will then say that there are none.
               </span>
             </label>
           </>
@@ -226,6 +226,10 @@ export function FirstPageGenerator({ slug, policy }: { slug: string; policy: Fir
               <span>
                 Also list optional fees, in a separate labelled section
                 {groups.optional.length ? ` (${groups.optional.length})` : ' (none in your list)'}
+                <span className="hint" style={{ display: 'block' }}>
+                  Recommended. Section 35(b) says a tenant is not liable for “a fee” left off the first page, so whether an
+                  optional fee left off can be collected is not assured.
+                </span>
               </span>
             </label>
             <label className="choice">

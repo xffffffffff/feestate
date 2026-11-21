@@ -56,11 +56,30 @@
       },
       {
         "id": "pest_tenant",
-        "label": "Pest treatment — the tenant contributed to the infestation",
+        "label": "Pest treatment — you can show the tenant contributed to the infestation",
         "outcome": {
           "type": "disclosure",
           "relatedRule": "il-705-35-c-10",
-          "note": "The prohibition in (c)(10) applies where the tenant in no way contributed to the infestation. Be ready to show how the tenant contributed to this one; if you cannot, treat the fee as prohibited."
+          "note": "The prohibition in (c)(10) applies where the tenant in no way contributed to the infestation. Keep the evidence of how this tenant contributed, and check that the amount reflects the treatment. Local rules may also put extermination duties on the owner.",
+          "localNotes": {
+            "chicago": {
+              "label": "Chicago pest-control duties",
+              "text": "Chicago: for bed bugs, § 7-28-830 requires the landlord to provide pest control services by a pest management professional, within 10 days after an infestation is found or reasonably suspected or after the tenant's written notice. It does not address charging the tenant. For other insects and rodents, § 14X-3-308 divides the duty to eliminate them between owner and occupant. Check both before you charge.",
+              "source": "Chicago Municipal Code § 7-28-830, § 14X-3-308"
+            }
+          }
+        }
+      },
+      {
+        "id": "pest_unsure",
+        "label": "Pest treatment — not yet known whether the tenant contributed",
+        "outcome": {
+          "type": "unknown",
+          "reason": "(c)(10) prohibits a pest treatment fee where the tenant in no way contributed to the infestation. Until you have established that this tenant contributed, the fee cannot be checked.",
+          "actions": [
+            "Hold this charge until you have verified whether the tenant contributed to the infestation.",
+            "If the tenant in no way contributed, do not charge it: (c)(10) prohibits it."
+          ]
         }
       },
       {
@@ -70,11 +89,11 @@
       },
       {
         "id": "tenant_damage",
-        "label": "Repair of damage the tenant caused (beyond routine upkeep)",
+        "label": "Repair of damage the tenant caused (beyond ordinary wear), charged at the actual cost",
         "outcome": {
-          "type": "disclosure",
-          "relatedRule": "il-705-35-c-9",
-          "note": "Charges for tenant-caused damage are not among the fees listed in (c)(2)–(11) as we read them, but routine maintenance and upkeep is ((c)(9)). If any part of this charge pays for ordinary upkeep, that part is prohibited."
+          "type": "lease_term",
+          "relatedRules": ["il-705-35-c-9", "il-705-35-c-7"],
+          "note": "A claim for repairing damage the tenant caused depends on what caused the damage and what the repair actually cost, so it is not a set amount to list with the fees. Section 35 does not expressly classify such claims. Describe the tenant's liability for damage in the lease, and charge only documented costs for damage beyond ordinary wear and tear."
         }
       },
       {
@@ -141,7 +160,7 @@
         "label": "General administration or processing — no single specific service",
         "outcome": {
           "type": "unknown",
-          "reason": "A general administrative or processing charge cannot be classified by its name. Under (e), what matters is what the fee actually covers. If it pays for anything on the prohibited list — renewals, routine upkeep, handling tenant contact — that part is prohibited. Break the charge down into what it pays for and check each part."
+          "reason": "A general administrative or processing charge cannot be classified by its name. Under (e), what matters is what the fee actually covers. If it pays for anything on the prohibited list — renewals, routine upkeep, handling tenant contact — that part is prohibited. Break the charge down into what it pays for and check each part. If a part cannot be reliably separated, hold the whole charge until it can."
         }
       },
       {
@@ -179,12 +198,12 @@
     "options": [
       {
         "id": "deposit",
-        "label": "Security deposit",
+        "label": "Refundable security deposit",
         "outcome": {
           "type": "disclosure",
           "relatedRule": "il-not-prohibited-disclose",
           "localSensitive": true,
-          "note": "This law sets no statewide cap on security deposits and does not prohibit charging a deposit together with a move-in fee. Those limits appeared in earlier drafts and were removed. Deposit rules in local ordinances and in other Illinois statutes still apply."
+          "note": "Section 35 sets no cap on security deposits and does not prohibit charging a deposit together with a move-in fee. Those limits appeared in earlier drafts and were removed. Other laws can cap deposits: suburban Cook County's ordinance at 1.5 months' rent, and the Mobile Home Landlord and Tenant Rights Act at one month's rent for a lease in a mobile home park it covers (765 ILCS 745/12(b)). A payment that is not refundable is a fee, whatever it is called: enter it as one. On the fee page, a refundable deposit is shown on its own line, outside the fee totals."
         }
       },
       {

@@ -25,14 +25,14 @@ export const lawPage: ContentPage = {
   h1: 'Illinois HB 3564: what the 2027 rental fee law requires of landlords',
   lede: 'HB 3564 adds a new Section 35 to the Landlord and Tenant Act. It applies to residential lease agreements entered into after the January 1, 2027 effective date. Here is what it requires, who it covers, and what it leaves alone.',
   short: 'HB 3564 explained',
-  updated: UPDATED,
+  updated: '2026-11-21',
   Body: () => (
     <>
       <h2 id="summary">The short version</h2>
       <ul>
         <li>
           <strong>State every non-optional fee on the first page of the lease.</strong> A tenant
-          is not liable for a non-optional fee that is not stated there. <Cite>§35(b)</Cite>
+          is not liable for a fee that is not stated there. <Cite>§35(b)</Cite>
         </li>
         <li>
           <strong>Disclose non-optional fees in the listing</strong>, or on a page the listing links
@@ -111,11 +111,37 @@ export const lawPage: ContentPage = {
         applies, so for most landlords the practical deadline is the next renewal. Section 35 does
         not separately address automatic continuation of an existing lease. <Cite>§35(e)</Cite>
       </p>
+      <p>Whether a new agreement was entered into is a question of general Illinois lease law:</p>
+      <ul>
+        <li>
+          A replacement lease signed at renewal, or a lease with materially renegotiated terms,
+          points toward a new agreement, and so toward coverage.
+        </li>
+        <li>
+          An automatic renewal, or a renewal option exercised under the old lease, may carry the
+          old agreement forward.
+        </li>
+        <li>
+          If the tenant stays after the lease ends and you accept monthly rent, a month-to-month
+          tenancy generally arises. An established month-to-month tenancy does not become a new
+          agreement each month.
+        </li>
+        <li>
+          A clerical amendment is not a replacement lease. The ban on renewal fees in (c)(3) does
+          not itself decide whether a new lease was entered into.
+        </li>
+      </ul>
+      <p>
+        Read the original lease and check what the parties actually agreed when it ended. Record
+        the date each agreement was entered into: the move-in date alone does not decide coverage.
+      </p>
       <div className="panel">
         <strong>A lease signed on January 1, 2027 itself</strong>
         The statute says “entered into after the effective date”. Some guides, including Legal Aid
-        materials, describe it as “on or after”. For screening, this tool flags agreements entered
-        into on January 1, 2027 as potentially covered; §35(e) does not expressly include that day.
+        materials, describe it as “on or after”. Read literally, coverage starts with agreements
+        entered into on January 2; no court or official interpretation has addressed January 1
+        itself. Using the disclosure format on January 1 is the cautious course, and this tool flags
+        agreements entered into that day as potentially covered.
       </div>
 
       <h2 id="exempt">Who is exempt</h2>
@@ -164,9 +190,13 @@ export const lawPage: ContentPage = {
       <p>
         Security deposits, move-in fees and late fees are not on the prohibited list. This section
         sets no cap on any of them and does not stop a landlord from charging a deposit and a
-        move-in fee together. Earlier drafts did; those provisions were removed. When these charges
-        are non-optional they still have to be disclosed under (b). That is a statement about this
-        section only: other Illinois statutes and local ordinances still apply.
+        move-in fee together. Earlier drafts did; those provisions were removed. Non-optional
+        move-in and late fees still have to be disclosed under (b). Section 35 does not expressly
+        say whether a refundable deposit is a fee: show it on its own line, outside the fee totals.
+        That is a statement about this section only: other Illinois statutes and local ordinances
+        still apply. Suburban Cook County caps deposits at 1.5 months’ rent, for example, and the
+        Mobile Home Landlord and Tenant Rights Act at one month’s rent in a park it covers (765
+        ILCS 745/12(b)).
       </p>
 
       <h2 id="local">Local ordinances</h2>
@@ -306,7 +336,7 @@ export const applicationPage: ContentPage = {
   h1: 'The $50 rental application fee cap in Illinois',
   lede: 'For Illinois residential leases entered into after January 1, 2027, an application fee, including any background check, may not be more than $50. There is one exception, and it comes with a 14-day deadline. A separate section already limits screening fees when an applicant provides a qualifying reusable report.',
   short: '$50 application fee cap',
-  updated: UPDATED,
+  updated: '2026-11-21',
   Body: () => (
     <>
       <h2 id="rule">The rule</h2>
@@ -348,8 +378,14 @@ export const applicationPage: ContentPage = {
       <p>
         The section also says what the report has to contain, so read it before relying on a
         report. Neither that section nor §35 says how the two fit together. Our
-        reading: when §30 applies, the $50 cap does not make those two fees chargeable. The fee
-        checker does not check whether a report qualifies.
+        reading: when §30 applies, the $50 cap does not make those two fees chargeable.
+      </p>
+      <p>
+        Keep three cases apart: an applicant who provides a qualifying report (no screening fee), an
+        applicant who provides no report, and an applicant whose report you have not yet checked
+        (hold the fee until you have). The fee checker asks how you treat applicants who provide a
+        report, and gives no favourable result until you answer. It does not check whether a
+        particular report qualifies.
       </p>
 
       <h2 id="exception">The exception for third-party background checks</h2>
@@ -374,7 +410,9 @@ export const applicationPage: ContentPage = {
       <ol className="flow">
         <li>
           <strong>Is the total application charge $50 or less?</strong>
-          Then the cap is met. Make sure there is no add-on charge on top of it (see below).
+          Then the cap is met. Make sure there is no add-on charge on top of it (see below), and
+          that the applicant has not provided a qualifying reusable report (see above): §30 can bar
+          the fee whatever its amount.
         </li>
         <li>
           <strong>If it is more than $50, is the extra amount a third-party background check that
@@ -389,8 +427,9 @@ export const applicationPage: ContentPage = {
         </li>
         <li>
           <strong>Bill the applicant within 14 days of the service, with the provider’s receipt.</strong>
-          Keep a dated copy of what you sent. The statute does not say in so many words that the
-          bill may not exceed the receipt, but billing the receipt amount is the cautious course.
+          Keep a dated copy of what you sent. Bill no more than the receipt shows: if you bill $80
+          with a $65 receipt, the extra $15 has no support, and the $65 itself can be charged only
+          with all three conditions met.
         </li>
         <li>
           <strong>Missed the 14 days?</strong>

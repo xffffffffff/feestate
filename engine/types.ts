@@ -71,9 +71,18 @@ export interface FeeInput {
   thirdPartyActualCost: number | null;
   landlordPaidUpfront: Tri;
   billedWithin14DaysWithReceipt: Tri;
+  /**
+   * Applicants who provide a reusable screening report under 765 ILCS 705/30: exempt = not charged
+   * this fee; charged = charged it anyway; unsure = whether a report qualifies is not settled.
+   */
+  reportPolicy: ReportPolicy | null;
+  /** For a fee charged each time it applies: the event that triggers it, in the landlord's words. */
+  trigger: string;
   /** User confirmed the fee does not cover what its name suggests. */
   confirmedNotWhatNameSuggests: boolean;
 }
+
+export type ReportPolicy = 'exempt' | 'charged' | 'unsure';
 
 export interface EvalContext {
   location: Location | null;
@@ -111,6 +120,11 @@ export interface FeeResult {
   disclosureText: string | null;
   flags: ResultFlag[];
   ruleVersion: string;
+  /**
+   * Shown beside a favourable (clear) result: what the result rests on, the rules date and the local
+   * coverage (Illinois attorney, 2026-11-21). Absent for every other status.
+   */
+  qualifier?: string;
 }
 
 export type ResultFlag =
@@ -122,7 +136,13 @@ export type ResultFlag =
   | 'amount_missing'
   | 'frequency_missing'
   /** Within a limit on its own, but over it together with other charges of the same group. */
-  | 'group_total_over';
+  | 'group_total_over'
+  /** Not a fee for the schedule: described in the lease instead (repair of tenant-caused damage at actual cost). */
+  | 'lease_term_only'
+  /** Application fee: whether applicants with a reusable screening report (§30) are charged is not answered. */
+  | 'report_policy_missing'
+  /** Charged each time it applies, but the event that triggers it is not given. */
+  | 'trigger_missing';
 
 /** boundary: entered into on the effective date itself; checked as if covered, but not stated as covered. */
 export type ApplicabilityOutcome = 'exempt' | 'not_yet_covered' | 'covered' | 'boundary' | 'unsure';
@@ -188,8 +208,21 @@ export interface Rule {
 export type Outcome =
   | { type: 'prohibited'; rule: string }
   | { type: 'application_fee_cap'; rule: string }
-  | { type: 'disclosure'; relatedRule?: string; note?: string; localSensitive?: boolean }
-  | { type: 'unknown'; reason: string };
+  | {
+      type: 'disclosure';
+      relatedRule?: string;
+      note?: string;
+      localSensitive?: boolean;
+      /**
+       * A local rule outside the ordinance layers that bears on this charge (e.g. Chicago's pest-control
+       * duties for a pest treatment fee). Only ever turns a pass into "confirm this".
+       */
+      localNotes?: Partial<Record<Location, { label: string; text: string; source: string }>>;
+    }
+  /** `actions` replaces the generic "work out what it pays for" steps when the purpose is known. */
+  | { type: 'unknown'; reason: string; actions?: string[] }
+  /** Not a fee for the first page or the listing: a liability the lease describes (actual, documented cost). */
+  | { type: 'lease_term'; relatedRules?: string[]; note: string };
 
 export interface PurposeOption {
   id: string;
@@ -277,6 +310,8 @@ export function emptyFee(id: string): FeeInput {
     thirdPartyActualCost: null,
     landlordPaidUpfront: null,
     billedWithin14DaysWithReceipt: null,
+    reportPolicy: null,
+    trigger: '',
     confirmedNotWhatNameSuggests: false,
   };
 }

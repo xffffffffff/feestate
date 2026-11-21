@@ -295,6 +295,8 @@ export function parseProject(text: string, state: string, newId: () => string): 
         thirdPartyActualCost: num(f.thirdPartyActualCost),
         landlordPaidUpfront: tri(f.landlordPaidUpfront),
         billedWithin14DaysWithReceipt: tri(f.billedWithin14DaysWithReceipt),
+        reportPolicy: oneOf(f.reportPolicy, ['exempt', 'charged', 'unsure'] as const),
+        trigger: str(f.trigger, 200),
         confirmedNotWhatNameSuggests: f.confirmedNotWhatNameSuggests === true,
       };
     });

@@ -1,4 +1,4 @@
-import { frequencyLabel, longDate, money, STATUS_LABEL } from './format';
+import { longDate, money, STATUS_LABEL, whenCharged } from './format';
 import type { Applicability, FeeInput, FeeResult, Intake, Ruleset, Status } from './types';
 import { STATUS_ORDER } from './types';
 
@@ -81,9 +81,10 @@ export function buildReportText(args: {
   ordered.forEach((r, i) => {
     const fee = byId.get(r.feeId);
     const name = fee?.name.trim() || 'Unnamed fee';
-    const amount = fee ? `${money(fee.amount)}, ${frequencyLabel(fee.frequency)}` : '';
+    const amount = fee ? `${money(fee.amount)}, ${whenCharged(fee)}` : '';
     lines.push(`${i + 1}. ${name} (${amount})`);
     lines.push(`   Status: ${STATUS_LABEL[r.status]} — ${r.headline}`);
+    if (r.qualifier) lines.push(`   ${r.qualifier}`);
     lines.push(`   Why: ${r.explanation}`);
     if (r.citations.length) lines.push(`   Basis: ${r.citations.join('; ')}`);
     r.actions.forEach((a) => lines.push(`   To do: ${a}`));

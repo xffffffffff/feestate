@@ -36,8 +36,11 @@ export const itemPages: ContentPage[] = IL_ITEMS.map((item) => {
     h1: item.h1,
     lede: `${rule.summary} This applies to Illinois residential leases entered into after January 1, 2027; units in owner-occupied premises with six or fewer units are exempt.`,
     short: Name,
-    // FAQ answers rewritten to stand on their own (40–80 words) on 2026-11-20.
-    updated: '2026-11-20',
+    // FAQ answers rewritten to stand on their own (40–80 words) on 2026-11-20; "Our reading" lines on
+    // six pages brought into line with the Illinois attorney's answers on 2026-11-21.
+    updated: ['il-705-35-c-4', 'il-705-35-c-5', 'il-705-35-c-7', 'il-705-35-c-9', 'il-705-35-c-10', 'il-705-35-c-11'].includes(item.ruleId)
+      ? '2026-11-21'
+      : '2026-11-20',
     faqs: detail?.faq,
     Body: () => (
       <>
@@ -327,6 +330,7 @@ const CHECKLIST: { title: string; items: string[] }[] = [
       'List every fee in your lease, application and listing, with what each one pays for.',
       'Check whether the property is exempt: owner-occupied and six or fewer units, both.',
       'Note which leases renew in 2027: a new agreement signed at renewal is covered.',
+      'Record the date each lease is entered into: the move-in date alone does not decide coverage.',
     ],
   },
   {
@@ -346,24 +350,28 @@ const CHECKLIST: { title: string; items: string[] }[] = [
     items: [
       'Total charge to apply, background check included, is $50 or less — or the third-party exception applies.',
       'If an applicant provides a reusable screening report that meets 765 ILCS 705/30, you do not charge a fee to access it or an application screening fee.',
-      'If you rely on the exception: you pay the provider first, and bill the applicant within 14 days of the service with the provider’s receipt.',
+      'If you rely on the exception, all three conditions hold: the check actually cost more than $50, you pay the provider first, and you bill the applicant within 14 days of the service with the provider’s receipt, for no more than the receipt shows.',
       'You do not treat an unpaid third-party background check fee as a ground for eviction in the first year of the lease.',
     ],
   },
   {
     title: 'Disclose what is left',
     items: [
-      'Every non-optional fee is stated on the first page of the lease, one-time and recurring.',
+      'Every non-optional fee is stated on the first page of the lease, one-time and recurring. Optional fees the tenant chose are listed separately.',
+      'A fee charged only when something happens, such as a late fee, is listed with what triggers it and its amount or formula, outside any total.',
+      'A refundable security deposit is shown on its own line, outside the fee totals.',
+      'An application fee already paid is shown as paid, not as due at signing.',
       'The Summary of Rights for Safer Homes is the first page of the lease, signed by each tenant at the bottom of each page, and the fee page follows it. Whether that fee page counts as “the first page” under §35(b) is not yet confirmed.',
       'Every non-optional fee is in the listing, or on a page the listing links to, from the day the unit is listed.',
       'The lease disclosure or the listing says whether rent includes utilities.',
       'Syndicated copies of the listing still show the fees.',
+      'At renewal, one-time move-in charges are not charged again without a lawful basis of their own.',
     ],
   },
   {
     title: 'Local rules',
     items: [
-      'Chicago: late fee within the RLTO formula; deposit held and returned as the RLTO requires.',
+      'Chicago: all late charges on one month’s rent within the RLTO formula (at $1,500 rent, $60: a $75 late fee is $15 over); deposit held and returned as the RLTO requires.',
       'Suburban Cook County: late fee within the RTLO formula; deposit not more than 1.5 months’ rent; itemized list for any move-in fee.',
       'Elsewhere: check whether your municipality has its own ordinance.',
     ],
@@ -374,6 +382,7 @@ const CHECKLIST: { title: string; items: string[] }[] = [
       'The fee list you checked, with the date and the result for each fee.',
       'Provider receipts and dated applicant bills for any background check over $50.',
       'A copy of each listing as published.',
+      'The signed lease, and dated bills for the fees you charge. Section 35 sets no general retention period for these records.',
     ],
   },
 ];
@@ -437,7 +446,7 @@ export const tenantsPage: ContentPage = {
   h1: 'For tenants: fees you may not owe under the 2027 Illinois law',
   lede: 'This site is written for landlords, but the law it explains gives tenants specific protections. Here is what it says, in plain terms, and what it does not cover.',
   short: 'For tenants',
-  updated: REVISED,
+  updated: '2026-11-21',
   Body: () => (
     <>
       <h2 id="applies">First: does it apply to your lease?</h2>
@@ -454,8 +463,10 @@ export const tenantsPage: ContentPage = {
 
       <h2 id="first-page">A fee that is not on the first page of the lease</h2>
       <p>
-        Every non-optional fee has to be stated on the first page of the lease. If one is not, the
-        tenant is not liable to pay it. <Cite>§35(b)</Cite>
+        Every non-optional fee has to be stated on the first page of the lease. If a fee is not
+        stated there, the tenant is not liable to pay it. <Cite>§35(b)</Cite> Section 35 does not
+        say that a disclosure given later fixes this, and a later signature cannot make a
+        prohibited fee lawful.
       </p>
 
       <h2 id="prohibited">Fees a landlord may not charge</h2>
@@ -485,16 +496,19 @@ export const tenantsPage: ContentPage = {
 
       <h2 id="not-covered">What this law does not do</h2>
       <p>
-        It does not cap late fees, security deposits or move-in fees statewide, and it does not ban
-        them. Local ordinances may: see <Link href="/il/chicago-rlto/">Chicago</Link> and{' '}
-        <Link href="/il/cook-county-rtlo/">suburban Cook County</Link>.
+        It does not cap late fees, security deposits or move-in fees, and it does not ban them.
+        Other laws may: local ordinances such as <Link href="/il/chicago-rlto/">Chicago</Link>’s and{' '}
+        <Link href="/il/cook-county-rtlo/">suburban Cook County</Link>’s, and, for a deposit in a
+        mobile home park it covers, the Mobile Home Landlord and Tenant Rights Act (one month’s
+        rent, 765 ILCS 745/12(b)).
       </p>
 
       <h2 id="remedy">If you think a fee breaks the rule</h2>
       <p>
         The statute lets a person bring a civil action; a court can award injunctive relief, monetary
-        relief, attorney’s fees and costs. <Cite>§35(f)</Cite> Whether to do that, and how, depends on
-        your situation. This site does not give legal advice or take cases. Illinois Legal Aid Online
+        relief, attorney’s fees and costs. <Cite>§35(f)</Cite> Section 35 sets no deadline for a
+        landlord to refund a fee. Keep the listing as it was published, the signed lease, and dated
+        bills and receipts. Whether to go to court, and how, depends on your situation. This site does not give legal advice or take cases. Illinois Legal Aid Online
         (illinoislegalaid.org) has free information for renters and can point you to legal help.
       </p>
 
@@ -519,7 +533,7 @@ export const packPage: ContentPage = {
   h1: 'Landlord Pack: your fee documents, in Word',
   lede: 'The fee checker and the first-page generator are free. The pack turns the same fee list into editable Word documents you can drop into your lease and listings.',
   short: 'Landlord Pack (templates)',
-  updated: '2026-11-20',
+  updated: '2026-11-21',
   printToolOnly: true,
   Lead: () => <BuyBoxUntilUnlocked product="pack" includes={PACK_INCLUDES} />,
   Tool: () => <PackTool slug="il" />,

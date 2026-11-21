@@ -1,4 +1,4 @@
-import { frequencyLabel, longDate, money } from './format';
+import { longDate, money, whenCharged } from './format';
 import type { ApplicabilityOutcome, FeeInput, FeeResult, Ruleset } from './types';
 
 // A small block model shared by the on-screen preview, the print view and the Word export.
@@ -68,8 +68,12 @@ export interface FirstPageOptions {
 export function emptyParty(): PartyInfo {
   return { landlord: '', tenants: '', address: '', unit: '', leaseStart: '', leaseEnd: '', monthlyRent: null };
 }
+/**
+ * Optional fees are listed by default: §35(b)'s second sentence says "a fee", so whether an optional
+ * fee left off the first page can be collected is not assured (Illinois attorney, 2026-11-21).
+ */
 export function emptyFirstPageOptions(): FirstPageOptions {
-  return { pageOrder: 'undecided', includeOptional: false, includeAck: true, noNonOptionalFees: false };
+  return { pageOrder: 'undecided', includeOptional: true, includeAck: true, noNonOptionalFees: false };
 }
 
 /**
@@ -100,6 +104,13 @@ export type ApplicationFacts =
 export interface FeeGroups {
   /** Non-optional, settled by the check (amount, frequency, optional = no): these go on the first page. */
   nonOptional: FeeInput[];
+  /**
+   * Refundable security deposits, settled like a non-optional fee: on a line of their own, never in a
+   * fee total (Illinois attorney, 2026-11-21: classify a payment by how it operates).
+   */
+  deposits: FeeInput[];
+  /** Not a fee for any list: repair of tenant-caused damage at actual cost, described in the lease instead. */
+  leaseTerms: FeeInput[];
   /** Optional = yes, with amount and frequency. */
   optional: FeeInput[];
   /** Marked prohibited by the check: never disclosed, never charged, in no document. */
@@ -119,7 +130,7 @@ export interface FeeGroups {
  */
 export function groupFees(fees: FeeInput[], results: FeeResult[]): FeeGroups {
   const byId = new Map(results.map((r) => [r.feeId, r]));
-  const g: FeeGroups = { nonOptional: [], optional: [], prohibited: [], held: [], application: [], applicationFacts: { kind: 'none' } };
+  const g: FeeGroups = { nonOptional: [], deposits: [], leaseTerms: [], optional: [], prohibited: [], held: [], application: [], applicationFacts: { kind: 'none' } };
   for (const fee of fees) {
     if (!fee.name.trim()) continue;
     const r = byId.get(fee.id);
@@ -135,6 +146,10 @@ export function groupFees(fees: FeeInput[], results: FeeResult[]): FeeGroups {
       g.application.push(fee);
       continue;
     }
+    if (r.flags.includes('lease_term_only')) {
+      g.leaseTerms.push(fee);
+      continue;
+    }
     if (r.status === 'unknown' || r.status === 'conditional') {
       g.held.push({ fee, reason: r.headline });
       continue;
@@ -142,11 +157,15 @@ export function groupFees(fees: FeeInput[], results: FeeResult[]): FeeGroups {
     const missing = [fee.amount === null ? 'amount' : '', fee.frequency === null ? 'how often it is charged' : ''].filter(Boolean);
     if (missing.length) g.held.push({ fee, reason: `${missing.join(' and ')} missing` });
     else if (fee.optional === true) g.optional.push(fee);
-    else if (fee.optional === false) g.nonOptional.push(fee);
+    else if (fee.optional === false) (isDeposit(fee) ? g.deposits : g.nonOptional).push(fee);
     else g.held.push({ fee, reason: 'not yet said whether the tenant can decline it (optional)' });
   }
   g.applicationFacts = applicationFactsFrom(g, byId);
   return g;
+}
+
+export function isDeposit(fee: FeeInput): boolean {
+  return fee.purpose === 'deposit_movein_late' && fee.subPurpose === 'deposit';
 }
 
 function applicationFactsFrom(g: FeeGroups, byId: Map<string, FeeResult>): ApplicationFacts {
@@ -180,8 +199,13 @@ function sum(fees: FeeInput[]): number {
   return fees.reduce((n, f) => n + (f.amount ?? 0), 0);
 }
 function feeRows(fees: FeeInput[]): string[][] {
-  return fees.map((f) => [f.name.trim(), money(f.amount), frequencyLabel(f.frequency)]);
+  return fees.map((f) => [f.name.trim(), money(f.amount), whenCharged(f)]);
 }
+/** For a fee charged only when something happens: the trigger itself. */
+function triggerRows(fees: FeeInput[]): string[][] {
+  return fees.map((f) => [f.name.trim(), money(f.amount), (f.trigger ?? '').trim() || '[State when it applies]']);
+}
+const DEPOSIT_TERMS = 'Refundable, less deductions the lease and applicable law allow';
 function premises(p: PartyInfo): string {
   const parts = [p.address.trim(), p.unit.trim() ? `Unit ${p.unit.trim()}` : ''].filter(Boolean);
   return parts.join(', ');
@@ -213,6 +237,11 @@ export function feeListIssues(args: { groups: FeeGroups; utilities: UtilitiesInf
       'Before you hand over the lease, list each fee above that you will still charge as non-optional, or stop charging it. Under §35(b), a tenant is not liable for a non-optional fee left off the first page of a covered lease.',
     );
   }
+  for (const f of groups.leaseTerms) {
+    issues.push(
+      `Not on the fee list — ${f.name.trim()}: repair of damage the tenant caused is charged at the actual, documented cost. Describe the tenant's liability for damage in the lease itself.`,
+    );
+  }
   if (utilitiesSentence(utilities) === null) issues.push('No statement yet on whether rent includes utilities.');
   if (utilities.mode === 'some' && (!utilities.included.trim() || !utilities.tenantPays.trim())) {
     issues.push('List which utilities are included and which the tenant pays.');
@@ -232,6 +261,14 @@ export function firstPageIssues(args: {
     issues.push('No non-optional fees are listed. If the lease has none, confirm that on the first-page generator; otherwise add them in the fee checker.');
   }
   issues.push(...feeListIssues({ groups, utilities }));
+  const app = groups.applicationFacts;
+  if (app.kind === 'open' && app.why !== 'prohibited') {
+    issues.push(
+      app.why === 'several'
+        ? 'Application fee line: your list has more than one application charge. State what this tenant paid before signing.'
+        : 'Application fee line: the fee check has not cleared the application fee in your list. Settle it there first.',
+    );
+  }
   if (options.pageOrder === 'undecided') {
     issues.push('Page order not chosen: decide how this page sits with the Summary of Rights for Safer Homes.');
   }
@@ -305,6 +342,7 @@ export function buildFirstPage(args: {
   if (known(oneTime)) summary.push(['One-time fees, total', money(sum(oneTime))]);
   if (known(monthly)) summary.push(['Recurring fees, per month', money(sum(monthly))]);
   if (perUse.length) summary.push(['Charged only when they apply', `${perUse.length} ${perUse.length === 1 ? 'fee' : 'fees'}`]);
+  if (groups.deposits.length) summary.push(['Refundable security deposit', money(sum(groups.deposits))]);
   if (summary.length) blocks.push({ t: 'summary', items: summary });
 
   if (groups.nonOptional.length === 0) {
@@ -331,8 +369,25 @@ export function buildFirstPage(args: {
     });
   }
   if (perUse.length) {
+    // Each with its trigger and amount, and outside every total (Illinois attorney, 2026-11-21).
     blocks.push({ t: 'h', text: 'Non-optional fees charged only when they apply' });
-    blocks.push({ t: 'table', head, align, rows: feeRows(perUse) });
+    blocks.push({ t: 'table', head: ['Fee', 'Amount', 'When it applies'], align, rows: triggerRows(perUse) });
+    blocks.push({ t: 'p', small: true, text: 'Charged only if the stated event happens. Not included in any total above.' });
+  }
+
+  if (groups.deposits.length) {
+    blocks.push({ t: 'h', text: 'Refundable security deposit' });
+    blocks.push({
+      t: 'table', head: ['Deposit', 'Amount', 'Terms'], align,
+      rows: groups.deposits.map((f) => [f.name.trim(), money(f.amount), DEPOSIT_TERMS]),
+    });
+    blocks.push({ t: 'p', small: true, text: 'Shown on its own line. Not included in any fee total.' });
+  }
+
+  const paid = paidBeforeSigning(groups.applicationFacts);
+  if (paid) {
+    blocks.push({ t: 'h', text: 'Paid before signing' });
+    blocks.push({ t: 'p', text: paid });
   }
 
   blocks.push({
@@ -364,14 +419,31 @@ export function buildFirstPage(args: {
   };
 }
 
+/**
+ * The application fee on the fee page: listed as already paid, outside the amount due at signing
+ * (Illinois attorney, 2026-11-21). Null when there is none, or it was left out as not allowed.
+ */
+export function paidBeforeSigning(facts: ApplicationFacts): string | null {
+  switch (facts.kind) {
+    case 'within':
+      return `Application fee previously paid: ${money(facts.total)}. Balance due: $0.`;
+    case 'exception':
+      return `Third-party background check, billed before signing with the provider's receipt: ${money(facts.total)}. Not part of the amount due at signing.`;
+    case 'open':
+      return facts.why === 'prohibited' ? null : 'Application fee previously paid: $[amount]. Balance due: $[amount].';
+    default:
+      return null;
+  }
+}
+
 export function applicationSentence(facts: ApplicationFacts, rs: Ruleset): string {
   const cap = rs.meta.applicationFeeCap;
   const days = rs.meta.billingWindowDays;
   switch (facts.kind) {
     case 'within':
-      return `The rental application fee, including background checks, was ${money(facts.total)}.`;
+      return `The rental application fee, including background checks, was ${money(facts.total)}. It was paid before this lease was signed and is not charged again under it.`;
     case 'exception':
-      return `The ${money(facts.total)} charge was for a third-party background check. Its actual cost exceeded $${cap}, the landlord paid it upfront, and the applicant was billed within ${days} days of the service with the provider's receipts.`;
+      return `The ${money(facts.total)} charge was for a third-party background check. Its actual cost exceeded $${cap}, the landlord paid it upfront, and the applicant was billed within ${days} days of the service with the provider's receipts. It is not charged again under this lease.`;
     default:
       return `[State the rental application fee charged. If it exceeded $${cap}, state whether it was for a third-party background check and how each condition in §35(c)(1)(A)–(C) was met.]`;
   }
@@ -444,6 +516,13 @@ export function buildAddendum(args: {
     // An empty list is never read as "no fees": the landlord has to say so.
     blocks.push({ t: 'p', text: '[List every non-optional fee here, or state that there are none.]' });
   }
+  if (groups.deposits.length) {
+    const list = groups.deposits.map((f) => `${f.name.trim()} ${money(f.amount)}`).join('; ');
+    blocks.push({
+      t: 'p',
+      text: `Refundable security deposit: ${list}. It is shown on its own line and is not included in any fee total. It is refundable, less deductions the lease and applicable law allow.`,
+    });
+  }
 
   blocks.push({ t: 'h', text: '2. Optional fees the tenant has chosen' });
   if (groups.optional.length) {
@@ -470,20 +549,33 @@ export function buildAddendum(args: {
   blocks.push({ t: 'p', text: applicationSentence(groups.applicationFacts, rs) });
 
   blocks.push({ t: 'sign', lines: ['Tenant', 'Tenant', 'Landlord or agent'] });
-  blocks.push({
-    t: 'footer',
-    text: `Template prepared with FeeState, rules version ${rs.meta.version}, checked against ${cite} on ${longDate(rs.meta.lastVerified)}. It is a starting point, not legal advice. Local ordinances may add requirements. Have an Illinois attorney review it before use.`,
-  });
+  // The signed copy keeps to the parties' terms: only an unobtrusive template name, version and date.
+  // Guidance for the landlord goes before download (Illinois attorney, 2026-11-21).
+  blocks.push({ t: 'footer', text: `FeeState fee addendum template · rules version ${rs.meta.version} · ${longDate(rs.meta.lastVerified)}` });
 
-  return { id: 'addendum', title: 'Fee Addendum to Residential Lease', filename: 'lease-fee-addendum', watermark: null, blocks };
+  return {
+    id: 'addendum',
+    title: 'Fee Addendum to Residential Lease',
+    filename: 'lease-fee-addendum',
+    watermark: null,
+    blocks,
+    deliveryNote: ADDENDUM_DELIVERY_NOTE,
+  };
 }
 
+/** For the landlord, before download or print: not on the page the tenant signs. */
+export const ADDENDUM_DELIVERY_NOTE =
+  'Before you use it: this addendum is filled in from your fee list and your answers. It is general information, not legal advice, and local ordinances may add requirements. Have an Illinois attorney review it before the tenant signs.';
+
 function groupsOptionalRows(fees: FeeInput[]): string[][] {
-  return fees.map((f) => [f.name.trim(), money(f.amount), frequencyLabel(f.frequency), '']);
+  return fees.map((f) => [f.name.trim(), money(f.amount), whenCharged(f), '']);
 }
 
 function feeLine(f: FeeInput): string {
-  return `${f.name.trim()} ${money(f.amount)} (${frequencyLabel(f.frequency)})`;
+  return `${f.name.trim()} ${money(f.amount)} (${whenCharged(f)})`;
+}
+function depositLine(fees: FeeInput[]): string {
+  return fees.length ? ` Refundable security deposit: ${fees.map((f) => money(f.amount)).join(' and ')}.` : '';
 }
 
 export function buildWordingPack(args: { groups: FeeGroups; utilities: UtilitiesInfo; rs: Ruleset; scope?: DocScope }): DocModel {
@@ -494,6 +586,11 @@ export function buildWordingPack(args: { groups: FeeGroups; utilities: Utilities
   const days = rs.meta.billingWindowDays;
   const fees = groups.nonOptional;
   const list = fees.length ? fees.map(feeLine).join('; ') : '[fee name] $[amount] ([one-time / per month])';
+  const deposit = depositLine(groups.deposits);
+  // At renewal: only what is charged again in the new term. One-time charges paid at move-in are not
+  // repeated without a lawful basis of their own (Illinois attorney, 2026-11-21).
+  const renewalFees = fees.filter((f) => f.frequency !== 'one_time');
+  const renewalList = renewalFees.length ? renewalFees.map(feeLine).join('; ') : fees.length ? 'none' : list;
   const util = utilitiesSentence(utilities) ?? 'Rent includes [utilities included]; tenant pays [utilities not included].';
 
   const blocks: Block[] = [
@@ -505,7 +602,7 @@ export function buildWordingPack(args: { groups: FeeGroups; utilities: Utilities
     },
 
     { t: 'h', text: '1. Listing — full fee block' },
-    { t: 'p', text: `Non-optional fees: ${list}. ${util}` },
+    { t: 'p', text: `Non-optional fees: ${list}.${deposit} ${util}` },
     { t: 'p', small: true, text: 'Place it with the rent, not at the bottom of the description. It has to be there from the time the unit is listed.' },
 
     { t: 'h', text: '2. Listing — short version with a link' },
@@ -524,7 +621,8 @@ export function buildWordingPack(args: { groups: FeeGroups; utilities: Utilities
 
     { t: 'h', text: '4. Lease — first-page fee section' },
     { t: 'p', bold: true, text: `NON-OPTIONAL FEES (${cite}(b))` },
-    { t: 'list', items: fees.length ? fees.map((f) => `${f.name.trim()}: ${money(f.amount)}, ${frequencyLabel(f.frequency)}.`) : ['[Fee name]: $[amount], [one-time / per month].'] },
+    { t: 'list', items: fees.length ? fees.map((f) => `${f.name.trim()}: ${money(f.amount)}, ${whenCharged(f)}.`) : ['[Fee name]: $[amount], [one-time / per month].'] },
+    ...(deposit ? [{ t: 'p' as const, text: `${deposit.trim()} Not included in any fee total.` }] : []),
     { t: 'p', text: util },
 
     { t: 'h', text: '5. Lease — optional fees' },
@@ -541,15 +639,19 @@ export function buildWordingPack(args: { groups: FeeGroups; utilities: Utilities
     {
       t: 'p',
       small: true,
-      text: `Send this within ${days} days of the service, with the receipt. If the bill and receipt are not provided in that time, the background check fee is waived. Under no circumstances can this fee be a basis for eviction during the first year of the lease. An application fee of $${cap} or less needs no notice.`,
+      text: `Send this within ${days} days of the service, with the receipt. If the bill and receipt are not provided in that time, the background check fee is waived. Under no circumstances can this fee be a basis for eviction during the first year of the lease. An application fee of $${cap} or less needs no such notice, but 765 ILCS 705/30 can still bar it for an applicant who provides a qualifying reusable screening report.`,
     },
 
     { t: 'h', text: '7. Renewal notice' },
     {
       t: 'p',
-      text: `There is no fee to renew or modify your lease. For the renewal term, the non-optional fees are: ${list}. ${util}`,
+      text: `There is no fee to renew or modify your lease. For the renewal term, the non-optional fees are: ${renewalList}. ${util}`,
     },
-    { t: 'p', small: true, text: 'A new lease agreement entered into at renewal after the effective date is covered by the section, so its first page needs the fee disclosure too.' },
+    {
+      t: 'p',
+      small: true,
+      text: 'One-time charges paid at move-in, such as a move-in fee or a key fob, are not listed again: charge one again at renewal only with a lawful basis of its own. A fee for renewing or modifying the lease itself is prohibited (§35(c)(3)). A new lease agreement entered into at renewal after the effective date is covered by the section, so its first page needs the fee disclosure too.',
+    },
 
     {
       t: 'p',

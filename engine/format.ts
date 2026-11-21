@@ -23,6 +23,12 @@ export function frequencyLabel(f: Frequency | null): string {
   return f ? FREQUENCY_LABEL[f] : '[how often]';
 }
 
+/** How often, with the trigger for a fee charged only when something happens: "each time it applies (rent unpaid after the 5th)". */
+export function whenCharged(fee: { frequency: Frequency | null; trigger?: string }): string {
+  const trigger = (fee.trigger ?? '').trim();
+  return fee.frequency === 'per_occurrence' && trigger ? `${FREQUENCY_LABEL.per_occurrence} (${trigger})` : frequencyLabel(fee.frequency);
+}
+
 export const STATUS_LABEL: Record<Status, string> = {
   prohibited: 'Prohibited',
   conditional: 'Conditional — may exceed a limit',

@@ -88,6 +88,7 @@ describe('IL ruleset integrity', () => {
         if (!o) continue;
         if (o.type === 'prohibited' || o.type === 'application_fee_cap') expect(ids.has(o.rule)).toBe(true);
         if (o.type === 'disclosure' && o.relatedRule) expect(ids.has(o.relatedRule)).toBe(true);
+        if (o.type === 'lease_term') for (const id of o.relatedRules ?? []) expect(ids.has(id), id).toBe(true);
       }
     }
   });
@@ -130,14 +131,15 @@ for (const group of [...new Set(feeCases.map((c) => c.group))]) {
         for (const id of c.expect.rules ?? []) expect(r.ruleIds).toContain(id);
         for (const f of c.expect.flags ?? []) expect(r.flags).toContain(f);
         if (c.expect.headlineIncludes) expect(r.headline).toContain(c.expect.headlineIncludes);
-        if (c.expect.hasDisclosureText) expect(r.disclosureText).toBeTruthy();
+        if (c.expect.hasDisclosureText === true) expect(r.disclosureText).toBeTruthy();
+        if (c.expect.hasDisclosureText === false) expect(r.disclosureText).toBeNull();
         for (const cite of c.expect.citations ?? []) expect(r.citations).toContain(cite);
         if (c.expect.explanationIncludes) expect(r.explanation).toContain(c.expect.explanationIncludes);
         if (c.expect.confirmIncludes) expect(r.confirm.join(' ')).toContain(c.expect.confirmIncludes);
         // Every result traces back to the statute (or a named ordinance) and carries the rules version.
         expect(r.citations.length).toBeGreaterThan(0);
         expect(r.citations.some((cite) => /^765 ILCS 705\/35/.test(cite))).toBe(true);
-        for (const cite of r.citations) expect(cite).toMatch(/^(765 ILCS 705\/35|Chicago Municipal Code §|Cook County Code §)/);
+        for (const cite of r.citations) expect(cite).toMatch(/^(765 ILCS 705\/35|765 ILCS 705\/30$|Chicago Municipal Code §|Cook County Code §)/);
         // Local citations appear only for Chicago and Cook County properties.
         if (c.location === 'other_il') for (const cite of r.citations) expect(cite).toMatch(/^765 ILCS/);
         expect(r.ruleVersion).toBe(rs.meta.version);
@@ -167,7 +169,7 @@ describe('IL charge groups — totals against one limit', () => {
         const r = results.find((x) => x.feeId === id)!;
         expect(r.status, id).toBe(status);
         if (status !== 'clear') expect(r.disclosureText, id).toBeNull();
-        if (r.status === 'clear') expect(r.notes.join(' ')).toContain('does not mean the lease as a whole complies');
+        if (r.status === 'clear') expect(r.qualifier).toContain('does not mean the lease as a whole complies');
       }
       for (const f of c.flags ?? []) expect(results.some((r) => r.flags.includes(f as never))).toBe(true);
     });
@@ -204,12 +206,18 @@ describe('IL invariants', () => {
     expect(evaluateFee(renamed, { location: 'other_il' }, rs).status).toBe('unknown');
   });
 
-  it('a clear result always says it is limited to the rules checked', () => {
+  it('a clear result always carries the qualifier beside it, and only a clear result does', () => {
     for (const c of feeCases) {
       const r = run(c);
       expect(statuses).toContain(r.status);
       if (r.status === 'clear') {
-        expect(r.notes.join(' ')).toContain('does not mean the lease as a whole complies');
+        // The sentence the Illinois attorney gave on 2026-11-21, then the rules date and local coverage.
+        expect(r.qualifier).toMatch(/^Based on your answers, this check found no issue under the provisions listed below\./);
+        expect(r.qualifier).toContain('Rules last checked against the statute on');
+        expect(r.qualifier).toMatch(/Local ordinances were not checked|was not checked for this fee|only the provisions listed below were checked/);
+        expect(r.qualifier).toContain('does not mean the lease as a whole complies');
+      } else {
+        expect(r.qualifier, c.id).toBeUndefined();
       }
     }
   });
@@ -258,7 +266,7 @@ describe('IL invariants', () => {
 
   it('local limits follow the published formulas', () => {
     const late = (location: Location, rent: number, amount: number) =>
-      evaluateFee({ ...emptyFee('x'), name: 'Late fee', amount, frequency: 'per_occurrence', purpose: 'deposit_movein_late', subPurpose: 'late', optional: false, onFirstPage: true, inListing: true }, { location, monthlyRent: rent }, rs).status;
+      evaluateFee({ ...emptyFee('x'), name: 'Late fee', amount, frequency: 'per_occurrence', trigger: 'rent unpaid after the 5th', purpose: 'deposit_movein_late', subPurpose: 'late', optional: false, onFirstPage: true, inListing: true }, { location, monthlyRent: rent }, rs).status;
     // Chicago: $10 + 5% of rent above $500
     expect(late('chicago', 500, 10)).toBe('clear');
     expect(late('chicago', 500, 10.01)).toBe('conditional');
@@ -280,7 +288,7 @@ describe('IL invariants', () => {
   });
 
   it('the application fee cap is inclusive at $50 and exclusive above', () => {
-    const base = { ...emptyFee('x'), name: 'Application fee', purpose: 'application', subPurpose: 'app_fee' };
+    const base = { ...emptyFee('x'), name: 'Application fee', purpose: 'application', subPurpose: 'app_fee', reportPolicy: 'exempt' as const };
     expect(evaluateFee({ ...base, amount: 50 }, { location: 'other_il' }, rs).status).toBe('clear');
     expect(evaluateFee({ ...base, amount: 50.01 }, { location: 'other_il' }, rs).status).toBe('conditional');
   });

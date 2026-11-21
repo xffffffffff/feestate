@@ -11,6 +11,19 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-11-21',
+    version: '2026-11-21.1',
+    changes: [
+      'Changes made on the written answers of an Illinois-licensed attorney (November 21, 2026). New statements of law (§35(a) and (b), 765 ILCS 745/12(b), Chicago Municipal Code § 7-28-830 and § 14X-3-308) were checked against their text with AI assistance the same day.',
+      'First page: §35(b)’s second sentence says “a fee”, so the site now says a tenant is not liable for a fee left off the first page, not only a non-optional one, and the generator lists the optional fees a tenant chose by default. A fee charged only when something happens is listed in its own section with what triggers it; the checker asks for the trigger and holds the fee until it has one. A refundable security deposit is shown on its own line, outside every fee total. An application fee already paid is shown as paid (“Balance due: $0”), outside the amount due at signing.',
+      'Repair of damage a tenant caused, at actual cost, is no longer treated as a fee for the fee page: the result says to describe that liability in the lease and keep evidence of the loss. Pest treatment now has two answers: the tenant’s contribution is established (in Chicago, with the city’s pest-control duties to confirm), or not yet known (the charge is held).',
+      'Application fees: the checker asks whether an applicant who provides a reusable screening report meeting 765 ILCS 705/30 pays the fee, and gives no favourable result until that is answered; charging such an applicant is marked prohibited, and an unsettled answer is “not enough information”. A bill above the provider’s receipt is still marked prohibited, and the result now says which part is unsupported: for an $80 bill and a $65 receipt, the extra $15.',
+      'Every favourable result now carries: “Based on your answers, this check found no issue under the provisions listed below”, with the rules date and what was checked locally. The report adds that results depend on accurate, complete answers and that using the tool creates no attorney-client relationship.',
+      'Fee addendum: the signed copy keeps only the template name, rules version and date at its foot; the reminder to have an Illinois attorney review it moved to the note shown before download. Wording pack: the renewal notice no longer repeats one-time charges paid at move-in, and the background-check notice says 765 ILCS 705/30 can still bar a fee of $50 or less.',
+      'Page text: the prohibited-fee pages’ “Our reading” lines on (c)(4), (c)(5), (c)(7), (c)(9), (c)(10) and (c)(11) follow the attorney’s answers. The FAQ, the guide to HB 3564 and the tenants page add what counts as a new agreement at renewal or holdover, recording the date a lease is entered into, how to handle a fee left off the first page (stop collecting it, refund what was collected improperly; §35 sets no refund deadline and no express cure), and that other laws can cap deposits. The listing page quotes the statute’s definition of a listing. Answers that can be read alone now state the leases covered and the exemption.',
+    ],
+  },
+  {
     date: '2026-11-20',
     version: '2026-11-20.1',
     changes: [
@@ -193,19 +206,76 @@ export const REVIEW_STEPS: ReviewStep[] = [
     by: 'attorney_il',
     note: 'Covered the tenant documents (title, statements on coverage and on the exemption, page order after the Safer Homes summary), how application charges add up against the $50 cap and the receipt rule, adding late charges on the same month’s rent, Chicago and Cook County exclusions, the Cook County exclusion notice, and the checkout and privacy wording. Changes made on that advice are in version 2026-11-20.1. The rest of the site has not been reviewed by an Illinois-licensed attorney.',
   },
+  {
+    step: 'Written answers to a second set of questions, from the same Illinois-licensed attorney',
+    state: 'done',
+    date: '2026-11-21',
+    by: 'attorney_il',
+    note: 'Questions on the site as of rules version 2026-11-20.1: the fee page and the Safer Homes summary; application charges, the receipt rule and reusable screening reports; late charges, remedies and exclusions in Chicago and Cook County; the LLC point on owner occupancy; what counts as non-optional; contingent charges, deposits and an application fee already paid; leases entered into on January 1, 2027, renewals and holdovers; the “Our reading” lines on the prohibited-fee pages; administrative fees; fixing a lease already signed; the guides, checklist and Landlord Pack documents; local rules under §35(d); the product and the result wording. Changes made on those answers are in version 2026-11-21.1 and have not been reviewed since. The rest of the site has not been reviewed by an Illinois-licensed attorney.',
+  },
+  {
+    step: 'Statute, ordinance and case text behind the Illinois attorney’s November 21 answers checked, AI-assisted',
+    state: 'done',
+    date: '2026-11-21',
+    by: 'ai',
+    note: '765 ILCS 705/35(a) and (b) in P.A. 104-0479 (and P.A. 104-0514, which changed only the effective date), 765 ILCS 745/12(b) with §§ 1 and 5, Chicago Municipal Code § 7-28-830 and § 14X-3-308, and Roth v. Dillavou, 359 Ill. App. 3d 1023 (2005).',
+  },
 ];
 
 /**
- * Pages with content inside the Illinois-licensed attorney's answers, and what that content is.
- * Only these pages name that review, and only for this content.
+ * Pages with content inside the Illinois-licensed attorney's answers, by the date of the answers,
+ * and what that content is. Only these pages name that review, and only for this content.
+ * `changed`: the page was changed on those answers the same day; the changes have not been reviewed.
  */
-const ILLINOIS_REVIEW_BY_PAGE: Record<string, string> = {
-  'first-page-disclosure': 'the page title, the statements on coverage and the exemption, and the page order after the Safer Homes summary',
-  'landlord-pack': 'the tenant documents’ title, statements on coverage and the exemption, and page order',
-  'application-fee': 'how application charges add up against the $50 cap and the receipt rule for a background check',
-  'chicago-rlto': 'adding late charges on the same month’s rent and what an excluded unit still owes',
-  'cook-county-rtlo': 'adding late charges on the same month’s rent, the exclusion notice under § 42-102(b) and what an excluded residence still owes',
+interface IllinoisScope {
+  scope: string;
+  changed?: boolean;
+}
+const ILLINOIS_REVIEW_BY_PAGE: Record<string, Record<string, IllinoisScope>> = {
+  '2026-11-19': {
+    'first-page-disclosure': { scope: 'the page title, the statements on coverage and the exemption, and the page order after the Safer Homes summary' },
+    'landlord-pack': { scope: 'the tenant documents’ title, statements on coverage and the exemption, and page order' },
+    'application-fee': { scope: 'how application charges add up against the $50 cap and the receipt rule for a background check' },
+    'chicago-rlto': { scope: 'adding late charges on the same month’s rent and what an excluded unit still owes' },
+    'cook-county-rtlo': { scope: 'adding late charges on the same month’s rent, the exclusion notice under § 42-102(b) and what an excluded residence still owes' },
+  },
+  '2026-11-21': {
+    'first-page-disclosure': {
+      scope: 'the page order after the Safer Homes summary, what counts as non-optional, fees charged only when something happens, security deposits and an application fee already paid',
+      changed: true,
+    },
+    'landlord-pack': { scope: 'the fee addendum, its footer and the disclosure wording pack', changed: true },
+    'application-fee': { scope: 'the receipt rule for a background check and reusable screening reports under 765 ILCS 705/30', changed: true },
+    'chicago-rlto': { scope: 'late charges and remedies, what an excluded unit still owes, and the deposit deadlines' },
+    'cook-county-rtlo': { scope: 'late charges and remedies, the exclusion notice, the deposit deadlines and the move-in fee estimate' },
+    'hb-3564': {
+      scope: 'what counts as non-optional, leases entered into on January 1, 2027, renewals and holdovers, deposits, and local rules under §35(d)',
+      changed: true,
+    },
+    faq: {
+      scope: 'fixing a lease already signed and remedies, renewals, leases entered into on January 1, 2027, deposits and administrative fees',
+      changed: true,
+    },
+    tenants: { scope: 'a fee left off the first page, remedies and records', changed: true },
+    'listing-disclosure': { scope: 'the listing rule, application fees in the listing and what the listing checker cannot tell', changed: true },
+    'compliance-checklist': { scope: 'the checklist items', changed: true },
+    'application-add-on-fee': { scope: 'the “Our reading” lines' },
+    'eviction-notice-fee': { scope: 'the “Our reading” lines', changed: true },
+    'after-hours-maintenance-fee': { scope: 'the “Our reading” lines', changed: true },
+    'maintenance-trip-fee': { scope: 'the “Our reading” lines', changed: true },
+    'routine-maintenance-fee': { scope: 'the “Our reading” lines', changed: true },
+    'pest-control-fee': { scope: 'the “Our reading” lines', changed: true },
+    'move-in-move-out-inspection-fee': { scope: 'the “Our reading” lines', changed: true },
+  },
 };
+
+/** The Illinois-licensed attorney's completed reviews that cover a page, oldest first. */
+function illinoisReviewsOf(slug: string, steps: ReviewStep[]): { date: string; scope: IllinoisScope }[] {
+  return steps
+    .filter((s) => s.by === 'attorney_il' && s.state === 'done' && s.date && ILLINOIS_REVIEW_BY_PAGE[s.date]?.[slug])
+    .map((s) => ({ date: s.date!, scope: ILLINOIS_REVIEW_BY_PAGE[s.date!]![slug]! }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
 
 /**
  * Pages whose subject is inside the recorded attorney review. A page not listed here is not in the
@@ -215,11 +285,11 @@ const ILLINOIS_REVIEW_BY_PAGE: Record<string, string> = {
 const ATTORNEY_REVIEW_BY_PAGE: Record<string, { covered: string; changedSince?: string }> = {
   'first-page-disclosure': {
     covered: 'the first-page placement and document templates',
-    changedSince: 'which fees the page lists, its title and the page-order note changed on November 19–20, 2026, after that review',
+    changedSince: 'which fees the page lists, its title, the page-order note and the page’s guidance changed on November 19–21, 2026, after that review',
   },
   'landlord-pack': {
     covered: 'the document templates',
-    changedSince: 'which fees the documents list, section 5 of the addendum and the first page’s title changed on November 19–20, 2026, after that review',
+    changedSince: 'which fees the documents list, section 5 and the footer of the addendum, the renewal notice and the first page’s title changed on November 19–21, 2026, after that review',
   },
   'chicago-rlto': { covered: 'the Chicago items', changedSince: 'the deposit deadlines were updated after that review' },
   'cook-county-rtlo': {
@@ -234,13 +304,20 @@ const ATTORNEY_REVIEW_BY_PAGE: Record<string, { covered: string; changedSince?: 
  * the methodology page's table (attorneyReviewRows).
  */
 export function pageIllinoisReviewDate(slug: string, steps: ReviewStep[] = REVIEW_STEPS): string | null {
-  const ilStep = steps.find((s) => s.by === 'attorney_il' && s.state === 'done' && s.date);
-  return ilStep && ILLINOIS_REVIEW_BY_PAGE[slug] ? ilStep.date! : null;
+  return illinoisReviewsOf(slug, steps).at(-1)?.date ?? null;
+}
+
+/** Dates of the Illinois-licensed attorney's completed reviews, oldest first (the About page). */
+export function illinoisReviewDates(steps: ReviewStep[] = REVIEW_STEPS): string[] {
+  return steps
+    .filter((s) => s.by === 'attorney_il' && s.state === 'done' && s.date)
+    .map((s) => s.date!)
+    .sort();
 }
 
 export interface AttorneyReviewRow {
   slug: string;
-  /** What the Illinois-licensed attorney reviewed on this page, with the date. */
+  /** What the Illinois-licensed attorney reviewed on this page, with the date of each review. */
   illinois: string | null;
   /** What the attorney not licensed in Illinois covered, with the date and what changed after. */
   attorney: string | null;
@@ -248,18 +325,22 @@ export interface AttorneyReviewRow {
 
 /** What each attorney review covered, page by page, for the methodology page. Pages not listed were not reviewed. */
 export function attorneyReviewRows(steps: ReviewStep[] = REVIEW_STEPS): AttorneyReviewRow[] {
-  const done = (by: ReviewStep['by']) => steps.find((s) => s.by === by && s.state === 'done');
-  const il = done('attorney_il');
-  const at = done('attorney');
+  const at = steps.find((s) => s.by === 'attorney' && s.state === 'done');
   const on = (s: ReviewStep) => (s.date ? `, ${longDate(s.date)}` : '');
-  const slugs = [...new Set([...Object.keys(ILLINOIS_REVIEW_BY_PAGE), ...Object.keys(ATTORNEY_REVIEW_BY_PAGE)])];
+  const ilSlugs = Object.values(ILLINOIS_REVIEW_BY_PAGE).flatMap((pages) => Object.keys(pages));
+  const slugs = [...new Set([...ilSlugs, ...Object.keys(ATTORNEY_REVIEW_BY_PAGE)])];
   return slugs
     .map((slug) => {
-      const scope = ILLINOIS_REVIEW_BY_PAGE[slug];
+      const il = illinoisReviewsOf(slug, steps).map(
+        ({ date, scope }) =>
+          `Illinois-licensed attorney, ${longDate(date)}: reviewed ${scope.scope}${
+            scope.changed ? '; the page was changed the same day on that advice, and the changes have not been reviewed since' : ''
+          }.`,
+      );
       const review = ATTORNEY_REVIEW_BY_PAGE[slug];
       return {
         slug,
-        illinois: il && scope ? `Illinois-licensed attorney${on(il)}: reviewed ${scope}.` : null,
+        illinois: il.length ? il.join(' ') : null,
         attorney:
           at && review
             ? `Attorney not licensed in Illinois${on(at)}: covered ${review.covered}${review.changedSince ? `; ${review.changedSince}` : ''}.`

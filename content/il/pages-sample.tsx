@@ -37,9 +37,9 @@ const SCENARIOS: Scenario[] = [
     location: 'other_il',
     rent: 1500,
     fees: [
-      fee('app', 'Application fee', 45, 'one_time', 'application', 'app_fee'),
+      fee('app', 'Application fee', 45, 'one_time', 'application', 'app_fee', { reportPolicy: 'exempt' }),
       fee('renewal', 'Lease renewal fee', 150, 'one_time', 'renewal', 'renewal'),
-      fee('trip', 'Maintenance trip charge', 40, 'per_occurrence', 'maintenance', 'travel'),
+      fee('trip', 'Maintenance trip charge', 40, 'per_occurrence', 'maintenance', 'travel', { trigger: 'a maintenance visit' }),
       fee('pet', 'Pet fee', 35, 'monthly', 'amenities', null, { onFirstPage: true, inListing: false }),
     ],
   },
@@ -50,7 +50,7 @@ const SCENARIOS: Scenario[] = [
     location: 'chicago',
     rent: 1500,
     fees: [
-      fee('late', 'Late fee', 75, 'per_occurrence', 'deposit_movein_late', 'late'),
+      fee('late', 'Late fee', 75, 'per_occurrence', 'deposit_movein_late', 'late', { trigger: 'rent still unpaid after the 5th of the month' }),
       fee('deposit', 'Security deposit', 1500, 'one_time', 'deposit_movein_late', 'deposit'),
     ],
   },
@@ -61,7 +61,7 @@ const SCENARIOS: Scenario[] = [
     location: 'cook',
     rent: 1500,
     fees: [
-      fee('late', 'Late fee', 50, 'per_occurrence', 'deposit_movein_late', 'late'),
+      fee('late', 'Late fee', 50, 'per_occurrence', 'deposit_movein_late', 'late', { trigger: 'rent still unpaid after the 5th of the month' }),
       fee('deposit', 'Security deposit', 2500, 'one_time', 'deposit_movein_late', 'deposit'),
       fee('movein', 'Move-in fee', 400, 'one_time', 'deposit_movein_late', 'move_in'),
     ],
@@ -105,6 +105,7 @@ function Scenario({ s }: { s: Scenario }) {
             <p>
               <span className={`badge ${r.status}`}>{STATUS_LABEL[r.status]}</span>
             </p>
+            {r.qualifier ? <p className="small">{r.qualifier}</p> : null}
             <p>{r.explanation}</p>
             {r.actions.length ? (
               <ul>
@@ -136,7 +137,7 @@ export const samplePage: ContentPage = {
   h1: 'Sample fee check: three worked examples',
   lede: 'These are the results the fee checker gives for fictional fee lists. They show how a fee, what it pays for and the property’s location lead to a result.',
   short: 'Sample report',
-  updated: '2026-11-19',
+  updated: '2026-11-21',
   Body: () => (
     <>
       <div className="panel info">

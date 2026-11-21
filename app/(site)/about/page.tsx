@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SiteFooter, SiteHeader } from '@/components/SiteChrome';
-import { REVIEW_STEPS, type ReviewStep } from '@/content/il/changelog';
+import { illinoisReviewDates, REVIEW_STEPS, type ReviewStep } from '@/content/il/changelog';
 import { longDate } from '@/engine/format';
 import {
   BRAND,
@@ -29,7 +29,12 @@ const reviewDone = (by: ReviewStep['by']) =>
 
 export default function About() {
   const attorney = reviewDone('attorney');
-  const illinois = reviewDone('attorney_il');
+  const illinois = illinoisReviewDates();
+  // "November 19 and November 21, 2026": one year, so it is said once.
+  const sameYear = illinois.length > 1 && illinois.every((d) => d.slice(0, 4) === illinois[0]!.slice(0, 4));
+  const ilDates = illinois
+    .map((d, i) => (sameYear && i < illinois.length - 1 ? longDate(d).replace(/, \d{4}$/, '') : longDate(d)))
+    .join(illinois.length > 2 ? ', ' : ' and ');
   return (
     <>
       <SiteHeader />
@@ -65,11 +70,11 @@ export default function About() {
             {attorney ? (
               <>An attorney not licensed in Illinois reviewed some topics on {longDate(attorney.date!)}. </>
             ) : null}
-            {illinois ? (
+            {illinois.length ? (
               <>
-                On {longDate(illinois.date!)}, an Illinois-licensed attorney answered written questions
-                on some topics; pages with content that review covered show its date at the top. The
-                rest of the site has not been reviewed by an Illinois-licensed attorney.
+                On {ilDates}, an Illinois-licensed attorney answered written questions on some topics;
+                pages with content those reviews covered show the latest date at the top. The rest of
+                the site has not been reviewed by an Illinois-licensed attorney.
               </>
             ) : (
               <>Review by an Illinois-licensed attorney has not been done.</>

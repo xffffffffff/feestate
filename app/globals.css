@@ -1738,6 +1738,13 @@ details.tool > div {
   font-weight: 700;
   margin-bottom: 0.4em;
 }
+/* Beside a favourable result: what it rests on (Illinois attorney, 2026-11-21). */
+.result .qualifier {
+  font-size: 0.9rem;
+  color: var(--ink-2);
+  border-left: 3px solid var(--line-2);
+  padding-left: 10px;
+}
 .result h4 {
   font-family: var(--sans);
   font-size: 0.75rem;

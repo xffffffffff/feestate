@@ -46,6 +46,7 @@ bash deploy/tests/run.sh  # 部署脚本桩测试
 - 绿色只表示「当前检查未发现问题」，结果里带限定语。
 - 地方规则层只能把结果变严，不能放宽。
 - 被判禁止的费用不出现在任何披露文档里。
+- 伊州律师 2026-11-21 书面答复后加的：申请费要先回答 §30（可重复使用的筛查报告）问题，未答或未定不给绿；按次收费的费用要有触发条件才算完成、才进文档，且不进任何合计；可退押金在第一页单列、不进费用合计；租客造成损坏按实际成本的（`lease_term`）不进任何费用表；绿色结果旁边带律师给的那句 “Based on your answers, this check found no issue under the provisions listed below.”（`FeeResult.qualifier`）。
 
 ## 支付与验权
 
@@ -84,4 +85,4 @@ bash deploy/tests/run.sh  # 部署脚本桩测试
 
 ## 还开着的事
 
-见 `PLAN-v3.1.md` 附录 C。网站已部署。2026-11-17 合作律师（**非伊利诺伊执照**）通读了已颁布文本，并审核了规则与结果文案、第一页与文档模板、芝加哥与 Cook County 条款、销售条款与隐私页，未提出修改。方法页据此显示（`content/il/changelog.ts` 的 `REVIEW_STEPS`）。页面顶部一行只写发布日期、伊州律师审核日期（仅 `ILLINOIS_REVIEW_BY_PAGE` 里的页面，写作 “Reviewed in part by an Illinois-licensed attorney on …”）和 how we check（用户决定，2026-11-21）。AI 辅助核对只写在方法页的检查记录（`REVIEW_STEPS`）和更新日志里，页面顶部、关于页、`llms-full.txt` 每页那一行都不写（用户 2026-11-21）；但不得因此暗示内容经过律师审核。每页审核了什么、审核后改过什么，列在方法页 `#review-by-page` 的表里（同文件 `attorneyReviewRows`，数据来自 `ILLINOIS_REVIEW_BY_PAGE` 与 `ATTORNEY_REVIEW_BY_PAGE`），不在表里的页面即未经律师审核，律师审核后改过的内容要写进表里。2026-11-19 一位**伊利诺伊执照律师**书面回答了审阅包里的问题（租客文件、申请费合计与收据、同月滞纳金合计、芝加哥与 Cook 排除、Cook 告知义务、结账与隐私措辞），用户同意据此署名（2026-11-20）。署名只出现在 `ILLINOIS_REVIEW_BY_PAGE` 列出的页面，且只说它覆盖的那部分内容；全站的伊州律师审核仍未做，不得写成全站或整页经伊州律师审核。网站不写这位律师的姓名（具名署名需另付费，用户 2026-11-21），只写 “Illinois-licensed attorney”。结账同意文字与隐私页（审阅包第 8、9 题）律师认为基本没问题，另一位顾问也已确认维持现状（用户告知 2026-11-21），不改。下一轮给伊州律师的问题清单（Q10–Q30）在 Claude Docs：https://claude.ai/artifact/5CSMRx74Yju5FnB3Q8R2Ne 。
+见 `PLAN-v3.1.md` 附录 C。网站已部署。2026-11-17 合作律师（**非伊利诺伊执照**）通读了已颁布文本，并审核了规则与结果文案、第一页与文档模板、芝加哥与 Cook County 条款、销售条款与隐私页，未提出修改。方法页据此显示（`content/il/changelog.ts` 的 `REVIEW_STEPS`）。页面顶部一行只写发布日期、伊州律师审核日期（仅 `ILLINOIS_REVIEW_BY_PAGE` 里的页面，写作 “Reviewed in part by an Illinois-licensed attorney on …”）和 how we check（用户决定，2026-11-21）。AI 辅助核对只写在方法页的检查记录（`REVIEW_STEPS`）和更新日志里，页面顶部、关于页、`llms-full.txt` 每页那一行都不写（用户 2026-11-21）；但不得因此暗示内容经过律师审核。每页审核了什么、审核后改过什么，列在方法页 `#review-by-page` 的表里（同文件 `attorneyReviewRows`，数据来自 `ILLINOIS_REVIEW_BY_PAGE` 与 `ATTORNEY_REVIEW_BY_PAGE`），不在表里的页面即未经律师审核，律师审核后改过的内容要写进表里。2026-11-19 一位**伊利诺伊执照律师**书面回答了审阅包里的问题（租客文件、申请费合计与收据、同月滞纳金合计、芝加哥与 Cook 排除、Cook 告知义务、结账与隐私措辞），用户同意据此署名（2026-11-20）。署名只出现在 `ILLINOIS_REVIEW_BY_PAGE` 列出的页面，且只说它覆盖的那部分内容；全站的伊州律师审核仍未做，不得写成全站或整页经伊州律师审核。网站不写这位律师的姓名（具名署名需另付费，用户 2026-11-21），只写 “Illinois-licensed attorney”。结账同意文字与隐私页（审阅包第 8、9 题）律师认为基本没问题，另一位顾问也已确认维持现状（用户告知 2026-11-21），不改。2026-11-21 同一位伊州律师书面回答了第二轮问题（Q10–Q30，问题清单在 Claude Docs：https://claude.ai/artifact/5CSMRx74Yju5FnB3Q8R2Ne ，答复 PDF 由用户保存），据此改为规则 2026-11-21.1（见 `PLAN-v3.1.md` S25，含未落实的答复）。`ILLINOIS_REVIEW_BY_PAGE` 按答复日期分组，页顶显示该页最近一次伊州律师审核日期；当天按答复改过的页面在方法页表里注明“改后未再审”。律师在 Q28 提醒：律师审核的说法要能拿出审核人、执照、日期、版本和范围，网站不写姓名，这些留在用户手里。

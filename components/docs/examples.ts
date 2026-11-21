@@ -14,9 +14,10 @@ export const EXAMPLE_FEES: FeeInput[] = [
   { ...emptyFee('ex2'), ...settled, name: 'Key and fob fee', amount: 75, frequency: 'one_time', optional: false, purpose: 'amenities' },
   { ...emptyFee('ex3'), ...settled, name: 'Pet fee', amount: 35, frequency: 'monthly', optional: false, purpose: 'amenities' },
   { ...emptyFee('ex4'), ...settled, name: 'Trash and recycling', amount: 20, frequency: 'monthly', optional: false, purpose: 'utilities' },
-  { ...emptyFee('ex5'), ...settled, name: 'Late fee', amount: 50, frequency: 'per_occurrence', optional: false, purpose: 'deposit_movein_late', subPurpose: 'late' },
+  { ...emptyFee('ex5'), ...settled, name: 'Late fee', amount: 50, frequency: 'per_occurrence', trigger: 'rent still unpaid after the 5th of the month', optional: false, purpose: 'deposit_movein_late', subPurpose: 'late' },
   { ...emptyFee('ex6'), ...settled, name: 'Garage parking', amount: 150, frequency: 'monthly', optional: true, purpose: 'amenities' },
-  { ...emptyFee('ex7'), name: 'Application fee', amount: 45, frequency: 'one_time', purpose: 'application', subPurpose: 'app_fee' },
+  { ...emptyFee('ex7'), name: 'Application fee', amount: 45, frequency: 'one_time', purpose: 'application', subPurpose: 'app_fee', reportPolicy: 'exempt' },
+  { ...emptyFee('ex8'), ...settled, name: 'Security deposit', amount: 1450, frequency: 'one_time', optional: false, purpose: 'deposit_movein_late', subPurpose: 'deposit' },
 ];
 /** The example property is outside Chicago and Cook County (Springfield). */
 export const EXAMPLE_GROUPS: FeeGroups = groupFees(EXAMPLE_FEES, evaluateFees(EXAMPLE_FEES, { location: 'other_il' }, ilRuleset));

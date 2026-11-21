@@ -2,6 +2,10 @@
 // Drafted by Codex against the enacted text of 765 ILCS 705/35 (2026-11-17), reviewed by Claude for
 // the project's legal-content rules. Sentences that are our interpretation start with "Our reading:".
 // Not yet seen by the reviewing attorney: have it checked before relying on it.
+// 2026-11-21: "Our reading" lines brought into line with an Illinois-licensed attorney's written
+// answers (Q23): (c)(4) recovery is not automatic, (c)(5) labor is a separate question, (c)(7) and
+// (c)(9) damage claims need a lawful basis and evidence, (c)(10) hold the charge until contribution
+// is verified, (c)(11) renaming an in-person inspection fee is barred.
 // 2026-11-20: FAQ answers expanded to 40–80 words so each stands on its own when quoted (citation,
 // the leases covered, and the item's own limits, no new conclusions); checked again by Codex online.
 
@@ -76,7 +80,7 @@ export const IL_ITEM_DETAIL: Record<string, ItemDetail> = {
       "A separate eviction-filing penalty assessed before an eviction order charges for filing the action."
     ],
     "notCovered": [
-      "Recovery of court costs and filing fees is expressly preserved by §35(c)(4).",
+      "Recovery of court costs and filing fees is expressly preserved by §35(c)(4). Our reading: that preserves lawful recovery through the case; it does not award those costs automatically.",
       "A late-rent fee is not an eviction-notice or filing charge; Section 35(b) addresses disclosure when that fee is non-optional."
     ],
     "instead": [
@@ -103,7 +107,7 @@ export const IL_ITEM_DETAIL: Record<string, ItemDetail> = {
     ],
     "notCovered": [
       "A trip charge for travel needed to complete maintenance or safety repairs is addressed by §35(c)(7).",
-      "Our reading: A charge solely for after-hours labor is not identified by §35(c)(5)'s request wording; other parts of Section 35 may still apply."
+      "Our reading: A charge for the labor itself is a separate question from the request fee: check it against the lease, the other prohibitions in Section 35 and the landlord's duty to make repairs."
     ],
     "instead": [
       "Accept after-hours maintenance requests without charging the tenant for making them."
@@ -115,7 +119,7 @@ export const IL_ITEM_DETAIL: Record<string, ItemDetail> = {
       },
       {
         "q": "What if the repair happens the next morning?",
-        "a": "Section 35(c)(5) of 765 ILCS 705/35 addresses the after-hours request itself and sets no condition based on whether the repair takes place that night or the next morning. It applies to Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units. Our reading: a charge solely for after-hours labor is not identified by the paragraph's request wording, though other parts of Section 35 may still apply."
+        "a": "Section 35(c)(5) of 765 ILCS 705/35 addresses the after-hours request itself and sets no condition based on whether the repair takes place that night or the next morning. It applies to Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units. Our reading: a charge for the labor is a separate question, to check against the lease, the other prohibitions in Section 35 and the landlord's repair duties."
       }
     ]
   },
@@ -153,7 +157,7 @@ export const IL_ITEM_DETAIL: Record<string, ItemDetail> = {
     ],
     "notCovered": [
       "A charge for routine maintenance and upkeep of the unit is addressed by §35(c)(9), even if no travel is billed.",
-      "Our reading: Parts or labor for repairing tenant-caused damage are not travel charges as such; Section 35 does not set a general rule for those damage costs."
+      "Our reading: Parts or labor for repairing tenant-caused damage are not travel charges as such. Charge them only with a lawful basis and a record of the damage and its cost; the travel itself is not billed, under any name."
     ],
     "instead": [
       "Arrange needed maintenance and safety repairs without a separate tenant charge for the travel required to complete them."
@@ -165,7 +169,7 @@ export const IL_ITEM_DETAIL: Record<string, ItemDetail> = {
       },
       {
         "q": "Does this paragraph prohibit every repair charge?",
-        "a": "No. Section 35(c)(7) of 765 ILCS 705/35 addresses a tenant charge for travel required to carry out necessary maintenance work or safety repairs, and sets no general rule for repair bills. Other items may reach the work: §35(c)(9) covers routine maintenance and upkeep of the unit. Our reading: parts or labor for repairing damage the tenant caused are not travel charges."
+        "a": "No. Section 35(c)(7) of 765 ILCS 705/35 addresses a tenant charge for travel required to carry out necessary maintenance work or safety repairs, and sets no general rule for repair bills. Other items may reach the work: §35(c)(9) covers routine maintenance and upkeep of the unit. Our reading: parts or labor for repairing damage the tenant caused are not travel charges, but they need a lawful basis and a record of the damage."
       }
     ]
   },
@@ -203,7 +207,7 @@ export const IL_ITEM_DETAIL: Record<string, ItemDetail> = {
     ],
     "notCovered": [
       "A trip fee for travel needed to complete maintenance or safety repairs is addressed by §35(c)(7).",
-      "Our reading: A claim for repair of specific tenant-caused damage beyond routine upkeep is not identified by §35(c)(9); Section 35 does not state a general rule for that claim."
+      "Our reading: A claim for repair of specific tenant-caused damage beyond ordinary wear is not identified by §35(c)(9). It needs a lawful basis and evidence of the loss."
     ],
     "instead": [
       "Carry out routine unit upkeep without a separate tenant fee or fine for that work.",
@@ -216,7 +220,7 @@ export const IL_ITEM_DETAIL: Record<string, ItemDetail> = {
       },
       {
         "q": "Does this ban every repair bill?",
-        "a": "No. Section 35(c)(9) of 765 ILCS 705/35 names routine maintenance and upkeep of the unit, its ordinary ongoing care, not every repair or claim for damage. Other paragraphs may apply: §35(c)(7) addresses travel required for necessary maintenance work or safety repairs. Our reading: a claim for repairing specific damage the tenant caused, beyond routine upkeep, is not identified by §35(c)(9)."
+        "a": "No. Section 35(c)(9) of 765 ILCS 705/35 names routine maintenance and upkeep of the unit, its ordinary ongoing care, not every repair or claim for damage. Other paragraphs may apply: §35(c)(7) addresses travel required for necessary maintenance work or safety repairs. Our reading: a claim for repairing specific damage the tenant caused, beyond ordinary wear, is not identified by §35(c)(9), but it needs evidence of the loss."
       }
     ]
   },
@@ -233,7 +237,8 @@ export const IL_ITEM_DETAIL: Record<string, ItemDetail> = {
     ],
     "instead": [
       "Do not charge the tenant for abatement or removal when the tenant in no way contributed to the infestation.",
-      "Our reading: Determine the facts of any claimed tenant contribution before treating a pest charge as outside this prohibition."
+      "Our reading: Until you have verified that the tenant contributed, hold the charge. Where the tenant did contribute, still check local duties and the amount.",
+      "In Chicago, the landlord must provide professional pest control for bed bugs (Chicago Municipal Code § 7-28-830), and § 14X-3-308 divides the duty to eliminate other insects and rodents between owner and occupant."
     ],
     "faq": [
       {
@@ -254,7 +259,7 @@ export const IL_ITEM_DETAIL: Record<string, ItemDetail> = {
       "A charge for staff to accompany the tenant through the unit at move-in pays for an in-person walk-through."
     ],
     "notCovered": [
-      "Our reading: A charge solely for reviewing photos remotely is outside this paragraph's in-person wording; other parts of Section 35 may still apply.",
+      "Our reading: A charge solely for reviewing photos remotely is outside this paragraph's in-person wording; other parts of Section 35 may still apply. Renaming an in-person inspection fee to evade the section is barred by §35(e).",
       "A general move-in charge that does not pay for an in-person walk-through is not identified by §35(c)(11); Section 35(b) addresses its disclosure if it is non-optional."
     ],
     "instead": [
@@ -263,7 +268,7 @@ export const IL_ITEM_DETAIL: Record<string, ItemDetail> = {
     "faq": [
       {
         "q": "Can I charge if the tenant requests the walk-through?",
-        "a": "Section 35(c)(11) of 765 ILCS 705/35 names a fee or fine for an in-person walk-through of the unit at move-in and move-out, and states no exception based on who requested it. It applies to Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units. Our reading: a charge solely for reviewing photos remotely is outside the paragraph's in-person wording."
+        "a": "Section 35(c)(11) of 765 ILCS 705/35 names a fee or fine for an in-person walk-through of the unit at move-in and move-out, and states no exception based on who requested it. It applies to Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units. Our reading: a charge solely for reviewing photos remotely is outside the paragraph's in-person wording, but renaming an in-person inspection fee is barred by §35(e)."
       },
       {
         "q": "Does this item ban every move-in fee?",

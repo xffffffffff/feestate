@@ -21,7 +21,7 @@ export const firstPagePage: ContentPage = {
       <h2 id="rule">What the statute requires</h2>
       <p>
         All non-optional fees, one-time and recurring, must be explicitly stated on the first page
-        of the lease. If a non-optional fee is not stated there, the tenant is not liable for it.{' '}
+        of the lease. If a fee is not stated there, the tenant is not liable for it.{' '}
         <Cite>§35(b)</Cite>
       </p>
       <ul>
@@ -33,7 +33,30 @@ export const firstPagePage: ContentPage = {
         </li>
         <li>
           <strong>One-time and recurring</strong> fees are both covered: a move-in fee, a monthly pet
-          fee, a late fee the lease imposes.
+          fee.
+        </li>
+        <li>
+          <strong>Fees charged only when something happens</strong>, such as a late fee the lease
+          imposes. Section 35 does not expressly classify every contingent charge. The cautious
+          course is to list each one in its own section of the first page, with what triggers it
+          and its amount or formula, and to leave it out of any total.
+        </li>
+        <li>
+          <strong>A refundable security deposit.</strong> Section 35 does not expressly say whether
+          a deposit is a fee. Show it on its own line with its amount, outside the fee totals. A
+          payment that is not refundable is a fee, whatever it is called.
+        </li>
+        <li>
+          <strong>An application fee already paid.</strong> It is paid before the lease exists, and
+          §35 does not settle whether it must also appear on the first page. The cautious course is
+          to list it as paid, for example “Application fee previously paid: $45. Balance due: $0.”,
+          outside the amount due at signing. It belongs in the{' '}
+          <Link href="/il/listing-disclosure/">listing</Link> too.
+        </li>
+        <li>
+          <strong>Damage the tenant causes</strong> is not a set fee. A claim for the actual cost of
+          repairing damage beyond ordinary wear depends on what happened and what the repair cost:
+          describe that liability in the lease, and keep evidence of the loss.
         </li>
         <li>
           <strong>Utilities.</strong> The lease disclosure or the listing must say whether utilities
@@ -98,7 +121,7 @@ export const firstPagePage: ContentPage = {
         logged on the <Link href="/il/methodology/">methodology page</Link>.
       </p>
 
-      <h2 id="what-not">What does not belong on the disclosure</h2>
+      <h2 id="what-not">Prohibited fees and optional fees</h2>
       <ul>
         <li>
           <strong>Prohibited fees.</strong> Disclosing a fee on the first page does not make it
@@ -106,8 +129,11 @@ export const firstPagePage: ContentPage = {
           out anything it marked as prohibited.
         </li>
         <li>
-          <strong>Optional fees</strong> are not required by (b). Many landlords list them in a
-          separate, clearly labelled section so tenants see the full picture.
+          <strong>Optional fees.</strong> The first sentence of (b) asks for the non-optional ones,
+          but the second says a tenant is not liable for “a fee” not stated on the first page, so
+          whether an optional fee left off can be collected is not assured. List the optional fees
+          the tenant has chosen, with their prices, in a separate, clearly labelled section. The
+          generator does this unless you turn it off.
         </li>
       </ul>
 
@@ -140,6 +166,10 @@ export const listingPage: ContentPage = {
   Body: () => (
     <>
       <h2 id="rule">What the statute requires</h2>
+      <p>
+        A listing, in the statute’s words, is “an advertisement or written notice that conveys a
+        property is for lease and includes the rental price”. <Cite>§35(a)</Cite>
+      </p>
       <ul>
         <li>
           <strong>Non-optional fees in the listing.</strong> They must be disclosed clearly and
@@ -156,7 +186,9 @@ export const listingPage: ContentPage = {
         </li>
         <li>
           <strong>Application fees.</strong> (b)(1) makes no exception for them. If your
-          application fee is non-optional for applicants, put it in the listing too.
+          application fee is non-optional for applicants, put it in the listing too. Where an
+          applicant who provides a qualifying reusable screening report pays no screening fee
+          (765 ILCS 705/30), say so next to the fee.
         </li>
       </ul>
 
@@ -189,9 +221,11 @@ export const listingPage: ContentPage = {
       <p>
         The checker looks for a utilities statement and for each non-optional fee from your fee
         list. Application fees are the exception: it reminds you about them but does not look for
-        them in the ad, so check those yourself. It reads text only. It cannot see how the ad is laid out on Zillow or Apartments.com,
-        cannot open linked pages, and cannot read images. So it reports what it found and what it
-        did not find. It does not tell you a listing complies.
+        them in the ad, so check those yourself. It reads text only. Matching names and amounts
+        cannot show when the ad was posted, how prominent the fees are or whether a link works: it
+        cannot see how the ad is laid out on Zillow or Apartments.com, cannot open linked pages, and
+        cannot read images. So it reports what it found and what it did not find. It does not tell
+        you a listing complies.
       </p>
 
       <h2 id="syndication">Syndicated listings</h2>

@@ -1,4 +1,4 @@
-import { frequencyLabel, longDate, money, ruleById } from './format';
+import { longDate, money, ruleById, whenCharged } from './format';
 import { matchName } from './names';
 import type {
   ChargeGroup,
@@ -39,6 +39,8 @@ interface Draft {
   disclosureText?: string | null;
   flags?: ResultFlag[];
   localSensitive?: boolean;
+  /** Citations beyond the rules' own sources (e.g. 765 ILCS 705/30 for application fees). */
+  citations?: string[];
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -174,7 +176,71 @@ function prohibited(rule: Rule, rs: Ruleset): Draft {
   };
 }
 
+const REPORT_CITATION = '765 ILCS 705/30';
+const REPORT_QUESTION_ACTION = 'Answer whether an applicant who provides a reusable screening report that meets 765 ILCS 705/30 is charged this fee.';
+
+/**
+ * Application fee: 765 ILCS 705/30 first, then the (c)(1) cap. Section 30 bars a fee to access a
+ * qualifying reusable screening report and an application screening fee for the applicant who
+ * provides one, so a favourable result needs that question answered (Illinois attorney, 2026-11-21:
+ * a qualifying report, no report and eligibility not yet confirmed are three different cases).
+ */
 function applicationFee(fee: FeeInput, rule: Rule, rs: Ruleset): Draft {
+  const cap = rs.meta.applicationFeeCap;
+  const ruleIds = [rule.id];
+  const citations = [REPORT_CITATION];
+  const addOnConfirm =
+    'This is the only charge at application. Extra charges that duplicate the screening cost or are unrelated to screening are prohibited by (c)(2).';
+  const sec30 = `For an applicant who provides a reusable tenant screening report that meets ${REPORT_CITATION}, section 30 bars a fee to access the report and an application screening fee, whatever the amount. The $${cap} cap in (c)(1) gives no right to charge one.`;
+
+  if (fee.amount !== null && fee.reportPolicy === 'charged') {
+    return {
+      status: 'prohibited',
+      headline: 'Prohibited as charged — not for an applicant who provides a reusable screening report',
+      explanation: `You charge this fee to every applicant, including one who provides a qualifying reusable screening report. ${sec30}`,
+      ruleIds,
+      citations,
+      actions: [`Do not charge this fee to an applicant who provides a report that meets ${REPORT_CITATION}, then change your answer above.`],
+      confirm: [addOnConfirm],
+    };
+  }
+  if (fee.amount !== null && fee.reportPolicy === 'unsure') {
+    return {
+      status: 'unknown',
+      headline: 'Not enough information — whether a screening report qualifies is not settled',
+      explanation: `${sec30} Until it is settled whether an applicant's report qualifies, this fee cannot be checked for that applicant.`,
+      ruleIds,
+      citations,
+      actions: [
+        `Check each report an applicant provides against ${REPORT_CITATION} before you charge that applicant.`,
+        'Do not charge this fee to an applicant whose report qualifies. Then change your answer above.',
+      ],
+      flags: ['report_policy_missing'],
+    };
+  }
+
+  const d = applicationFeeAmount(fee, rule, rs);
+  d.citations = citations;
+  if (fee.amount === null || fee.reportPolicy === 'exempt') return d;
+  // Not answered: no favourable result until it is (a missing material fact).
+  if (d.status === 'clear' || d.status === 'disclose') {
+    return {
+      ...d,
+      status: 'unknown',
+      headline: 'Say whether an applicant with a reusable screening report pays this fee',
+      explanation: `${d.explanation} Separately: ${sec30.charAt(0).toLowerCase()}${sec30.slice(1)}`,
+      actions: [REPORT_QUESTION_ACTION, ...(d.actions ?? [])],
+      flags: [...(d.flags ?? []), 'report_policy_missing'],
+    };
+  }
+  if (d.status === 'conditional') {
+    d.actions = [REPORT_QUESTION_ACTION, ...(d.actions ?? [])];
+    d.flags = [...(d.flags ?? []), 'report_policy_missing'];
+  }
+  return d;
+}
+
+function applicationFeeAmount(fee: FeeInput, rule: Rule, rs: Ruleset): Draft {
   const cap = rs.meta.applicationFeeCap;
   const days = rs.meta.billingWindowDays;
   const ruleIds = [rule.id];
@@ -261,14 +327,16 @@ function applicationFee(fee: FeeInput, rule: Rule, rs: Ruleset): Draft {
     cost !== null && cost > cap && fee.landlordPaidUpfront === true && fee.billedWithin14DaysWithReceipt === true;
 
   // Above the cap, (c)(1) allows only the third-party background check, billed with the provider's
-  // receipt: a receipt below the charge does not support it (Illinois attorney's advice, 2026-11-19).
+  // receipt: the part of a bill above the receipt has no support; the receipt amount itself can be
+  // charged only with all three conditions met (Illinois attorney, 2026-11-19 and 2026-11-21).
   if (allMet && cost !== null && fee.amount > cost) {
+    const extra = round2(fee.amount - cost);
     return {
       status: 'prohibited',
-      headline: `Over the $${cap} cap — a ${money(cost)} receipt does not support a ${money(fee.amount)} charge`,
-      explanation: `You charge ${money(fee.amount)}, but the third-party service cost ${money(cost)}. Above $${cap}, (c)(1) allows only a fee for a third-party background check whose actual cost is more than $${cap}, billed with the provider's receipt. The receipt supports ${money(cost)}, not ${money(fee.amount)}.`,
+      headline: `Only ${money(cost)} is supported — the extra ${money(extra)} over the receipt is not`,
+      explanation: `You charge ${money(fee.amount)}, but the provider's receipt shows ${money(cost)}. Above $${cap}, (c)(1) allows a fee only for a third-party background check whose actual cost is more than $${cap}, billed with the provider's receipt. The extra ${money(extra)} has no receipt behind it. The ${money(cost)} itself can be charged only with all three conditions met.`,
       ruleIds,
-      actions: [`Bill the applicant the amount on the provider's receipt (${money(cost)}), or charge $${cap} or less.`],
+      actions: [`Bill the applicant no more than the amount on the provider's receipt (${money(cost)}), or charge $${cap} or less.`],
       confirm: [reportConfirm, addOnConfirm, waiverNote, evictionNote, listingConfirm],
     };
   }
@@ -355,7 +423,7 @@ function disclosure(fee: FeeInput, outcome: Extract<Outcome, { type: 'disclosure
     );
   }
 
-  const disclosureText = `${fee.name.trim() || '[Fee name]'}: ${money(fee.amount)}, ${frequencyLabel(fee.frequency)}. Non-optional.`;
+  const disclosureText = `${fee.name.trim() || '[Fee name]'}: ${money(fee.amount)}, ${whenCharged(fee)}. Non-optional.`;
   const firstPageCaveat =
     'Placement: the complete Summary of Rights for Safer Homes goes first in the lease, and the page that lists this fee immediately after it. Whether that page counts as the first page under (b) is not confirmed by any published decision or official interpretation.';
 
@@ -452,12 +520,31 @@ export function evaluateFee(fee: FeeInput, ctx: EvalContext, rs: Ruleset): FeeRe
           status: 'unknown',
           explanation: outcome.reason,
           ruleIds: [SUBSTANCE_RULE],
-          actions: [
+          actions: outcome.actions ?? [
             'Work out exactly what the fee pays for, split it into parts if it covers several things, and check each part.',
           ],
-          confirm: [
-            'If the purpose stays unclear, have an Illinois landlord-tenant attorney look at this fee before you keep charging it.',
+          confirm: outcome.actions
+            ? []
+            : ['If the purpose stays unclear, have an Illinois landlord-tenant attorney look at this fee before you keep charging it.'],
+        };
+        break;
+      case 'lease_term':
+        // Not a set fee: a claim for actual, documented loss, described in the lease (Illinois
+        // attorney, 2026-11-21). Kept out of the fee page, the addendum's fee lists and the listing.
+        draft = {
+          status: 'clear',
+          headline: 'Not a fee for the fee page — set out damage liability in the lease',
+          explanation: outcome.note,
+          ruleIds: [...(outcome.relatedRules ?? []), SUBSTANCE_RULE],
+          actions: [
+            "Describe the tenant's liability for damage in the body of the lease, not as a fee.",
+            'When you charge for a repair, keep evidence of the damage, of what caused it and of what the repair cost.',
           ],
+          confirm: [
+            'The charge is the actual cost of repairing damage beyond ordinary wear and tear. A set amount charged whatever the repair costs is a fee: enter it with what it pays for.',
+            'No part of it pays for routine maintenance and upkeep ((c)(9)) or for travel to the repair ((c)(7)).',
+          ],
+          flags: ['lease_term_only'],
         };
         break;
     }
@@ -524,6 +611,16 @@ export function evaluateFee(fee: FeeInput, ctx: EvalContext, rs: Ruleset): FeeRe
     notes.push(localNote(ctx, rs));
     if (local && !ruleIds.includes(LOCAL_RULE)) ruleIds.push(LOCAL_RULE);
   }
+  // A local duty outside the ordinance layers (it applies whatever the RLTO or RTLO coverage).
+  const localExtra = outcome?.type === 'disclosure' && ctx.location ? outcome.localNotes?.[ctx.location] : undefined;
+  if (localExtra && (status === 'clear' || status === 'disclose')) {
+    if (status === 'clear') {
+      status = 'disclose';
+      headline = `Not prohibited — ${localExtra.label} to confirm`;
+    }
+    confirm.unshift(localExtra.text);
+    localCitations.push(localExtra.source);
+  }
   // A non-optional fee needs its amount and how often it is charged before it can be written down.
   // Missing either, it is not a pass; a fee already over a limit stays over it, with the gap added.
   if (outcome?.type === 'disclosure' && fee.optional !== true) {
@@ -536,26 +633,25 @@ export function evaluateFee(fee: FeeInput, ctx: EvalContext, rs: Ruleset): FeeRe
       missing.push('how often it is charged');
       flags.push('frequency_missing');
     }
-    if (missing.length) {
+    // A fee charged only when something happens is listed with its trigger (Illinois attorney, 2026-11-21).
+    const noTrigger = fee.frequency === 'per_occurrence' && !(fee.trigger ?? '').trim();
+    if (noTrigger) flags.push('trigger_missing');
+    if (missing.length || noTrigger) {
       const what = missing.join(' and ');
+      const need = [what ? `the ${what}` : '', noTrigger ? 'when it applies' : ''].filter(Boolean).join(' and ');
       if (status === 'clear' || status === 'disclose') {
         status = 'unknown';
-        headline = `Enter the ${what} to finish this fee`;
-        explanation = `What this fee covers is not on the prohibited list in (c). As a non-optional fee it has to be disclosed under (b), and we need the ${what} to write a disclosure line for it and to check it against any limit.`;
+        headline = noTrigger ? `Say when this fee applies${what ? ` and enter the ${what}` : ''} to finish it` : `Enter the ${what} to finish this fee`;
+        explanation = `What this fee covers is not on the prohibited list in (c). As a non-optional fee it has to be disclosed under (b), and we need ${need} to write a disclosure line for it and to check it against any limit.`;
       }
-      actions.unshift(`Add the ${what} for this fee.`);
+      if (noTrigger) actions.unshift('Say when this fee applies: the event that triggers it, such as rent still unpaid after a set day. It is listed with that trigger on the fee page.');
+      if (what) actions.unshift(`Add the ${what} for this fee.`);
       draft.disclosureText = null;
     }
   }
 
   // No copy-ready disclosure line for a fee that is over a local limit or could not be checked.
   if (status === 'unknown' || flags.includes('local_limit_exceeded')) draft.disclosureText = null;
-
-  if (status === 'clear') {
-    notes.push(
-      'This result covers only the rules this tool checks. It does not mean the lease as a whole complies with the law.',
-    );
-  }
 
   const uniqueRuleIds = [...new Set(ruleIds)];
   return {
@@ -564,17 +660,31 @@ export function evaluateFee(fee: FeeInput, ctx: EvalContext, rs: Ruleset): FeeRe
     headline,
     explanation,
     ruleIds: uniqueRuleIds,
-    citations: [...new Set([...uniqueRuleIds.map((id) => ruleById(rs, id).source), ...localCitations])],
+    citations: [...new Set([...uniqueRuleIds.map((id) => ruleById(rs, id).source), ...(draft.citations ?? []), ...localCitations])],
     actions,
     confirm,
     notes,
     disclosureText: draft.disclosureText ?? null,
     flags: [...new Set(flags)],
     ruleVersion: rs.meta.version,
+    ...(status === 'clear' ? { qualifier: clearQualifier(ctx, rs, local ? layer : undefined, localCitations.length > 0) } : {}),
   };
 }
 
-const CLEAR_NOTE_START = 'This result covers only the rules this tool checks.';
+/**
+ * Beside every favourable result (Illinois attorney, 2026-11-21): the sentence the attorney gave,
+ * then the date of the rules and what was checked locally. The provisions are the result's citations.
+ */
+function clearQualifier(ctx: EvalContext, rs: Ruleset, layer: LocalLayer | undefined, localChecked: boolean): string {
+  const local = layer
+    ? localChecked
+      ? `Of the ${layer.shortName}, only the provisions listed below were checked.`
+      : `The ${layer.shortName} was not checked for this fee.`
+    : ctx.localCoverage === 'excluded' || ctx.localCoverage === 'own_ordinance'
+      ? 'Local ordinances were not checked; see the notes.'
+      : 'Local ordinances were not checked.';
+  return `Based on your answers, this check found no issue under the provisions listed below. Rules last checked against the statute on ${longDate(rs.meta.lastVerified)}. ${local} The result depends on your answers being accurate and complete, and it does not mean the lease as a whole complies with the law.`;
+}
 
 /**
  * Charges that are compared with a limit as a total: every application charge of one application
@@ -666,7 +776,7 @@ export function evaluateFees(fees: FeeInput[], ctx: EvalContext, rs: Ruleset): F
           headline: w.headline,
           explanation: w.explanation,
           actions: [w.action, ...r.actions],
-          notes: r.notes.filter((n) => !n.startsWith(CLEAR_NOTE_START)),
+          qualifier: undefined,
           citations: [...new Set([...r.citations, ...w.citations])],
           disclosureText: null,
           flags: [...new Set([...r.flags, 'group_total_over' as const])],

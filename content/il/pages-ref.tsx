@@ -4,9 +4,9 @@ import { STATUS_ORDER } from '@/engine/types';
 import { ilRuleset } from '@/rules/il';
 import type { ContentPage } from '../types';
 import { attorneyReviewRows, CHANGELOG, REVIEW_STEPS } from './changelog';
-import { firstPagePage } from './pages-disclosure';
-import { applicationPage, Cite } from './pages-law';
-import { chicagoPage, cookPage, packPage } from './pages-phase2';
+import { firstPagePage, listingPage } from './pages-disclosure';
+import { applicationPage, Cite, lawPage } from './pages-law';
+import { checklistPage, chicagoPage, cookPage, itemPages, packPage, tenantsPage } from './pages-phase2';
 import { inlineText } from '@/lib/plainText';
 
 export interface Faq {
@@ -16,6 +16,12 @@ export interface Faq {
   short: string;
   a: React.ReactNode;
 }
+
+/**
+ * Where an answer can be read alone, it carries the date rule and the exemption (Illinois attorney,
+ * 2026-11-21, Q26).
+ */
+const SCOPE = 'Section 35 applies to Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units.';
 
 /** Shared with the home page, which shows a few of them. */
 export const IL_FAQS: Faq[] = [
@@ -28,7 +34,7 @@ export const IL_FAQS: Faq[] = [
         An earlier draft had both; they were removed. FeeState treats a late fee the lease requires as
         non-optional, so it goes on the first page of the lease and in the listing, or on a page the
         listing links to. Chicago’s RLTO and the Cook County RTLO have their own late fee limits for
-        the properties they cover.
+        the properties they cover. {SCOPE}
       </>
     ),
   },
@@ -39,7 +45,7 @@ export const IL_FAQS: Faq[] = [
     a: (
       <>
         They are not on its prohibited list. A ban or cap appeared in earlier drafts and was removed. A non-optional move-in fee must be disclosed
-        under <Cite>§35(b)</Cite>.
+        under <Cite>§35(b)</Cite>. {SCOPE}
       </>
     ),
   },
@@ -50,19 +56,23 @@ export const IL_FAQS: Faq[] = [
     a: (
       <>
         A bar on charging both existed only in an early draft. The enacted text does not contain
-        it. Both charges must be disclosed when they are non-optional. Deposit rules in other
-        Illinois statutes and in local ordinances continue to apply.
+        it. A non-optional move-in fee must be disclosed; a refundable deposit is best shown on
+        its own line, outside the fee totals. Deposit rules in other Illinois statutes and in local
+        ordinances continue to apply. {SCOPE}
       </>
     ),
   },
   {
     id: 'deposit-cap',
     q: 'Is there a cap on security deposits?',
-    short: 'Section 35 sets no statewide cap on security deposits.',
+    short: 'Section 35 sets no cap on security deposits.',
     a: (
       <>
-        Deposit handling is governed by other Illinois
-        statutes and, in Chicago and Cook County, by the RLTO and RTLO.
+        Other laws can. Suburban Cook County’s RTLO caps a deposit at 1.5 months’ rent, and the
+        Mobile Home Landlord and Tenant Rights Act caps it at one month’s rent for a lease in a
+        mobile home park it covers (765 ILCS 745/12(b)). Deposit handling is governed by other
+        Illinois statutes and, in Chicago and Cook County, by the RLTO and RTLO. On the first page,
+        show a refundable deposit on its own line, outside the fee totals. {SCOPE}
       </>
     ),
   },
@@ -75,7 +85,7 @@ export const IL_FAQS: Faq[] = [
         The cap is not $20, the figure in an earlier version of the bill. A third-party background
         check can cost the applicant more than $50 only if it actually costs more than $50, the
         landlord pays up front, and the landlord bills the applicant within 14 days with the
-        provider’s receipt. See <Link href="/il/application-fee/">the application fee page</Link>.
+        provider’s receipt. {SCOPE} See <Link href="/il/application-fee/">the application fee page</Link>.
       </>
     ),
   },
@@ -115,7 +125,11 @@ export const IL_FAQS: Faq[] = [
         retroactive. A new lease agreement entered into after January 1, 2027, including one entered
         into at renewal, is covered unless the exemption applies. Section 35 does not separately
         address automatic continuation of an existing lease, so what matters is whether a new lease
-        agreement is actually entered into.{' '}
+        agreement is actually entered into. A replacement lease or materially renegotiated terms
+        point toward one; an automatic renewal or an option exercised under the old lease may carry
+        the old agreement forward; an established month-to-month tenancy does not become a new
+        agreement each month. Record the date each agreement is entered into: the move-in date
+        alone does not decide coverage.{' '}
         <Cite>§35(e)</Cite>
       </>
     ),
@@ -133,14 +147,19 @@ export const IL_FAQS: Faq[] = [
         <strong>2. What the fee pays for.</strong> If it pays for one of the ten items in (c)(2)–(11),
         the section prohibits it; an application fee is limited by (c)(1). The name does not decide
         this. <Cite>§35(c), (e)</Cite>{' '}
-        <strong>3. Whether a non-optional fee is on the first page.</strong> A tenant is not liable
-        for a non-optional fee that is not stated on the first page of the lease.{' '}
-        <Cite>§35(b)</Cite>{' '}
-        <strong>4. What the tenant can do.</strong> A person who claims a violation can bring a civil
-        action; a court can award injunctive relief, monetary relief, attorney’s fees and costs.{' '}
-        <Cite>§35(f)</Cite> Section 35 does not say that a disclosure given later fixes a lease
-        already in place. Changing your template helps future leases; for this one, talk to an
-        Illinois landlord-tenant attorney before you respond. You can run the{' '}
+        <strong>3. Whether the fee is on the first page.</strong> A tenant is not liable for a fee
+        that is not stated on the first page of the lease. <Cite>§35(b)</Cite> Check local rules
+        for the property too.{' '}
+        <strong>4. What the tenant can do, and what you can do.</strong> A person who claims a
+        violation can bring a civil action; a court can award injunctive relief, monetary relief,
+        attorney’s fees and costs. <Cite>§35(f)</Cite> Section 35 provides no express way to cure
+        an omission later. Stop collecting a non-optional fee that was left off the first page, and
+        refund one you confirm was collected improperly; §35 sets no refund deadline. An amendment
+        signed now works only going forward, needs the tenant’s real agreement and something in
+        return, and has to meet the first-page rule. A signature cannot make a prohibited fee
+        lawful or fix a listing that left the fee out. Keep the listing as published, the signed
+        lease, dated bills and receipts. For this lease, talk to an Illinois landlord-tenant
+        attorney before you respond. You can run the{' '}
         <Link href="/il/#checker">fee checker</Link> with this lease’s answers to see how each fee
         is classified.
       </>
@@ -168,8 +187,8 @@ export const IL_FAQS: Faq[] = [
         “Administrative fee” is not one of the fees listed in (c), and the name alone settles
         nothing. Under <Cite>§35(e)</Cite> a landlord may not rename a fee to avoid the section, so
         the question is what the fee covers. If it pays for renewals, routine upkeep, or handling
-        tenant contact, that part is prohibited. If you cannot say what it pays for, expect it to be
-        challenged.
+        tenant contact, that part is prohibited. If a part cannot be reliably separated, hold the
+        whole charge until it can. {SCOPE}
       </>
     ),
   },
@@ -191,8 +210,7 @@ export const IL_FAQS: Faq[] = [
     short: 'Every non-optional fee, one-time or recurring.',
     a: (
       <>
-        A non-optional fee that is not disclosed there is one the tenant is
-        not liable to pay. The Summary of Rights for Safer Homes goes at the very front of the
+        A fee that is not stated there is one the tenant is not liable to pay. {SCOPE} The Summary of Rights for Safer Homes goes at the very front of the
         lease; IDHR says the summary law allows the fee page right after it, but whether that
         page counts as the first page under the fee law is not confirmed. See{' '}
         <Link href="/il/first-page-disclosure/">first-page disclosure</Link>.
@@ -232,7 +250,7 @@ export const faqPage: ContentPage = {
   h1: 'Illinois 2027 rental fee law: questions landlords ask',
   lede: 'Much of what is written about this law describes early drafts. These answers follow the enacted text. Each one says where an earlier draft differed.',
   short: 'FAQ and myths',
-  updated: '2026-11-19',
+  updated: '2026-11-21',
   // The answers as the page shows them: the bold first sentence, then the rest.
   faqs: IL_FAQS.map((f) => ({ q: f.q, a: inlineText(<><strong>{f.short}</strong> {f.a}</>) })),
   Body: () => (
@@ -270,7 +288,9 @@ export const methodologyPage: ContentPage = {
   Body: () => {
     const rs = ilRuleset;
     const reviewedLabel: Record<string, string> = Object.fromEntries(
-      [firstPagePage, packPage, applicationPage, chicagoPage, cookPage].map((p) => [p.slug, p.short]),
+      [firstPagePage, packPage, applicationPage, chicagoPage, cookPage, lawPage, faqPage, tenantsPage, listingPage, checklistPage, ...itemPages].map(
+        (p) => [p.slug, p.short],
+      ),
     );
     return (
       <>
@@ -325,9 +345,9 @@ export const methodologyPage: ContentPage = {
         <h3 id="review-by-page">What attorney review covered, page by page</h3>
         <p>
           Where the Illinois-licensed attorney’s review covered part of a page, the line at the top
-          of that page gives its date. This table says what each review covered on each page, and
-          what changed after it. Every other page, including the ten individual fee pages and the
-          FAQ, has not been reviewed by an attorney.
+          of that page gives the date of the latest review. This table says what each review
+          covered on each page, and what changed after it. A page not in this table has not been
+          reviewed by an attorney, and on the pages in it, only what the table names was.
         </p>
         <div className="table-scroll">
           <table>

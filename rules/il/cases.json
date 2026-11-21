@@ -8,7 +8,8 @@
     "name": "Application fee",
     "amount": 45,
     "purpose": "application",
-    "subPurpose": "app_fee"
+    "subPurpose": "app_fee",
+    "reportPolicy": "exempt"
    },
    "expect": {
     "status": "clear",
@@ -26,7 +27,8 @@
     "name": "Application fee",
     "amount": 50,
     "purpose": "application",
-    "subPurpose": "app_fee"
+    "subPurpose": "app_fee",
+    "reportPolicy": "exempt"
    },
    "expect": {
     "status": "clear",
@@ -43,7 +45,8 @@
     "name": "Application fee",
     "amount": 75,
     "purpose": "application",
-    "subPurpose": "app_fee"
+    "subPurpose": "app_fee",
+    "reportPolicy": "exempt"
    },
    "expect": {
     "status": "conditional",
@@ -63,7 +66,8 @@
     "subPurpose": "app_fee",
     "thirdPartyActualCost": 75,
     "landlordPaidUpfront": true,
-    "billedWithin14DaysWithReceipt": true
+    "billedWithin14DaysWithReceipt": true,
+    "reportPolicy": "exempt"
    },
    "expect": {
     "status": "disclose",
@@ -83,7 +87,8 @@
     "subPurpose": "app_fee",
     "thirdPartyActualCost": 75,
     "landlordPaidUpfront": true,
-    "billedWithin14DaysWithReceipt": false
+    "billedWithin14DaysWithReceipt": false,
+    "reportPolicy": "exempt"
    },
    "expect": {
     "status": "prohibited",
@@ -104,7 +109,8 @@
     "subPurpose": "app_fee",
     "thirdPartyActualCost": 38,
     "landlordPaidUpfront": true,
-    "billedWithin14DaysWithReceipt": true
+    "billedWithin14DaysWithReceipt": true,
+    "reportPolicy": "exempt"
    },
    "expect": {
     "status": "prohibited",
@@ -123,7 +129,8 @@
     "purpose": "application",
     "subPurpose": "app_fee",
     "thirdPartyActualCost": 75,
-    "landlordPaidUpfront": false
+    "landlordPaidUpfront": false,
+    "reportPolicy": "exempt"
    },
    "expect": {
     "status": "prohibited",
@@ -144,7 +151,8 @@
     "subPurpose": "app_fee",
     "thirdPartyActualCost": 80,
     "landlordPaidUpfront": true,
-    "billedWithin14DaysWithReceipt": true
+    "billedWithin14DaysWithReceipt": true,
+    "reportPolicy": "exempt"
    },
    "expect": {
     "status": "prohibited",
@@ -160,7 +168,8 @@
    "fee": {
     "name": "Application fee",
     "purpose": "application",
-    "subPurpose": "app_fee"
+    "subPurpose": "app_fee",
+    "reportPolicy": "exempt"
    },
    "expect": {
     "status": "unknown",
@@ -246,7 +255,8 @@
     "amount": 300,
     "frequency": "per_occurrence",
     "purpose": "management",
-    "subPurpose": "eviction_post"
+    "subPurpose": "eviction_post",
+    "trigger": "awarded by the court in an eviction case"
    },
    "expect": {
     "status": "disclose",
@@ -375,7 +385,8 @@
     "subPurpose": "pest_tenant",
     "optional": false,
     "onFirstPage": true,
-    "inListing": true
+    "inListing": true,
+    "trigger": "treatment for an infestation the tenant contributed to"
    },
    "expect": {
     "status": "clear",
@@ -463,7 +474,8 @@
     "amount": 75,
     "frequency": "per_occurrence",
     "purpose": "deposit_movein_late",
-    "subPurpose": "late"
+    "subPurpose": "late",
+    "trigger": "rent still unpaid after the 5th of the month"
    },
    "expect": {
     "status": "disclose",
@@ -488,7 +500,8 @@
     "subPurpose": "late",
     "optional": false,
     "onFirstPage": true,
-    "inListing": true
+    "inListing": true,
+    "trigger": "rent still unpaid after the 5th of the month"
    },
    "expect": {
     "status": "clear",
@@ -510,7 +523,8 @@
     "subPurpose": "late",
     "optional": false,
     "onFirstPage": true,
-    "inListing": true
+    "inListing": true,
+    "trigger": "rent still unpaid after the 5th of the month"
    },
    "expect": {
     "status": "unknown",
@@ -850,7 +864,8 @@
     "subPurpose": "late",
     "optional": false,
     "onFirstPage": true,
-    "inListing": true
+    "inListing": true,
+    "trigger": "rent still unpaid after the 5th of the month"
    },
    "expect": {
     "status": "conditional",
@@ -876,7 +891,8 @@
     "subPurpose": "late",
     "optional": false,
     "onFirstPage": true,
-    "inListing": true
+    "inListing": true,
+    "trigger": "rent still unpaid after the 5th of the month"
    },
    "expect": {
     "status": "clear",
@@ -899,7 +915,8 @@
     "subPurpose": "late",
     "optional": false,
     "onFirstPage": true,
-    "inListing": true
+    "inListing": true,
+    "trigger": "rent still unpaid after the 5th of the month"
    },
    "expect": {
     "status": "conditional",
@@ -920,7 +937,8 @@
     "subPurpose": "late",
     "optional": false,
     "onFirstPage": true,
-    "inListing": true
+    "inListing": true,
+    "trigger": "rent still unpaid after the 5th of the month"
    },
    "expect": {
     "status": "conditional",
@@ -1060,7 +1078,8 @@
     "subPurpose": "late",
     "optional": false,
     "onFirstPage": true,
-    "inListing": true
+    "inListing": true,
+    "trigger": "rent still unpaid after the 5th of the month"
    },
    "expect": {
     "status": "clear"
@@ -1078,11 +1097,214 @@
     "subPurpose": "app_fee",
     "thirdPartyActualCost": 75,
     "landlordPaidUpfront": true,
-    "billedWithin14DaysWithReceipt": true
+    "billedWithin14DaysWithReceipt": true,
+    "reportPolicy": "exempt"
    },
    "expect": {
     "status": "disclose",
     "confirmIncludes": "Under no circumstances"
+   }
+  },
+  {
+   "id": "app-fee-45-report-charged",
+   "group": "application",
+   "location": "other_il",
+   "note": "Charged even to an applicant who provides a qualifying reusable screening report (765 ILCS 705/30).",
+   "fee": {
+    "name": "Application fee",
+    "amount": 45,
+    "purpose": "application",
+    "subPurpose": "app_fee",
+    "reportPolicy": "charged"
+   },
+   "expect": {
+    "status": "prohibited",
+    "rules": [
+     "il-705-35-c-1"
+    ],
+    "citations": [
+     "765 ILCS 705/30"
+    ],
+    "headlineIncludes": "reusable screening report"
+   }
+  },
+  {
+   "id": "app-fee-45-report-unsure",
+   "group": "application",
+   "location": "other_il",
+   "note": "Whether a report qualifies under §30 is not settled: no favourable result (Illinois attorney, 2026-11-21).",
+   "fee": {
+    "name": "Application fee",
+    "amount": 45,
+    "purpose": "application",
+    "subPurpose": "app_fee",
+    "reportPolicy": "unsure"
+   },
+   "expect": {
+    "status": "unknown",
+    "flags": [
+     "report_policy_missing"
+    ]
+   }
+  },
+  {
+   "id": "app-fee-45-report-unanswered",
+   "group": "application",
+   "location": "other_il",
+   "note": "Within the cap, but the §30 question is not answered: a missing material fact, so no favourable result.",
+   "fee": {
+    "name": "Application fee",
+    "amount": 45,
+    "purpose": "application",
+    "subPurpose": "app_fee"
+   },
+   "expect": {
+    "status": "unknown",
+    "notStatus": [
+     "clear"
+    ],
+    "flags": [
+     "report_policy_missing"
+    ],
+    "citations": [
+     "765 ILCS 705/30"
+    ]
+   }
+  },
+  {
+   "id": "app-fee-75-exception-met-report-unanswered",
+   "group": "application",
+   "location": "other_il",
+   "fee": {
+    "name": "Background check",
+    "amount": 75,
+    "purpose": "application",
+    "subPurpose": "app_fee",
+    "thirdPartyActualCost": 75,
+    "landlordPaidUpfront": true,
+    "billedWithin14DaysWithReceipt": true
+   },
+   "expect": {
+    "status": "unknown",
+    "flags": [
+     "report_policy_missing"
+    ]
+   }
+  },
+  {
+   "id": "app-fee-80-receipt-65",
+   "group": "application",
+   "location": "other_il",
+   "note": "The $15 above the receipt has no support; the $65 can be charged only with all three conditions met (Illinois attorney, 2026-11-21).",
+   "fee": {
+    "name": "Background check",
+    "amount": 80,
+    "purpose": "application",
+    "subPurpose": "app_fee",
+    "thirdPartyActualCost": 65,
+    "landlordPaidUpfront": true,
+    "billedWithin14DaysWithReceipt": true,
+    "reportPolicy": "exempt"
+   },
+   "expect": {
+    "status": "prohibited",
+    "headlineIncludes": "Only $65 is supported",
+    "explanationIncludes": "extra $15"
+   }
+  },
+  {
+   "id": "late-fee-no-trigger",
+   "group": "disclosure",
+   "location": "other_il",
+   "note": "A fee charged only when something happens is listed with its trigger.",
+   "fee": {
+    "name": "Late fee",
+    "amount": 50,
+    "frequency": "per_occurrence",
+    "purpose": "deposit_movein_late",
+    "subPurpose": "late",
+    "optional": false,
+    "onFirstPage": true,
+    "inListing": true
+   },
+   "expect": {
+    "status": "unknown",
+    "flags": [
+     "trigger_missing"
+    ],
+    "headlineIncludes": "when this fee applies"
+   }
+  },
+  {
+   "id": "pest-unsure",
+   "group": "boundary",
+   "location": "other_il",
+   "note": "Cause of the infestation not verified: hold the charge (Illinois attorney, 2026-11-21).",
+   "fee": {
+    "name": "Pest treatment charge",
+    "amount": 250,
+    "frequency": "per_occurrence",
+    "trigger": "treatment for an infestation",
+    "purpose": "maintenance",
+    "subPurpose": "pest_unsure",
+    "optional": false,
+    "onFirstPage": true,
+    "inListing": true
+   },
+   "expect": {
+    "status": "unknown",
+    "notStatus": [
+     "clear",
+     "disclose"
+    ]
+   }
+  },
+  {
+   "id": "pest-tenant-chicago",
+   "group": "local",
+   "location": "chicago",
+   "note": "Chicago's pest-control duties apply whatever the RLTO coverage.",
+   "fee": {
+    "name": "Pest treatment charge",
+    "amount": 250,
+    "frequency": "per_occurrence",
+    "trigger": "treatment for an infestation the tenant contributed to",
+    "purpose": "maintenance",
+    "subPurpose": "pest_tenant",
+    "optional": false,
+    "onFirstPage": true,
+    "inListing": true
+   },
+   "expect": {
+    "status": "disclose",
+    "confirmIncludes": "7-28-830",
+    "citations": [
+     "Chicago Municipal Code § 7-28-830, § 14X-3-308"
+    ]
+   }
+  },
+  {
+   "id": "tenant-damage-actual-cost",
+   "group": "boundary",
+   "location": "other_il",
+   "note": "Repair of tenant-caused damage at actual cost: described in the lease, not a fee for the fee page (Illinois attorney, 2026-11-21).",
+   "fee": {
+    "name": "Damage repair",
+    "amount": null,
+    "frequency": "per_occurrence",
+    "purpose": "maintenance",
+    "subPurpose": "tenant_damage"
+   },
+   "expect": {
+    "status": "clear",
+    "rules": [
+     "il-705-35-c-9",
+     "il-705-35-c-7"
+    ],
+    "flags": [
+     "lease_term_only"
+    ],
+    "hasDisclosureText": false
    }
   }
  ],
@@ -1210,7 +1432,8 @@
      "amount": 40,
      "frequency": "one_time",
      "purpose": "application",
-     "subPurpose": "app_fee"
+     "subPurpose": "app_fee",
+     "reportPolicy": "exempt"
     },
     {
      "id": "a2",
@@ -1218,7 +1441,8 @@
      "amount": 40,
      "frequency": "one_time",
      "purpose": "application",
-     "subPurpose": "app_fee"
+     "subPurpose": "app_fee",
+     "reportPolicy": "exempt"
     }
    ],
    "expect": {
@@ -1240,7 +1464,8 @@
      "amount": 20,
      "frequency": "one_time",
      "purpose": "application",
-     "subPurpose": "app_fee"
+     "subPurpose": "app_fee",
+     "reportPolicy": "exempt"
     },
     {
      "id": "a2",
@@ -1248,7 +1473,8 @@
      "amount": 30,
      "frequency": "one_time",
      "purpose": "application",
-     "subPurpose": "app_fee"
+     "subPurpose": "app_fee",
+     "reportPolicy": "exempt"
     }
    ],
    "expect": {
@@ -1270,7 +1496,8 @@
      "amount": 40,
      "frequency": "one_time",
      "purpose": "application",
-     "subPurpose": "app_fee"
+     "subPurpose": "app_fee",
+     "reportPolicy": "exempt"
     },
     {
      "id": "a2",
@@ -1278,7 +1505,8 @@
      "amount": 40,
      "frequency": "one_time",
      "purpose": "application",
-     "subPurpose": "app_fee"
+     "subPurpose": "app_fee",
+     "reportPolicy": "exempt"
     }
    ],
    "expect": {
@@ -1300,7 +1528,8 @@
      "amount": 40,
      "frequency": "one_time",
      "purpose": "application",
-     "subPurpose": "app_fee"
+     "subPurpose": "app_fee",
+     "reportPolicy": "exempt"
     },
     {
      "id": "a2",
@@ -1308,7 +1537,8 @@
      "amount": 40,
      "frequency": "one_time",
      "purpose": "application",
-     "subPurpose": "app_fee"
+     "subPurpose": "app_fee",
+     "reportPolicy": "exempt"
     }
    ],
    "expect": {
@@ -1327,7 +1557,8 @@
      "amount": 45,
      "frequency": "one_time",
      "purpose": "application",
-     "subPurpose": "app_fee"
+     "subPurpose": "app_fee",
+     "reportPolicy": "exempt"
     },
     {
      "id": "a2",
@@ -1336,7 +1567,8 @@
      "frequency": "one_time",
      "purpose": "application",
      "subPurpose": "app_fee",
-     "thirdPartyActualCost": 40
+     "thirdPartyActualCost": 40,
+     "reportPolicy": "exempt"
     }
    ],
    "expect": {
@@ -1359,7 +1591,8 @@
      "subPurpose": "late",
      "optional": false,
      "onFirstPage": true,
-     "inListing": true
+     "inListing": true,
+     "trigger": "rent still unpaid after the 5th of the month"
     },
     {
      "id": "l2",
@@ -1370,7 +1603,8 @@
      "subPurpose": "late",
      "optional": false,
      "onFirstPage": true,
-     "inListing": true
+     "inListing": true,
+     "trigger": "rent still unpaid after the 5th of the month"
     }
    ],
    "expect": {
@@ -1395,7 +1629,8 @@
      "subPurpose": "late",
      "optional": false,
      "onFirstPage": true,
-     "inListing": true
+     "inListing": true,
+     "trigger": "rent still unpaid after the 5th of the month"
     },
     {
      "id": "l2",
@@ -1406,7 +1641,8 @@
      "subPurpose": "late",
      "optional": false,
      "onFirstPage": true,
-     "inListing": true
+     "inListing": true,
+     "trigger": "rent still unpaid after the 5th of the month"
     }
    ],
    "expect": {
@@ -1428,7 +1664,8 @@
      "subPurpose": "late",
      "optional": false,
      "onFirstPage": true,
-     "inListing": true
+     "inListing": true,
+     "trigger": "rent still unpaid after the 5th of the month"
     },
     {
      "id": "l2",
@@ -1439,7 +1676,8 @@
      "subPurpose": "late",
      "optional": false,
      "onFirstPage": true,
-     "inListing": true
+     "inListing": true,
+     "trigger": "rent still unpaid after the 5th of the month"
     }
    ],
    "expect": {
@@ -1534,7 +1772,8 @@
      "subPurpose": "late",
      "optional": false,
      "onFirstPage": true,
-     "inListing": true
+     "inListing": true,
+     "trigger": "rent still unpaid after the 5th of the month"
     },
     {
      "id": "l2",
@@ -1545,7 +1784,8 @@
      "subPurpose": "late",
      "optional": false,
      "onFirstPage": true,
-     "inListing": true
+     "inListing": true,
+     "trigger": "rent still unpaid after the 5th of the month"
     }
    ],
    "expect": {
