@@ -424,8 +424,8 @@ function disclosure(fee: FeeInput, outcome: Extract<Outcome, { type: 'disclosure
   }
 
   const disclosureText = `${fee.name.trim() || '[Fee name]'}: ${money(fee.amount)}, ${whenCharged(fee)}. Non-optional.`;
-  const firstPageCaveat =
-    'Placement: the complete Summary of Rights for Safer Homes goes first in the lease, and the page that lists this fee immediately after it. Whether that page counts as the first page under (b) is not confirmed by any published decision or official interpretation.';
+  // Where the fee page goes, and what is still open about it, is said where the page is built
+  // (the first-page generator and the pack), not in every fee's result.
 
   if (actions.length === 0) {
     return {
@@ -433,10 +433,7 @@ function disclosure(fee: FeeInput, outcome: Extract<Outcome, { type: 'disclosure
       explanation:
         'What this fee covers is not on the prohibited list in (c), and you confirmed it is disclosed on the first page of the lease and in the listing.',
       ruleIds,
-      confirm: [
-        'The amount on the first page of the lease and in the listing matches what you actually charge.',
-        firstPageCaveat,
-      ],
+      confirm: ['The amount on the first page of the lease and in the listing matches what you actually charge.'],
       notes,
       flags,
       disclosureText,
@@ -450,7 +447,6 @@ function disclosure(fee: FeeInput, outcome: Extract<Outcome, { type: 'disclosure
       'What this fee covers is not on the prohibited list in (c). As a non-optional fee it must be disclosed on the first page of the lease and in the listing under (b).',
     ruleIds,
     actions,
-    confirm: [firstPageCaveat],
     notes,
     flags,
     disclosureText,

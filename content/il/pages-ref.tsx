@@ -210,9 +210,7 @@ export const IL_FAQS: Faq[] = [
     short: 'Every non-optional fee, one-time or recurring.',
     a: (
       <>
-        A fee that is not stated there is one the tenant is not liable to pay. {SCOPE} The Summary of Rights for Safer Homes goes at the very front of the
-        lease; IDHR says the summary law allows the fee page right after it, but whether that
-        page counts as the first page under the fee law is not confirmed. See{' '}
+        A fee that is not stated there is one the tenant is not liable to pay. {SCOPE} See{' '}
         <Link href="/il/first-page-disclosure/">first-page disclosure</Link>.
       </>
     ),

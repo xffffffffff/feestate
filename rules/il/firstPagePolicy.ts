@@ -66,7 +66,8 @@ export const IL_FIRST_PAGE_POLICY: FirstPagePolicy = {
     {
       id: 'summary_first',
       label: 'Immediately after the complete, signed Summary of Rights for Safer Homes',
-      basis: 'The order IDHR told us the summary law allows. The summary is four pages, so this page usually comes fifth; no published decision or official interpretation yet confirms that this meets the §35(b) first-page rule.',
+      // What is still open is said once on this screen, in the delivery note next to the buttons.
+      basis: 'The order IDHR told us the summary law allows.',
     },
   ],
 };

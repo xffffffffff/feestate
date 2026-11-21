@@ -361,7 +361,7 @@ const CHECKLIST: { title: string; items: string[] }[] = [
       'A fee charged only when something happens, such as a late fee, is listed with what triggers it and its amount or formula, outside any total.',
       'A refundable security deposit is shown on its own line, outside the fee totals.',
       'An application fee already paid is shown as paid, not as due at signing.',
-      'The Summary of Rights for Safer Homes is the first page of the lease, signed by each tenant at the bottom of each page, and the fee page follows it. Whether that fee page counts as “the first page” under §35(b) is not yet confirmed.',
+      'The Summary of Rights for Safer Homes is the first page of the lease, signed by each tenant at the bottom of each page, and the fee page follows it.',
       'Every non-optional fee is in the listing, or on a page the listing links to, from the day the unit is listed.',
       'The lease disclosure or the listing says whether rent includes utilities.',
       'Syndicated copies of the listing still show the fees.',
@@ -560,9 +560,7 @@ export const packPage: ContentPage = {
       <h2 id="limits">What it is not</h2>
       <p>
         These are templates and starting points. They are not a lease, not legal advice, and using
-        them does not mean a lease complies with the law. What is still open about the fee page and
-        the Safer Homes summary applies to the Word version too; see{' '}
-        <Link href="/il/first-page-disclosure/#conflict">the first-page page</Link>.
+        them does not mean a lease complies with the law.
       </p>
       <h2 id="buy">Buying and unlocking</h2>
       <p>
