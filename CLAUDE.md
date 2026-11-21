@@ -55,7 +55,8 @@ bash deploy/tests/run.sh  # 部署脚本桩测试
 - 价格以后端为准，前端只传商品 id。构建时 `next.config.ts` 读一次 `/api/config`，把现价和促销写进静态 HTML（`lib/buildPrices.ts`）；浏览器加载后仍以 `/api/config` 为准。改价或促销结束后要重新构建，静态页才同步。
 - 运营主体和卖方写在 `lib/site.ts`（`SELLER_NAME`、`SELLER_ADDRESS`），条款、隐私页、页脚共用。
 - 本地预览靠 `.env.local` 的 `NEXT_PUBLIC_UNLOCK_ALL=1` 打开付费工具，线上不会有这个变量。
-- 真实 Stripe 支付与 Resend 发信：用户告知 2026-11-17 已在线上走通（本仓库没有测试记录，会话里也没有亲自验证）。
+- 真实 Stripe 支付与 Resend 发信：用户告知 2026-11-17 已在线上走通（本仓库没有测试记录，会话里也没有亲自验证）。2026-11-21 用户换浏览器找回时收不到邮件，当时公开 DNS 里 feestate.com 没有 Resend 的 DKIM 与 `send` 记录（windx.uk 有）；用户修复后成功找回（用户告知）。注意：`/api/restore/request` 发信失败也照样回 200（防枚举），只在日志留 `restore email failed <状态码>`。再收不到，先查 `docker logs feestate-api` 和 Resend 的域名验证。
+- Stripe 收据的名称、图标、颜色、客服邮箱来自 Stripe 账户的 Branding 与 Public details（2026-11-21 已改为 FeeState、`mail@feestate.com`）；收据上的商品行来自 PaymentIntent 的 `description`（契约 v2.4）。
 - 销售税：**暂不代收**（用户决定，2026-11-17：外国卖家在美国要有 nexus 才有代收义务，现阶段销量远未到各州经济 nexus 门槛）。代码里没有计税逻辑。结账页不显示 Tax 一行（用户决定，2026-11-19：不计税时不显示），条款「we do not add tax at checkout」保持不变，不要改。将来要接时按 `docs/stripe-tax-plan-2026-11-17.md`（$39 含税价）实施。伊利诺伊对远程零售商的 200 笔门槛已自 2026-01-01 取消（IDOR 公告 FY 2026-12，2026-11-19 核实），公告所述只剩前 12 个月 $100k 销售额一项，且针对有形动产；本站数字产品是否适用、在哪些州登记，要请税务顾问判断。后台的订单笔数只是运营数字，不要再写成法定门槛。
 
 ## 管理后台与运行时开关
