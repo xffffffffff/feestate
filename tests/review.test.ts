@@ -1,35 +1,39 @@
 import { describe, expect, it } from 'vitest';
+import { getPage, pageBylineText } from '@/content';
 import { IL_ITEMS } from '@/content/il/items-data';
-import { pageReviewScope, type ReviewStep } from '@/content/il/changelog';
+import { attorneyReviewRows, pageIllinoisReviewDate, type ReviewStep } from '@/content/il/changelog';
 
-describe('page review byline', () => {
+describe('line at the top of a page, and the review table', () => {
   const ai: ReviewStep = { step: 'a', state: 'done', by: 'ai', note: '' };
-  const attorney: ReviewStep = { step: 'l', state: 'done', by: 'attorney', note: '' };
+  const attorney: ReviewStep = { step: 'l', state: 'done', date: '2026-11-17', by: 'attorney', note: '' };
+  const illinois: ReviewStep = { step: 'i', state: 'done', date: '2026-11-19', by: 'attorney_il', note: '' };
+  const REVIEWED = ['application-fee', 'chicago-rlto', 'cook-county-rtlo', 'first-page-disclosure', 'landlord-pack'];
 
-  it('does not claim attorney review on the prohibited-fee pages', () => {
-    for (const item of IL_ITEMS) {
-      expect(pageReviewScope(item.slug), item.slug).toContain('has not been reviewed by an attorney');
-    }
-    expect(pageReviewScope('faq')).toContain('has not been reviewed by an attorney');
+  it('gives the Illinois review date only on the pages it covered in part', () => {
+    for (const slug of REVIEWED) expect(pageIllinoisReviewDate(slug, [ai, attorney, illinois]), slug).toBe('2026-11-19');
+    for (const item of IL_ITEMS) expect(pageIllinoisReviewDate(item.slug, [ai, attorney, illinois]), item.slug).toBeNull();
+    expect(pageIllinoisReviewDate('faq', [ai, attorney, illinois])).toBeNull();
+    // Neither an AI check nor the other attorney's review alone puts a date at the top of a page.
+    expect(pageIllinoisReviewDate('chicago-rlto', [ai, attorney])).toBeNull();
   });
 
-  it('names what the review covered, and what changed after it', () => {
-    expect(pageReviewScope('first-page-disclosure')).toContain('covered the first-page placement');
-    expect(pageReviewScope('chicago-rlto')).toContain('updated after that review');
-    expect(pageReviewScope('cook-county-rtlo')).toContain('updated after that review');
+  it('says "in part" wherever it names the review, and nothing about review elsewhere', () => {
+    expect(pageBylineText('il', getPage('il', 'chicago-rlto')!)).toBe(
+      'Published November 17, 2026 · Reviewed in part by an Illinois-licensed attorney on November 19, 2026',
+    );
+    expect(pageBylineText('il', getPage('il', 'faq')!)).toBe('Published November 17, 2026');
   });
 
-  it('claims no attorney review until one is marked done', () => {
-    expect(pageReviewScope('chicago-rlto', [ai])).toContain('has not been reviewed by an attorney');
-    expect(pageReviewScope('chicago-rlto', [ai, attorney])).toContain('not licensed in Illinois');
-  });
-
-  it('names the Illinois-licensed attorney only where that review covered content, and says what it covered', () => {
-    const illinois: ReviewStep = { step: 'i', state: 'done', date: '2026-11-19', by: 'attorney_il', note: '' };
-    expect(pageReviewScope('chicago-rlto', [ai, attorney])).not.toContain('Illinois-licensed');
-    expect(pageReviewScope('chicago-rlto', [ai, attorney, illinois])).toContain('an Illinois-licensed attorney reviewed adding late charges');
-    expect(pageReviewScope('application-fee', [ai, attorney, illinois])).toContain('the rest of this page has not been reviewed by an attorney');
-    for (const item of IL_ITEMS) expect(pageReviewScope(item.slug, [ai, attorney, illinois]), item.slug).not.toContain('Illinois-licensed');
-    expect(pageReviewScope('faq', [ai, attorney, illinois])).not.toContain('Illinois-licensed');
+  it('lists what each review covered, and what changed after it, page by page', () => {
+    const rows = attorneyReviewRows([ai, attorney, illinois]);
+    expect(rows.map((r) => r.slug).sort()).toEqual(REVIEWED);
+    const chicago = rows.find((r) => r.slug === 'chicago-rlto')!;
+    expect(chicago.illinois).toContain('reviewed adding late charges');
+    expect(chicago.attorney).toContain('not licensed in Illinois, November 17, 2026');
+    expect(chicago.attorney).toContain('updated after that review');
+    expect(rows.find((r) => r.slug === 'first-page-disclosure')!.attorney).toContain('covered the first-page placement');
+    expect(rows.find((r) => r.slug === 'application-fee')!.attorney).toBeNull();
+    expect(attorneyReviewRows([ai])).toEqual([]);
+    expect(attorneyReviewRows([ai, attorney]).every((r) => r.illinois === null)).toBe(true);
   });
 });

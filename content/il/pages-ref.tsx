@@ -3,8 +3,10 @@ import { longDate, STATUS_LABEL } from '@/engine/format';
 import { STATUS_ORDER } from '@/engine/types';
 import { ilRuleset } from '@/rules/il';
 import type { ContentPage } from '../types';
-import { CHANGELOG, REVIEW_STEPS } from './changelog';
-import { Cite } from './pages-law';
+import { attorneyReviewRows, CHANGELOG, REVIEW_STEPS } from './changelog';
+import { firstPagePage } from './pages-disclosure';
+import { applicationPage, Cite } from './pages-law';
+import { chicagoPage, cookPage, packPage } from './pages-phase2';
 import { inlineText } from '@/lib/plainText';
 
 export interface Faq {
@@ -263,10 +265,13 @@ export const methodologyPage: ContentPage = {
   h1: 'How the Illinois landlord fee checker works',
   lede: 'Every result traces back to a subsection of 765 ILCS 705/35. This page lists the sources, explains how results are reached, says what the tool does not cover, and logs each change to the rules.',
   short: 'Methodology and changelog',
-  updated: '2026-11-20',
+  updated: '2026-11-21',
   ownSources: true,
   Body: () => {
     const rs = ilRuleset;
+    const reviewedLabel: Record<string, string> = Object.fromEntries(
+      [firstPagePage, packPage, applicationPage, chicagoPage, cookPage].map((p) => [p.slug, p.short]),
+    );
     return (
       <>
         <h2 id="sources">Sources</h2>
@@ -317,13 +322,37 @@ export const methodologyPage: ContentPage = {
             </tbody>
           </table>
         </div>
+        <h3 id="review-by-page">What attorney review covered, page by page</h3>
         <p>
-          The line at the top of each page says what applies to that page. Attorney review is shown
-          only on the first-page disclosure, Landlord Pack, Chicago and Cook County pages, for the
-          topics it covered. Other pages, including the ten individual fee pages and the FAQ, are
-          labelled as not reviewed by an attorney. Changes made after November 17, 2026 have not
-          been reviewed by an attorney.
+          Where the Illinois-licensed attorney’s review covered part of a page, the line at the top
+          of that page gives its date. This table says what each review covered on each page, and
+          what changed after it. Every other page, including the ten individual fee pages and the
+          FAQ, has not been reviewed by an attorney.
         </p>
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th style={{ width: 190 }}>Page</th>
+                <th>What the review covered</th>
+              </tr>
+            </thead>
+            <tbody>
+              {attorneyReviewRows().map((r) => (
+                <tr key={r.slug}>
+                  <td>
+                    <Link href={`/il/${r.slug}/`}>{reviewedLabel[r.slug] ?? r.slug}</Link>
+                  </td>
+                  <td>
+                    {r.illinois}
+                    {r.illinois && r.attorney ? <br /> : null}
+                    {r.attorney}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
 
         <h2 id="results">How results are reached</h2>
         <ol>

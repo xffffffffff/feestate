@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { IL_KEY_FACTS } from './il/facts';
-import { getPageReviewScope, getPages } from './index';
-import { BRAND, LIVE_PRODUCT_IDS, PRODUCTS, SITE_LAUNCHED, SITE_URL } from '@/lib/site';
+import { getPages, pageBylineText } from './index';
+import { BRAND, LIVE_PRODUCT_IDS, PRODUCTS, SITE_URL } from '@/lib/site';
 import { chicagoDateTime, formatUsd, parseBuildPrices } from '@/lib/buildPrices';
 import { plainText } from '@/lib/plainText';
 import { getRuleset } from '@/rules';
@@ -80,14 +80,13 @@ export function buildLlmsFullTxt(): string {
     '',
   ];
   for (const p of pages) {
-    const published = p.published ?? SITE_LAUNCHED;
     parts.push(
       '---',
       '',
       `# ${p.h1}`,
       '',
       `URL: ${SITE_URL}/il/${p.slug}/`,
-      `Published ${published} · Updated ${p.updated} · ${getPageReviewScope('il', p.slug) ?? 'review status not recorded'}`,
+      `${pageBylineText('il', p)} · How we check: ${SITE_URL}/il/methodology/#review-by-page`,
       '',
       p.lede,
       '',

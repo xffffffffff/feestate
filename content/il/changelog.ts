@@ -114,7 +114,8 @@ export interface ReviewStep {
   date?: string;
   note: string;
   /**
-   * Who did it. Page bylines use these together with ATTORNEY_REVIEW_BY_PAGE.
+   * Who did it. The page tops and the methodology review table use these with ILLINOIS_REVIEW_BY_PAGE
+   * and ATTORNEY_REVIEW_BY_PAGE.
    * 'attorney': an attorney not licensed in Illinois. 'attorney_il': licensed in Illinois.
    */
   by: 'ai' | 'person' | 'attorney' | 'attorney_il';
@@ -207,9 +208,9 @@ const ILLINOIS_REVIEW_BY_PAGE: Record<string, string> = {
 };
 
 /**
- * Pages whose subject is inside the recorded attorney review. A page not listed here is labelled
- * as not reviewed, so a new page cannot inherit the claim. Add `changedSince` when reviewed
- * content on a page changes after the review.
+ * Pages whose subject is inside the recorded attorney review. A page not listed here is not in the
+ * methodology page's review table, so a new page cannot inherit the claim. Add `changedSince` when
+ * reviewed content on a page changes after the review.
  */
 const ATTORNEY_REVIEW_BY_PAGE: Record<string, { covered: string; changedSince?: string }> = {
   'first-page-disclosure': {
@@ -228,21 +229,42 @@ const ATTORNEY_REVIEW_BY_PAGE: Record<string, { covered: string; changedSince?: 
 };
 
 /**
- * One line at the top of a content page saying how far review has got for that page. Never says
- * "reviewed" for an AI check. Names the Illinois-licensed attorney only on the pages in
- * ILLINOIS_REVIEW_BY_PAGE, and only for the content listed there.
+ * The date shown in the line at the top of a page: the Illinois-licensed attorney's review, on the
+ * pages in ILLINOIS_REVIEW_BY_PAGE only (the line says "in part"), or null. What it covered is in
+ * the methodology page's table (attorneyReviewRows).
  */
-export function pageReviewScope(slug: string, steps: ReviewStep[] = REVIEW_STEPS): string {
-  const done = (by: ReviewStep['by']) => steps.some((s) => s.by === by && s.state === 'done');
-  const checked = done('ai') ? 'Checked against the statute with AI assistance' : 'Not yet checked against the statute';
-  // The Illinois-licensed attorney's answers, named only for the content they covered on this page.
-  const ilStep = steps.find((s) => s.by === 'attorney_il' && s.state === 'done');
-  const il = ilStep ? ILLINOIS_REVIEW_BY_PAGE[slug] : undefined;
-  const ilPart = il ? ` · an Illinois-licensed attorney reviewed ${il}${ilStep?.date ? ` (${longDate(ilStep.date)})` : ''}` : '';
-  const review = ATTORNEY_REVIEW_BY_PAGE[slug];
-  if (!review || !done('attorney')) {
-    return `${checked}${ilPart} · ${il ? 'the rest of this page has not been reviewed by an attorney' : 'this page has not been reviewed by an attorney'}`;
-  }
-  const changed = review.changedSince ? `; ${review.changedSince}` : '';
-  return `${checked}${ilPart} · attorney review (not licensed in Illinois) covered ${review.covered}${changed}`;
+export function pageIllinoisReviewDate(slug: string, steps: ReviewStep[] = REVIEW_STEPS): string | null {
+  const ilStep = steps.find((s) => s.by === 'attorney_il' && s.state === 'done' && s.date);
+  return ilStep && ILLINOIS_REVIEW_BY_PAGE[slug] ? ilStep.date! : null;
+}
+
+export interface AttorneyReviewRow {
+  slug: string;
+  /** What the Illinois-licensed attorney reviewed on this page, with the date. */
+  illinois: string | null;
+  /** What the attorney not licensed in Illinois covered, with the date and what changed after. */
+  attorney: string | null;
+}
+
+/** What each attorney review covered, page by page, for the methodology page. Pages not listed were not reviewed. */
+export function attorneyReviewRows(steps: ReviewStep[] = REVIEW_STEPS): AttorneyReviewRow[] {
+  const done = (by: ReviewStep['by']) => steps.find((s) => s.by === by && s.state === 'done');
+  const il = done('attorney_il');
+  const at = done('attorney');
+  const on = (s: ReviewStep) => (s.date ? `, ${longDate(s.date)}` : '');
+  const slugs = [...new Set([...Object.keys(ILLINOIS_REVIEW_BY_PAGE), ...Object.keys(ATTORNEY_REVIEW_BY_PAGE)])];
+  return slugs
+    .map((slug) => {
+      const scope = ILLINOIS_REVIEW_BY_PAGE[slug];
+      const review = ATTORNEY_REVIEW_BY_PAGE[slug];
+      return {
+        slug,
+        illinois: il && scope ? `Illinois-licensed attorney${on(il)}: reviewed ${scope}.` : null,
+        attorney:
+          at && review
+            ? `Attorney not licensed in Illinois${on(at)}: covered ${review.covered}${review.changedSince ? `; ${review.changedSince}` : ''}.`
+            : null,
+      };
+    })
+    .filter((r) => r.illinois || r.attorney);
 }

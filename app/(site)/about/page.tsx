@@ -70,16 +70,14 @@ export default function About() {
               <>
                 {' '}
                 On {longDate(illinois.date!)}, an Illinois-licensed attorney answered written questions
-                on some topics. The line at the top of each page says which review covered what on
-                that page. The rest of the site has not been reviewed by an Illinois-licensed attorney.
+                on some topics; pages with content that review covered show its date at the top. The
+                rest of the site has not been reviewed by an Illinois-licensed attorney.
               </>
             ) : (
-              <>
-                {attorney ? ' Each page says whether that review covered it.' : null} Review by an
-                Illinois-licensed attorney has not been done.
-              </>
+              <> Review by an Illinois-licensed attorney has not been done.</>
             )}{' '}
-            The full list of checks is on <Link href="/il/methodology/#status">how we check</Link>.
+            What each review covered on each page, and the full list of checks, are on{' '}
+            <Link href="/il/methodology/#review-by-page">how we check</Link>.
           </p>
 
           <h2 id="not-advice">What this site is not</h2>

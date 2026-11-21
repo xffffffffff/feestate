@@ -1,7 +1,9 @@
 import type { ContentPage, SiteMenu } from './types';
 import { ilPages } from './il';
 import { ilMenu } from './il/menu';
-import { pageReviewScope as ilPageReviewScope } from './il/changelog';
+import { pageIllinoisReviewDate as ilPageIllinoisReviewDate } from './il/changelog';
+import { longDate } from '@/engine/format';
+import { SITE_LAUNCHED } from '@/lib/site';
 
 const PAGES: Record<string, ContentPage[]> = {
   il: ilPages,
@@ -23,13 +25,19 @@ export function getMenu(state: string): SiteMenu | undefined {
   return MENUS[state];
 }
 
-const PAGE_REVIEW_SCOPE: Record<string, (slug: string) => string> = {
-  il: ilPageReviewScope,
+const PAGE_IL_REVIEW_DATE: Record<string, (slug: string) => string | null> = {
+  il: ilPageIllinoisReviewDate,
 };
 
-/** How far legal review has got for one page, for its byline. */
-export function getPageReviewScope(state: string, slug: string): string | undefined {
-  return PAGE_REVIEW_SCOPE[state]?.(slug);
+/**
+ * The line at the top of a content page, without its "how we check" link: the publication date,
+ * and the date of the state-licensed attorney's review where it covered part of the page. What
+ * each review covered is in the methodology page's table. Shared by the page and llms-full.txt.
+ */
+export function pageBylineText(state: string, page: ContentPage): string {
+  const reviewed = PAGE_IL_REVIEW_DATE[state]?.(page.slug) ?? null;
+  const review = reviewed ? ` · Reviewed in part by an Illinois-licensed attorney on ${longDate(reviewed)}` : '';
+  return `Published ${longDate(page.published ?? SITE_LAUNCHED)}${review}`;
 }
 
 export type { ContentPage, SiteMenu } from './types';

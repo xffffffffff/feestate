@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getPage, getPageReviewScope, getPages } from '@/content';
+import { getPage, getPages, pageBylineText } from '@/content';
 import { longDate } from '@/engine/format';
 import { BRAND, PRODUCTS, SITE_LAUNCHED, SITE_URL, STATES } from '@/lib/site';
 import { SHARE_IMAGE_URL, breadcrumbs, jsonLd, legislationNode, organizationRef, pageTitle, productNode, shareMetadata } from '@/lib/structuredData';
@@ -50,7 +50,8 @@ export default async function ContentRoute({ params }: Props) {
 
   // Structured data, matching what is visible on the page: the breadcrumb trail shown above the
   // title, an Article for guides, and the Product with its current offer for the pack. No author
-  // is shown on the page, so the organisation is named; the dates are the ones the byline shows.
+  // is shown on the page, so the organisation is named; datePublished is the one the byline shows,
+  // dateModified the page's last content change (also the sitemap lastmod).
   // `about` names the state fee section shown in the header, plus any local law the page covers.
   const published = page.published ?? SITE_LAUNCHED;
   const statuteUrl = rs.meta.sources.find((s) => s.id === 'ilcs')?.url ?? null;
@@ -119,10 +120,10 @@ export default async function ContentRoute({ params }: Props) {
             <page.Lead />
           </div>
         ) : null}
+        {/* Publication date, the date of the state-licensed attorney's review where it covered part
+            of this page, and the link to what each review covered (methodology #review-by-page). */}
         <p className="byline">
-          {published === page.updated ? '' : `Published ${longDate(published)} · `}Updated {longDate(page.updated)} · {getPageReviewScope(state, slug) ?? 'review status not recorded'} · rules version{' '}
-          {rs.meta.version} ·{' '}
-          <Link href={`/${state}/methodology/`}>how we check</Link>
+          {pageBylineText(state, page)} · <Link href={`/${state}/methodology/#review-by-page`}>how we check</Link>
         </p>
       </header>
 
