@@ -62,22 +62,20 @@ export default function About() {
 
           <h2 id="review">What review the content has had</h2>
           <p>
-            The rules have been checked against the statute with AI assistance.
             {attorney ? (
-              <> An attorney not licensed in Illinois reviewed some topics on {longDate(attorney.date!)}.</>
+              <>An attorney not licensed in Illinois reviewed some topics on {longDate(attorney.date!)}. </>
             ) : null}
             {illinois ? (
               <>
-                {' '}
                 On {longDate(illinois.date!)}, an Illinois-licensed attorney answered written questions
                 on some topics; pages with content that review covered show its date at the top. The
                 rest of the site has not been reviewed by an Illinois-licensed attorney.
               </>
             ) : (
-              <> Review by an Illinois-licensed attorney has not been done.</>
+              <>Review by an Illinois-licensed attorney has not been done.</>
             )}{' '}
-            What each review covered on each page, and the full list of checks, are on{' '}
-            <Link href="/il/methodology/#review-by-page">how we check</Link>.
+            What each review covered on each page, and every check of the rules against the statute,
+            are on <Link href="/il/methodology/#review-by-page">how we check</Link>.
           </p>
 
           <h2 id="not-advice">What this site is not</h2>
