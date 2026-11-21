@@ -72,6 +72,20 @@ test('payment method configuration is absent by default and passed to Stripe whe
   assert.equal(configuredIntent.payment_method_configuration, id);
   assert.deepEqual(configuredIntent.automatic_payment_methods, { enabled: true });
 });
+test('payment intent names the product on the receipt and FeeState on the card statement', async t => {
+  const f = await fixture(t, { env: { PRODUCTS_ON_SALE: 'pack,portfolio' } });
+  await f.intent('Buyer@Example.com', 'pack');
+  await f.intent('buyer@example.com', 'portfolio');
+  const [pack, portfolio] = [...f.intents.values()];
+  assert.equal(pack.description, 'FeeState Landlord Pack');
+  assert.equal(portfolio.description, 'FeeState Portfolio');
+  for (const pi of [pack, portfolio]) {
+    assert.equal(pi.statement_descriptor_suffix, 'FEESTATE');
+    assert.equal(Object.hasOwn(pi, 'statement_descriptor'), false); // card payments take only the suffix
+    assert.doesNotMatch(pi.description, /@|example/i);
+  }
+  assert.equal(pack.receipt_email, 'Buyer@Example.com');
+});
 test('invalid payment method configuration fails at startup without exposing its value', () => {
   for (const value of ['invalid_secret_value', 'pmc_', 'pmc_bad value']) {
     assert.throws(

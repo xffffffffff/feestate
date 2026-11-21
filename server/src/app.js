@@ -71,6 +71,8 @@ export function createApp({ env = process.env, stripe, mailer, dataDir = env.DAT
   const ttl = Number(env.TOKEN_TTL_DAYS || 90) * 86400;
   if (!Number.isSafeInteger(ttl) || ttl < 1) throw new Error('Invalid token TTL');
   const products = [['pack', 'Landlord Pack'], ['portfolio', 'Portfolio']].map(([id, name]) => ({ id, name, currency: 'usd' }));
+  // Card statements read "<account's shortened descriptor>* FEESTATE"; Stripe applies the suffix to card payments only.
+  const statementSuffix = 'FEESTATE';
   const knownIds = new Set(products.map(p => p.id));
   const enabled = Boolean(env.STRIPE_SECRET_KEY), restoreEnabled = Boolean(env.RESEND_API_KEY);
   const sender = mailer || (restoreEnabled ? createMailer(env) : null);
@@ -220,7 +222,7 @@ export function createApp({ env = process.env, stripe, mailer, dataDir = env.DAT
         const amount = effectivePrice(settings, product.id, clock()).amount;
         db.prepare("INSERT INTO orders (id,product,email,email_norm,amount,currency,status,created_at) VALUES (?,?,?,?,?,?,'pending',?)").run(id, product.id, email, normalizeEmail(email), amount, product.currency, timestamp());
         let pi;
-        try { pi = await stripe.paymentIntents.create({ amount, currency: product.currency, automatic_payment_methods: { enabled: true }, ...(paymentMethodConfiguration && { payment_method_configuration: paymentMethodConfiguration }), receipt_email: email, metadata: { order_id: id, product: product.id } }, { idempotencyKey: id }); }
+        try { pi = await stripe.paymentIntents.create({ amount, currency: product.currency, automatic_payment_methods: { enabled: true }, ...(paymentMethodConfiguration && { payment_method_configuration: paymentMethodConfiguration }), receipt_email: email, description: `FeeState ${product.name}`, statement_descriptor_suffix: statementSuffix, metadata: { order_id: id, product: product.id } }, { idempotencyKey: id }); }
         catch (error) {
           db.prepare("UPDATE orders SET status='failed' WHERE id=? AND status='pending'").run(id);
           throw error;

@@ -1,4 +1,4 @@
-# Payments and entitlement API — contract (v2.3, 2026-11-19: quote check, safe retry, access vs refund)
+# Payments and entitlement API — contract (v2.4, 2026-11-21: receipt description, statement suffix)
 
 The static site talks to a small backend for two things: taking a payment (Stripe) and
 deciding whether a browser may use a paid tool. This file is the contract between the
@@ -16,6 +16,10 @@ v2.3 (2026-11-19) adds, without breaking v2.2 clients:
 - `/api/checkout/complete` tells "Stripe could not be reached" (`502 upstream_error`, retry) apart
   from "no such order" (`404`), and a `402` carries the PaymentIntent status.
 - Access, refunds and disputes are recorded separately. Revoking access is not a refund.
+
+v2.4 (2026-11-21), server only, no change to requests or responses: the PaymentIntent carries a
+`description` and a `statement_descriptor_suffix`, so the Stripe receipt names the product and the
+card statement names FeeState (see `/api/checkout/intent`).
 
 ## Principles
 
@@ -75,6 +79,14 @@ only way the buyer can restore the purchase later.
 Creates a pending order and a Stripe PaymentIntent (`automatic_payment_methods.enabled = true`,
 `receipt_email`, `metadata.order_id`, `metadata.product`; plus `payment_method_configuration` when
 `STRIPE_PAYMENT_METHOD_CONFIGURATION` is set, v2.2).
+
+v2.4: also `description` = `"FeeState " + product name` (e.g. `FeeState Landlord Pack`), which the
+Stripe receipt shows as the line item, and `statement_descriptor_suffix` = `"FEESTATE"`. Card
+statements then read `<shortened descriptor>* FEESTATE` (for example `WINDX* FEESTATE`); the prefix
+is the account's shortened descriptor in the Stripe Dashboard (Public details, 2–10 characters), and
+Stripe cuts the whole descriptor at 22 characters. Neither field contains the buyer's email or
+anything the client sent. Both are set only when the PaymentIntent is created; receipts already
+sent do not change.
 
 `200 { "orderId": "ord_…", "paymentIntentId": "pi_…", "product": "pack", "clientSecret": "pi_…_secret_…", "amount": 3900, "currency": "usd" }`
 
