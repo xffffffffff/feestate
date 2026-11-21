@@ -63,9 +63,20 @@ try {
     // boundingBox() is relative to the viewport; a fullPage clip is relative to the page.
     const box = await paper.boundingBox();
     const scrollY = await page.evaluate(() => window.scrollY);
+    // End the shot at the bottom of the last table row or block that fits within maxHeight, so it
+    // never cuts through a line of text (a wrapped cell can make a row taller than expected).
+    const cut = await paper.evaluate((el, max) => {
+      const top = el.getBoundingClientRect().top;
+      let best = 0;
+      for (const n of el.querySelectorAll('tr, p, h1, h2, h3, li, .fields')) {
+        const bottom = n.getBoundingClientRect().bottom - top;
+        if (bottom <= max && bottom > best) best = bottom;
+      }
+      return Math.ceil(best);
+    }, maxHeight);
     const shot = await page.screenshot({
       fullPage: true,
-      clip: { x: box.x, y: box.y + scrollY, width: box.width, height: Math.min(box.height, maxHeight) },
+      clip: { x: box.x, y: box.y + scrollY, width: box.width, height: Math.min(box.height, cut || maxHeight) },
     });
     manifest[key] = await webp(shot, path.join(OUT, name), outWidth);
     await ctx.close();

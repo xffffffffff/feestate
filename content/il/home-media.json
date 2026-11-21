@@ -2,13 +2,13 @@
   "addendum": {
     "src": "/media/home/pack-addendum.webp",
     "width": 1200,
-    "height": 930,
-    "bytes": 60264
+    "height": 830,
+    "bytes": 51514
   },
   "addendumMobile": {
     "src": "/media/home/pack-addendum-mobile.webp",
     "width": 700,
-    "height": 1600,
-    "bytes": 73668
+    "height": 1420,
+    "bytes": 63794
   }
 }
