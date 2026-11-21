@@ -125,11 +125,6 @@ export function priceOf(config: SiteConfig, id: ProductId): ProductPrice {
   return config.prices[id] ?? { cents: PRODUCTS[id].price * 100, regularCents: PRODUCTS[id].price * 100, promo: null };
 }
 
-/** $39, $19.90 */
-export function formatUsd(cents: number): string {
-  return `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
-}
-
 export function useSiteConfig(): SiteConfig {
   const [config, setConfig] = useState<SiteConfig>(FALLBACK);
   useEffect(() => {

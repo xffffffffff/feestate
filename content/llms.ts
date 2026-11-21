@@ -1,14 +1,30 @@
 import { createElement } from 'react';
 import { IL_KEY_FACTS } from './il/facts';
 import { getPageReviewScope, getPages } from './index';
-import { BRAND, SITE_LAUNCHED, SITE_URL } from '@/lib/site';
+import { BRAND, LIVE_PRODUCT_IDS, PRODUCTS, SITE_LAUNCHED, SITE_URL } from '@/lib/site';
+import { chicagoDateTime, formatUsd, parseBuildPrices } from '@/lib/buildPrices';
 import { plainText } from '@/lib/plainText';
 import { getRuleset } from '@/rules';
+
+/**
+ * "Price: $19.90 one-time (Launch offer, regular price $39; ends …)" for a product page, from the
+ * price the build read from /api/config, as on the page and in its Product structured data. Empty
+ * for other pages, and when the build had no price (the structured data leaves it out then too).
+ */
+function priceLine(slug: string): string {
+  const id = LIVE_PRODUCT_IDS.find((x) => PRODUCTS[x].path === slug);
+  const p = id ? parseBuildPrices(process.env.NEXT_PUBLIC_BUILD_PRICES)[id] : undefined;
+  if (!p) return '';
+  return p.promo
+    ? `Price: ${formatUsd(p.cents)} one-time (${p.promo.label}, regular price ${formatUsd(p.regularCents)}; ends ${chicagoDateTime(p.promo.endsAt)}).`
+    : `Price: ${formatUsd(p.cents)} one-time.`;
+}
 
 /** A short plain-text guide to the site, built from the same page data as the site itself. */
 export function buildLlmsTxt(): string {
   const pages = getPages('il').filter((p) => !p.noindex);
-  const line = (p: (typeof pages)[number]) => `- [${p.short}](${SITE_URL}/il/${p.slug}/): ${p.description}`;
+  const line = (p: (typeof pages)[number]) =>
+    `- [${p.short}](${SITE_URL}/il/${p.slug}/): ${[p.description, priceLine(p.slug)].filter(Boolean).join(' ')}`;
   const section = (title: string, list: typeof pages) => [`## ${title}`, '', ...list.map(line), ''];
   const items = pages.filter((p) => p.group === 'item');
   const local = pages.filter((p) => p.group === 'local');
@@ -75,6 +91,7 @@ export function buildLlmsFullTxt(): string {
       '',
       p.lede,
       '',
+      ...(priceLine(p.slug) ? [priceLine(p.slug), ''] : []),
       plainText(createElement(p.Body)),
       '',
     );

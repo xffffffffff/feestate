@@ -115,6 +115,45 @@ describe('full-text file for AI crawlers', () => {
   });
 });
 
+describe('price in the llms files', () => {
+  const PACK = '/il/landlord-pack/';
+  const withPrices = async (prices: object, run: (short: string, full: string) => void) => {
+    const before = process.env.NEXT_PUBLIC_BUILD_PRICES;
+    process.env.NEXT_PUBLIC_BUILD_PRICES = JSON.stringify(prices);
+    try {
+      const { buildLlmsFullTxt } = await import('@/content/llms');
+      run(buildLlmsTxt().split('\n').find((l) => l.includes(PACK)) ?? '', buildLlmsFullTxt());
+    } finally {
+      if (before === undefined) delete process.env.NEXT_PUBLIC_BUILD_PRICES;
+      else process.env.NEXT_PUBLIC_BUILD_PRICES = before;
+    }
+  };
+
+  it('gives the pack its build price and the promotion, in both files', async () => {
+    const promo = { label: 'Launch offer', endsAt: '2027-01-01T06:00:00.000Z' };
+    await withPrices({ pack: { cents: 1990, regularCents: 3900, promo } }, (short, full) => {
+      const price = 'Price: $19.90 one-time (Launch offer, regular price $39; ends Jan 1, 2027, 12:00 AM CST).';
+      expect(short).toContain(price);
+      expect(full).toContain(price);
+      expect(full.match(/^Price: /gm)).toHaveLength(1);
+    });
+  });
+
+  it('gives the regular price outside a promotion', async () => {
+    await withPrices({ pack: { cents: 3900, regularCents: 3900, promo: null } }, (short, full) => {
+      expect(short).toMatch(/Price: \$39 one-time\.$/);
+      expect(full).toContain('Price: $39 one-time.');
+    });
+  });
+
+  it('leaves the price out when the build had none', async () => {
+    await withPrices({}, (short, full) => {
+      expect(short).not.toContain('Price:');
+      expect(full).not.toContain('Price:');
+    });
+  });
+});
+
 describe('IndexNow key file', () => {
   it('is one public file whose content is its own name', async () => {
     const { readdirSync, readFileSync } = await import('node:fs');
