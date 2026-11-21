@@ -9,9 +9,9 @@ export const firstPagePage: ContentPage = {
   slug: 'first-page-disclosure',
   title: 'Illinois Lease First-Page Fee Disclosure (2027)',
   description:
-    'For Illinois leases entered into after January 1, 2027: which fees go on the first page, how that page fits with the Safer Homes summary, and a free generator.',
+    'For Illinois leases entered into after January 1, 2027: which fees go on the first page, what happens to a fee left off it, and a free generator.',
   h1: 'Fees on the first page of the lease',
-  lede: 'For Illinois residential leases entered into after January 1, 2027, every non-optional fee has to be stated on the first page of the lease. A fee left off that page is one the tenant does not have to pay. The Safer Homes summary also goes at the front of the lease; how the two fit is only partly settled.',
+  lede: 'For Illinois residential leases entered into after January 1, 2027, every non-optional fee has to be stated on the first page of the lease. A fee left off that page is one the tenant does not have to pay.',
   short: 'First-page fee disclosure',
   updated: '2026-11-21',
   printToolOnly: true,
