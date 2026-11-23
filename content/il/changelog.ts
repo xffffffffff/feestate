@@ -11,6 +11,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-11-23',
+    version: '2026-11-21.1',
+    changes: [
+      'Rules unchanged; no result changed. Four new guides for common fees that §35 does not prohibit by name: late fees, security deposits, administrative fees and amenity fees. They restate what the rules data and the existing pages already say (no state cap on late fees or deposits; how each is shown on the first page; what a fee pays for decides, not its name), and read the Chicago and Cook County figures from the local rules. Each guide has drawings, marked as fictional examples where they use made-up fees: excerpts of the generator’s fee page built from the same example data as the home page, a chart of the local late fee formulas and a comparison of deposit limits, both computed from the rules data. Checked against the enacted text with AI assistance; not reviewed by an attorney.',
+    ],
+  },
+  {
     date: '2026-11-21',
     version: '2026-11-21.1',
     changes: [

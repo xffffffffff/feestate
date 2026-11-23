@@ -472,7 +472,7 @@ export const methodologyPage: ContentPage = {
 
         <h2 id="changelog">Changelog</h2>
         {CHANGELOG.map((c) => (
-          <section key={c.version}>
+          <section key={`${c.date}-${c.version}`}>
             <h3>
               {longDate(c.date)} — version {c.version}
             </h3>

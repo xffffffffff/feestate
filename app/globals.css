@@ -3405,3 +3405,489 @@ table.data th {
   color: #b54708;
   font-size: 0.85rem;
 }
+
+/* ---------- Fee guide figures (components/FeeFigures.tsx) ----------
+   Drawings on the late fee, deposit, administrative and amenity fee guides. The looping ones share
+   one 10s timeline with fixed entry points (fig-in-N for the Nth element), so every loop starts and
+   ends together; animated properties are transform and opacity only. The plain (unanimated) styles
+   are the finished picture, which is what reduced motion and print show. */
+
+.fig {
+  margin: 1.6em 0 2em;
+}
+.fig figcaption {
+  margin-top: 8px;
+  font-size: 0.82rem;
+  color: var(--ink-3);
+}
+.loop-toggle {
+  margin-top: 8px;
+}
+
+/* The fee page excerpt, with one section pointed out */
+.paper.doc.fig-doc {
+  max-width: 100%;
+  padding: 22px 28px 20px;
+  font-size: 0.85rem;
+}
+.paper.doc.fig-doc h2 {
+  font-size: 1.2rem;
+}
+/* A picture does not scroll sideways: let its tables shrink on a phone (the generator's own preview
+   keeps its 480px minimum and scrolls). */
+.paper.doc.fig-doc .doc-table-scroll table {
+  min-width: 0;
+}
+@media (max-width: 620px) {
+  .paper.doc.fig-doc {
+    padding: 20px 18px 16px;
+  }
+  .paper.doc.fig-doc th,
+  .paper.doc.fig-doc td {
+    padding: 6px 8px;
+  }
+  .paper.doc.fig-doc th {
+    letter-spacing: 0.02em;
+  }
+  /* The heading wraps across the width: the tag goes on its own line above it, inside the ring.
+     (More specific than the base rules, which come later in this file.) */
+  .fig-doc .fig-tag {
+    position: relative;
+    top: auto;
+    right: auto;
+    display: inline-block;
+    transform: none;
+  }
+  .paper.doc.fig-doc .fig-focus h3 {
+    margin-top: 8px;
+  }
+  .loop .fig-doc .fig-tag {
+    animation-name: fig-tag-in-place;
+  }
+}
+@keyframes fig-tag-in-place {
+  0%, 51% { opacity: 0; }
+  55%, 88% { opacity: 1; }
+  92%, 100% { opacity: 0; }
+}
+.fig-seg {
+  position: relative;
+}
+.fig-focus {
+  isolation: isolate;
+}
+.fig-focus::before {
+  content: '';
+  position: absolute;
+  inset: -10px -14px -10px;
+  z-index: -1;
+  border: 2px solid var(--brand);
+  border-radius: 10px;
+  background: var(--brand-soft);
+}
+.fig-tag {
+  position: absolute;
+  top: -10px;
+  right: -14px;
+  transform: translateY(-50%);
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--brand);
+  color: #fff;
+  font-family: var(--sans);
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* One administrative fee, split by what it pays for */
+.split {
+  padding: 22px 24px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  font-family: var(--sans);
+}
+.split-fee {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  padding: 10px 16px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+.split-name {
+  font-weight: 700;
+}
+.split-amount {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.split-q {
+  margin: 14px 0 2px 20px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.prose .split-parts,
+.split-parts {
+  list-style: none;
+  margin: 0 0 0 20px;
+  padding: 0 0 0 20px;
+  border-left: 2px solid var(--line-2);
+}
+.split-parts li {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.split-parts li:last-child {
+  border-bottom: 0;
+}
+.split-parts li::before {
+  content: '';
+  position: absolute;
+  left: -20px;
+  top: 50%;
+  width: 14px;
+  border-top: 2px solid var(--line-2);
+}
+.split-what {
+  font-weight: 600;
+}
+.split-result {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.split-note {
+  font-size: 0.8rem;
+  color: var(--ink-2);
+}
+
+/* Late fee limits by rent (SVG) */
+.fig-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-family: var(--sans);
+}
+.fig-chart .grid {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.fig-chart .tick,
+.fig-chart .axis {
+  fill: var(--ink-3);
+  font-size: 15px;
+}
+.fig-chart .axis {
+  font-weight: 600;
+}
+.fig-chart .marker {
+  stroke: var(--line-2);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+}
+.fig-chart polyline {
+  fill: none;
+  stroke-width: 3.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.fig-chart .key {
+  stroke-width: 3.5;
+  stroke-linecap: round;
+}
+.fig-chart circle {
+  stroke: #fff;
+  stroke-width: 2;
+}
+.fig-chart .dot-label,
+.fig-chart .end-label {
+  font-size: 16px;
+  font-weight: 700;
+}
+.fig-chart .key-label {
+  fill: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+.fig-chart .curve-chicago polyline,
+.fig-chart .curve-chicago .key {
+  stroke: var(--brand);
+}
+.fig-chart .curve-chicago circle,
+.fig-chart .curve-chicago .dot-label,
+.fig-chart .curve-chicago .end-label {
+  fill: var(--brand);
+}
+.fig-chart .curve-cook polyline,
+.fig-chart .curve-cook .key {
+  stroke: var(--orange);
+}
+.fig-chart .curve-cook circle,
+.fig-chart .curve-cook .dot-label,
+.fig-chart .curve-cook .end-label {
+  fill: var(--orange);
+}
+
+/* Deposit limits side by side */
+.limits {
+  display: grid;
+  gap: 14px;
+  padding: 18px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-family: var(--sans);
+}
+.limits-row {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 6px 16px;
+  align-items: center;
+}
+.limits-who {
+  display: flex;
+  flex-direction: column;
+}
+.limits-who strong {
+  font-size: 0.92rem;
+}
+.limits-who span {
+  font-size: 0.75rem;
+  color: var(--ink-3);
+}
+.limits-track {
+  position: relative;
+  min-height: 36px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.limits-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--brand-soft);
+  border-right: 3px solid var(--brand);
+}
+.limits-bar.open {
+  border-right: 0;
+  background: linear-gradient(90deg, var(--gray-bg) 55%, rgba(236, 238, 241, 0));
+}
+.limits-text {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 6px 10px;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+@media (max-width: 560px) {
+  .limits-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Amenity fees: two questions */
+.flow {
+  font-family: var(--sans);
+}
+.flow-step {
+  padding: 16px 18px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.flow-q {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 12px;
+  font-weight: 600;
+}
+.flow-n {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 1.6em;
+  height: 1.6em;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #fff;
+  font-size: 0.8rem;
+}
+.flow-outs {
+  display: grid;
+  gap: 10px;
+}
+.flow-outs.two {
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+.flow-out {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-left: 4px solid;
+  border-radius: 8px;
+  font-size: 0.88rem;
+}
+.flow-out-red {
+  background: var(--red-bg);
+  border-color: var(--red);
+}
+.flow-out-brand {
+  background: var(--brand-soft);
+  border-color: var(--brand);
+}
+.flow-out-gray {
+  background: var(--gray-bg);
+  border-color: var(--gray);
+}
+.flow-ans {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.flow-cite {
+  font-size: 0.78rem;
+  color: var(--ink-2);
+}
+.flow-down {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 36px;
+  padding-left: 44px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.flow-down::before {
+  content: '';
+  position: absolute;
+  left: 30px;
+  top: 0;
+  bottom: 0;
+  border-left: 2px solid var(--line-2);
+}
+
+/* The loop: elements come in one after another, the pointed-out section last, then all leave. */
+.loop .fig-seg:nth-child(1),
+.loop .split-fee { animation: fig-in-1 10s infinite both; }
+.loop .fig-seg:nth-child(2),
+.loop .split-q { animation: fig-in-2 10s infinite both; }
+.loop .fig-seg:nth-child(3),
+.loop .split-parts li:nth-child(1) { animation: fig-in-3 10s infinite both; }
+.loop .fig-seg:nth-child(4),
+.loop .split-parts li:nth-child(2) { animation: fig-in-4 10s infinite both; }
+.loop .fig-seg:nth-child(5),
+.loop .split-parts li:nth-child(3) { animation: fig-in-5 10s infinite both; }
+.loop .split-parts li:nth-child(4) { animation: fig-in-6 10s infinite both; }
+.loop .split-parts li:nth-child(1) .split-result { animation: fig-pop-3 10s infinite both; }
+.loop .split-parts li:nth-child(2) .split-result { animation: fig-pop-4 10s infinite both; }
+.loop .split-parts li:nth-child(3) .split-result { animation: fig-pop-5 10s infinite both; }
+.loop .split-parts li:nth-child(4) .split-result { animation: fig-pop-6 10s infinite both; }
+.loop .fig-focus::before { animation: fig-ring 10s infinite both; }
+.loop .fig-tag { animation: fig-tag 10s infinite both; }
+
+.loop[data-paused] *,
+.loop[data-paused] *::before {
+  animation-play-state: paused;
+}
+
+@keyframes fig-in-1 {
+  0%, 2% { opacity: 0; transform: translateY(0.5em); animation-timing-function: var(--ease-out); }
+  6%, 88% { opacity: 1; transform: none; }
+  92%, 100% { opacity: 0; transform: none; }
+}
+@keyframes fig-in-2 {
+  0%, 9% { opacity: 0; transform: translateY(0.5em); animation-timing-function: var(--ease-out); }
+  13%, 88% { opacity: 1; transform: none; }
+  92%, 100% { opacity: 0; transform: none; }
+}
+@keyframes fig-in-3 {
+  0%, 16% { opacity: 0; transform: translateY(0.5em); animation-timing-function: var(--ease-out); }
+  20%, 88% { opacity: 1; transform: none; }
+  92%, 100% { opacity: 0; transform: none; }
+}
+@keyframes fig-in-4 {
+  0%, 23% { opacity: 0; transform: translateY(0.5em); animation-timing-function: var(--ease-out); }
+  27%, 88% { opacity: 1; transform: none; }
+  92%, 100% { opacity: 0; transform: none; }
+}
+@keyframes fig-in-5 {
+  0%, 30% { opacity: 0; transform: translateY(0.5em); animation-timing-function: var(--ease-out); }
+  34%, 88% { opacity: 1; transform: none; }
+  92%, 100% { opacity: 0; transform: none; }
+}
+@keyframes fig-in-6 {
+  0%, 37% { opacity: 0; transform: translateY(0.5em); animation-timing-function: var(--ease-out); }
+  41%, 88% { opacity: 1; transform: none; }
+  92%, 100% { opacity: 0; transform: none; }
+}
+@keyframes fig-pop-3 {
+  0%, 21% { opacity: 0; transform: scale(0.92); animation-timing-function: var(--ease-out); }
+  24%, 100% { opacity: 1; transform: none; }
+}
+@keyframes fig-pop-4 {
+  0%, 28% { opacity: 0; transform: scale(0.92); animation-timing-function: var(--ease-out); }
+  31%, 100% { opacity: 1; transform: none; }
+}
+@keyframes fig-pop-5 {
+  0%, 35% { opacity: 0; transform: scale(0.92); animation-timing-function: var(--ease-out); }
+  38%, 100% { opacity: 1; transform: none; }
+}
+@keyframes fig-pop-6 {
+  0%, 42% { opacity: 0; transform: scale(0.92); animation-timing-function: var(--ease-out); }
+  45%, 100% { opacity: 1; transform: none; }
+}
+@keyframes fig-ring {
+  0%, 46% { opacity: 0; transform: scale(1.03); animation-timing-function: var(--ease-out); }
+  51%, 88% { opacity: 1; transform: none; }
+  92%, 100% { opacity: 0; transform: none; }
+}
+@keyframes fig-tag {
+  0%, 51% { opacity: 0; transform: translateY(-20%); animation-timing-function: var(--ease-out); }
+  55%, 88% { opacity: 1; transform: translateY(-50%); }
+  92%, 100% { opacity: 0; transform: translateY(-50%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loop *,
+  .loop *::before {
+    animation: none !important;
+  }
+  .loop-toggle {
+    display: none;
+  }
+}
+@media print {
+  .loop *,
+  .loop *::before {
+    animation: none !important;
+  }
+  .loop-toggle {
+    display: none;
+  }
+}

@@ -1,0 +1,243 @@
+import type { CSSProperties } from 'react';
+import { money } from '@/engine/format';
+import { EXAMPLE_RENT, cookDepositMonths, feePageExcerpt, lateCap, lateCurves, type FeePageFocus } from '@/content/il/fee-figures';
+import { DocBlocks } from './DocBlocks';
+import { LoopFigure } from './LoopFigure';
+
+// Figures on the fee guides (content/il/pages-fees.tsx). Drawings in HTML, CSS and SVG, no
+// screenshots: the fee page excerpts come from the real document model, the numbers from the rules.
+// Each renders a whole <figure>: the drawing sits in a data-nontext wrapper, which lib/plainText.ts
+// leaves out of llms-full.txt (made-up fees are not page content); the caption stays in.
+// Citations inside drawings are plain text: a drawing is one image to assistive technology, so
+// nothing in it may take focus. Styles: globals.css, "Fee guide figures".
+
+function Figure({ caption, wide, drawing }: { caption: string; wide?: boolean; drawing: React.ReactNode }) {
+  return (
+    <figure className={`fig${wide ? ' fig-wide' : ''}`}>
+      <div data-nontext="">{drawing}</div>
+      <figcaption>{caption}</figcaption>
+    </figure>
+  );
+}
+
+// ---------- the fee page, built up section by section, with one section pointed out ----------
+
+export function FeePageDemo({ focus, tag, label, caption }: { focus: FeePageFocus; tag: string; label: string; caption: string }) {
+  const { segments, focus: f } = feePageExcerpt(focus);
+  return (
+    <Figure
+      caption={caption}
+      drawing={
+        <LoopFigure label={label}>
+          <div className="paper doc has-mark fig-doc" data-mark="EXAMPLE">
+            {segments.map((s, i) => (
+              <div key={i} className={`fig-seg${i === f ? ' fig-focus' : ''}`} style={{ '--i': i } as CSSProperties}>
+                {i === f ? <span className="fig-tag">{tag}</span> : null}
+                <DocBlocks blocks={s} />
+              </div>
+            ))}
+          </div>
+        </LoopFigure>
+      }
+    />
+  );
+}
+
+// ---------- one administrative fee, split by what it pays for ----------
+
+const ADMIN_SPLIT: { what: string; status: 'prohibited' | 'disclose' | 'unknown'; badge: string; note: string }[] = [
+  { what: 'Routine upkeep of the unit', status: 'prohibited', badge: 'Prohibited', note: '§35(c)(9)' },
+  { what: 'Answering tenant calls about lease questions', status: 'prohibited', badge: 'Prohibited', note: '§35(c)(6)' },
+  { what: 'Package room service', status: 'disclose', badge: 'Disclose', note: 'Not prohibited by name; disclose it, §35(b)' },
+  { what: 'General office overhead', status: 'unknown', badge: 'Unclear', note: 'FeeState holds it until it can be separated' },
+];
+
+export function AdminSplitDemo() {
+  return (
+    <Figure
+      caption="Fictional example. One $40 monthly “administrative fee”, checked by what each part pays for. Section 35 does not say how to split a mixed charge; checking it part by part, and holding a part that cannot be separated, is FeeState’s approach."
+      drawing={
+        <LoopFigure label="Fictional example. A $40 monthly administrative fee splits into four parts: routine upkeep of the unit, prohibited under §35(c)(9); answering tenant calls about lease questions, prohibited under §35(c)(6); package room service, not prohibited by name and to be disclosed under §35(b); general office overhead, unclear, held until it can be separated.">
+          <div className="split">
+            <div className="split-fee">
+              <span className="split-name">Administrative fee</span>
+              <span className="split-amount">$40 per month</span>
+            </div>
+            <p className="split-q">What does it pay for?</p>
+            <ul className="split-parts">
+              {ADMIN_SPLIT.map((p, i) => (
+                <li key={p.what} style={{ '--i': i } as CSSProperties}>
+                  <span className="split-what">{p.what}</span>
+                  <span className="split-result">
+                    <span className={`badge ${p.status}`}>{p.badge}</span>
+                    <span className="split-note">{p.note}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </LoopFigure>
+      }
+    />
+  );
+}
+
+// ---------- local late fee limits by rent ----------
+
+const W = 560;
+const H = 300;
+const PLOT = { left: 64, right: 488, top: 28, bottom: 236 };
+const RENT = { min: 500, max: 3000 };
+const FEE_MAX = 150;
+const x = (rent: number) => PLOT.left + ((rent - RENT.min) / (RENT.max - RENT.min)) * (PLOT.right - PLOT.left);
+const y = (fee: number) => PLOT.bottom - (fee / FEE_MAX) * (PLOT.bottom - PLOT.top);
+
+export function LateFeeChart() {
+  const curves = lateCurves();
+  const at = 1500;
+  const label = `Line chart. Highest late fee per month by monthly rent, from $${RENT.min} to $${RENT.max.toLocaleString('en-US')}. ${curves
+    .map((c) => `${c.label}: ${money(c.base)} for the first ${money(c.threshold)} of rent plus ${c.rate * 100}% of the rest (${c.source}); ${money(lateCap(c, at))} at ${money(at)} rent, ${money(lateCap(c, RENT.max))} at ${money(RENT.max)}`)
+    .join('. ')}. Section 35 itself sets no cap.`;
+  return (
+    <Figure
+      caption={`Highest late fee per month under the Chicago and suburban Cook County formulas, for rents from ${money(RENT.min)} to ${money(RENT.max)}; the dots mark ${money(at)} rent. Section 35 sets no state cap: these limits are local, and the table below gives the exact figures.`}
+      drawing={
+        <svg className="fig-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label}>
+          {[0, 50, 100, 150].map((v) => (
+            <g key={v}>
+              <line className="grid" x1={PLOT.left} x2={PLOT.right} y1={y(v)} y2={y(v)} />
+              <text className="tick" x={PLOT.left - 10} y={y(v) + 5} textAnchor="end">
+                {money(v)}
+              </text>
+            </g>
+          ))}
+          {[500, 1000, 1500, 2000, 2500, 3000].map((r) => (
+            <text key={r} className="tick" x={x(r)} y={PLOT.bottom + 24} textAnchor="middle">
+              {money(r)}
+            </text>
+          ))}
+          <text className="axis" x={(PLOT.left + PLOT.right) / 2} y={H - 8} textAnchor="middle">
+            Monthly rent
+          </text>
+          {/* Starts below the legend, which sits top left. */}
+          <line className="marker" x1={x(at)} x2={x(at)} y1={PLOT.top + 56} y2={PLOT.bottom} />
+          {curves.map((c, i) => {
+            const pts = [RENT.min, Math.max(RENT.min, c.threshold), RENT.max].map((r) => `${x(r)},${y(lateCap(c, r))}`).join(' ');
+            const end = lateCap(c, RENT.max);
+            const above = i === 0;
+            return (
+              <g key={c.location} className={`curve curve-${c.location}`}>
+                <polyline points={pts} />
+                <circle cx={x(at)} cy={y(lateCap(c, at))} r={5} />
+                {/* The higher curve's value goes above left of its dot (the line rises to the right), the lower one's below right. */}
+                <text className="dot-label" x={x(at) + (above ? -10 : 10)} y={y(lateCap(c, at)) + (above ? -10 : 22)} textAnchor={above ? 'end' : 'start'}>
+                  {money(lateCap(c, at))}
+                </text>
+                <text className="end-label" x={PLOT.right + 8} y={y(end) + 5}>
+                  {money(end)}
+                </text>
+                <line className="key" x1={PLOT.left + 14} x2={PLOT.left + 40} y1={PLOT.top + 8 + i * 26} y2={PLOT.top + 8 + i * 26} />
+                <text className="key-label" x={PLOT.left + 48} y={PLOT.top + 13 + i * 26}>
+                  {c.label}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+      }
+    />
+  );
+}
+
+// ---------- deposit limits side by side, at the example rent ----------
+
+export function DepositLimits() {
+  const rent = EXAMPLE_RENT;
+  const months = cookDepositMonths();
+  const scale = rent * 2;
+  const rows: { who: string; cite: string; amount: number | null; text: string }[] = [
+    { who: 'Section 35, statewide', cite: '765 ILCS 705/35', amount: null, text: 'No cap' },
+    { who: 'Chicago', cite: 'RLTO § 5-12-080', amount: null, text: 'No cap; rules on holding, interest and return' },
+    { who: 'Suburban Cook County', cite: 'RTLO § 42-111(a)', amount: rent * months, text: `Up to ${money(rent * months)} (${months} × rent)` },
+    { who: 'Mobile home park', cite: '765 ILCS 745/12(b)', amount: rent, text: `Up to ${money(rent)} (one month’s rent)` },
+  ];
+  return (
+    <Figure
+      caption={`Fictional example at ${money(rent)} monthly rent. Each ordinance and act has its own coverage and exclusions; the Chicago and Cook County pages say who is covered.`}
+      drawing={
+        <div
+          className="limits"
+          role="img"
+          aria-label={`Security deposit limits at ${money(rent)} monthly rent: ${rows.map((r) => `${r.who} (${r.cite}): ${r.text}`).join('; ')}.`}
+        >
+          {rows.map((r) => (
+            <div key={r.who} className="limits-row" aria-hidden="true">
+              <div className="limits-who">
+                <strong>{r.who}</strong>
+                <span>{r.cite}</span>
+              </div>
+              <div className="limits-track">
+                <span
+                  className={`limits-bar${r.amount === null ? ' open' : ''}`}
+                  style={{ width: r.amount === null ? '100%' : `${Math.round((r.amount / scale) * 100)}%` }}
+                />
+                <span className="limits-text">{r.text}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      }
+    />
+  );
+}
+
+// ---------- amenity fees: two questions ----------
+
+export function AmenityDecision() {
+  return (
+    <Figure
+      caption="Two questions decide what §35 asks of an amenity fee. For a fee that pays only partly for a prohibited item, FeeState treats that part as prohibited."
+      drawing={
+        <div
+          className="flow"
+          role="img"
+          aria-label="Decision chart. Question 1: does the fee pay for an item on the prohibited list, such as routine upkeep of the unit? If yes, it is prohibited under any name, §35(c) and (e). If no, question 2: can the tenant decline it and still rent the unit on the same terms? If no, it is non-optional: state it on the first page of the lease and in the listing or a page it links to, §35(b). If yes, it is optional: FeeState lists the optional fees the tenant chose separately, with their prices."
+        >
+          <div className="flow-step" aria-hidden="true">
+            <p className="flow-q">
+              <span className="flow-n">1</span>Does it pay for an item on the prohibited list, such as routine upkeep of the unit?
+            </p>
+            <div className="flow-outs">
+              <div className="flow-out flow-out-red">
+                <span className="flow-ans">Yes</span>
+                <strong>Prohibited, under any name</strong>
+                <span className="flow-cite">§35(c), (e)</span>
+              </div>
+            </div>
+          </div>
+          <div className="flow-down" aria-hidden="true">
+            <span>No</span>
+          </div>
+          <div className="flow-step" aria-hidden="true">
+            <p className="flow-q">
+              <span className="flow-n">2</span>Can the tenant decline it and still rent the unit on the same terms?
+            </p>
+            <div className="flow-outs two">
+              <div className="flow-out flow-out-brand">
+                <span className="flow-ans">No</span>
+                <strong>Non-optional</strong>
+                <span>First page of the lease, and the listing or a page it links to.</span>
+                <span className="flow-cite">§35(b), (b)(1)</span>
+              </div>
+              <div className="flow-out flow-out-gray">
+                <span className="flow-ans">Yes</span>
+                <strong>Optional</strong>
+                <span>FeeState lists the ones the tenant chose separately, with their prices.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      }
+    />
+  );
+}

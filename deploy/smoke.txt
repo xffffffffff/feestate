@@ -14,6 +14,10 @@
 /il/methodology/ 200
 /il/chicago-rlto/ 200
 /il/cook-county-rtlo/ 200
+/il/late-fee/ 200
+/il/security-deposit/ 200
+/il/admin-fee/ 200
+/il/amenity-fee/ 200
 /il/compliance-checklist/ 200
 /il/tenants/ 200
 /il/landlord-pack/ 200

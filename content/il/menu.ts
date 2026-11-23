@@ -13,6 +13,15 @@ export const ilMenu: SiteMenu = {
       ],
     },
     {
+      title: 'Other common fees',
+      items: [
+        { slug: 'late-fee', label: 'Late fees' },
+        { slug: 'security-deposit', label: 'Security deposits' },
+        { slug: 'admin-fee', label: 'Administrative fees' },
+        { slug: 'amenity-fee', label: 'Amenity fees' },
+      ],
+    },
+    {
       title: 'Local rules',
       items: [
         { slug: 'chicago-rlto', label: 'Chicago' },

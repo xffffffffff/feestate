@@ -75,6 +75,12 @@ bash deploy/tests/run.sh  # 部署脚本桩测试
 - 样式只有一个文件 `app/globals.css`，没有 CSS 框架。颜色用文件顶部的变量。
 - 页眉导航的数据在 `content/il/menu.ts`；新增指南页要加进去，否则 `tests/menu.test.ts` 会失败。
 - 新增页面要同时加进 `deploy/smoke.txt`。
+- **新增页面都要配图或动画**（用户 2026-11-23）：至少一张，放在讲到那件事的段落旁边，做法照四个费用指南页（`components/FeeFigures.tsx`，样式在 globals.css 的 “Fee guide figures” 一节）。
+  - 用 HTML/CSS/SVG 画，不用截图，也不做 MP4。“视频”指 `components/LoopFigure.tsx` 的 CSS 循环动画：有暂停按钮、滚出屏幕即停、减少动态效果和打印时显示最终画面；时间线用同一节里的 `fig-in-N`。
+  - 内容取自规则数据、真实文档模板（`content/il/fee-figures.ts` 从生成器截取费用页）或页面上已核对过的文字，不得在图里新增法律结论；本站做法要写明是 FeeState 的做法。用到编造数据的，图注以 Fictional example 开头。
+  - 每张图是一个完整的 `<figure>`：画面包在 `data-nontext` 里（`lib/plainText.ts` 不把它放进 `llms-full.txt`），图注 `figcaption` 要放进去；画面整体 `role="img"` 加完整的 `aria-label`，里面不放可聚焦的链接。
+  - 做完在桌面和手机宽度都截图看过：先 `npm run build`，再 `node scripts/check-figures.mjs <页面 slug…>`（Playwright 直接读 `out/`，不启动服务器；截图默认存到系统临时目录，可用 `SHOTS_DIR` 指定；有页面报错、手机横向滚动或页面没有图时退出码非 0）。
+  - `tests/fee-figures.test.ts` 守着：设了 `published`（2026-11-23 及以后）的指南页没有 `<figure>` 就失败。新页面上线本来就要设 `published`。
 - 首页“怎么用”的演示是 HTML/CSS 动画（`components/CheckerDemo.tsx`，样式在 globals.css 的 “Checker demo” 一节），文字取自规则数据；检查器卡片样式大改时同步改它的外观。首页的费用附件截图由 `scripts/capture-home-media.mjs` 生成（Playwright 驱动本机 Chrome；先按 `NEXT_PUBLIC_UNLOCK_ALL=0` 构建并请用户开预览，脚本不启动服务），文件在 `public/media/home/`，尺寸写进 `content/il/home-media.json`。文档模板改了要重跑，跑完恢复正常构建。素材只用虚构数据并标 Fictional example，不得拍到 Portfolio、支付界面或横幅。
 - 法条引用用 `Cite`，链接规则在 `content/il/citations.ts`；结构化数据共用 `lib/structuredData.ts`。`/llms.txt` 和 `/llms-full.txt` 由页面数据生成（`content/llms.ts`；全文由 `lib/plainText.ts` 从页面组件取文字），不要手写法律结论。
 - 搜索摘要（2026-11-20 GEO 审计后）：标题用 `pageTitle()`，加「 · FeeState」超过 60 字符就不加后缀；描述不超过 160 字符（`tests/seo-content.test.ts` 守着）。Article 带 `datePublished`（`page.published`，缺省为上线日 `SITE_LAUNCHED`，署名行同步显示）、`image`、`about`（州法条，加上 `page.aboutLaws` 里的地方条例）。页面有 `faqs`（纯文本、与页面所示逐字一致）时输出 FAQPage；单项收费页的问答每条 40–80 词、带款项。

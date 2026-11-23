@@ -5,6 +5,7 @@ import { firstPagePage, listingPage } from './pages-disclosure';
 import { faqPage, methodologyPage } from './pages-ref';
 import { checklistPage, chicagoPage, cookPage, itemPages, packPage, portfolioPage, tenantsPage } from './pages-phase2';
 import { samplePage } from './pages-sample';
+import { feeGuidePages } from './pages-fees';
 
 // Launch pages (with the checker at /il/ these seven make the eight), then phase 2.
 export const ilPages: ContentPage[] = [
@@ -17,6 +18,8 @@ export const ilPages: ContentPage[] = [
   methodologyPage,
   chicagoPage,
   cookPage,
+  // Common fees §35 does not prohibit by name (late fees, deposits, admin and amenity fees).
+  ...feeGuidePages,
   checklistPage,
   tenantsPage,
   samplePage,

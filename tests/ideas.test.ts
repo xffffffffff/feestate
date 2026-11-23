@@ -64,7 +64,7 @@ const search: Search = {
       { query: 'can illinois landlords charge pet fees', page: 'https://feestate.com/il/banned-fees/', clicks: 2, impressions: 120, ctr: 0.017, position: 9 },
       { query: 'illinois application fee cap', page: '/il/application-fee/', clicks: 1, impressions: 300, ctr: 0.003, position: 8 },
       { query: 'how long does a landlord have to give an application fee receipt', page: '/il/application-fee/', clicks: 0, impressions: 15, ctr: 0, position: 12 },
-      { query: 'does illinois cap late fees', page: '/il/faq/', clicks: 0, impressions: 40, ctr: 0, position: 14 },
+      { query: 'does illinois cap move in fees', page: '/il/faq/', clicks: 0, impressions: 40, ctr: 0, position: 14 },
       { query: 'feestate', page: '/', clicks: 5, impressions: 6, ctr: 0.8, position: 1 },
       { query: 'weather chicago', page: '/il/chicago-rlto/', clicks: 0, impressions: 3, ctr: 0, position: 60 },
     ],
@@ -130,10 +130,11 @@ describe('page ideas', () => {
   });
 
   it('marks a subject the FAQ already touches as partly covered', () => {
-    const late = byKey('fee:late-fee');
-    expect(late.flags).toContain('partly-covered');
-    expect(late.coveredBy).toContain('/il/faq/');
-    expect(late.parts.opportunity).toBe(0.7);
+    // Move-in fees have no page of their own; the FAQ answers questions about them.
+    const moveIn = byKey('fee:move-in-fee');
+    expect(moveIn.flags).toContain('partly-covered');
+    expect(moveIn.coveredBy).toContain('/il/faq/');
+    expect(moveIn.parts.opportunity).toBe(0.7);
   });
 
   it('sends local searches without a page to research first, and keeps the decision', () => {
@@ -242,14 +243,14 @@ describe('v1.4: rising searches, index status, competitor page chrome', () => {
     expect(r.rising.map((q) => q.query)).toEqual([
       'illinois application fee cap',
       'can illinois landlords charge pet fees',
-      'does illinois cap late fees',
+      'does illinois cap move in fees',
       'how long does a landlord have to give an application fee receipt',
     ]);
     expect(r.rising[1]).toMatchObject({ now: 120, before: 30, page: '/il/banned-fees/' });
     const pet = key('fee:pet-fee')!;
     expect(pet.parts.trend).toBe(2); // 120 now vs 30 before: growth capped at +1
     expect(pet.evidence.find((e) => e.source === 'google')?.previous).toBe(30);
-    expect(key('fee:late-fee')!.parts.trend).toBe(2); // new query
+    expect(key('fee:move-in-fee')!.parts.trend).toBe(2); // new query
   });
 
   it('has no trend while Google has no earlier period', () => {

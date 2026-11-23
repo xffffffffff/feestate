@@ -22,7 +22,9 @@ function walk(node: ReactNode, out: string[], depth: number): void {
   const props = (node.props ?? {}) as { children?: ReactNode };
   const type = node.type;
   if (typeof type === 'string') {
-    if (SKIP.has(type)) return;
+    // Drawings mark themselves data-nontext (components/FeeFigures.tsx): their made-up examples are
+    // not page text. Their captions are outside the mark and stay.
+    if (SKIP.has(type) || (props as Record<string, unknown>)['data-nontext'] !== undefined) return;
     if (/^h[1-6]$/.test(type)) {
       out.push(`\n\n${'#'.repeat(Math.min(Number(type[1]) + 1, 4))} `);
       walk(props.children, out, depth + 1);
