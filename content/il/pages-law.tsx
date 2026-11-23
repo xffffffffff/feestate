@@ -25,7 +25,7 @@ export const lawPage: ContentPage = {
   h1: 'Illinois HB 3564: what the 2027 rental fee law requires of landlords',
   lede: 'HB 3564 adds a new Section 35 to the Landlord and Tenant Act. It applies to residential lease agreements entered into after the January 1, 2027 effective date. Here is what it requires, who it covers, and what it leaves alone.',
   short: 'HB 3564 explained',
-  updated: '2026-11-21',
+  updated: '2026-11-23',
   Body: () => (
     <>
       <h2 id="summary">The short version</h2>
@@ -201,8 +201,8 @@ export const lawPage: ContentPage = {
 
       <h2 id="local">Local ordinances</h2>
       <p>
-        Local governments may regulate rental fees, but not below the standard this section sets.
-        In practice that means Chicago’s RLTO and the Cook County RTLO sit on top of the state law:
+        Under §35(d), home rule units, non-home rule municipalities and, for unincorporated areas, non-home rule counties may regulate rental fees, as long as their rules
+        are no less strict than this section. In practice that means Chicago’s RLTO and the Cook County RTLO sit on top of the state law:
         they can be stricter, and they are where deposit and late fee limits live. See{' '}
         <Link href="/il/chicago-rlto/">Chicago</Link> and{' '}
         <Link href="/il/cook-county-rtlo/">Cook County</Link>. <Cite>§35(d)</Cite>

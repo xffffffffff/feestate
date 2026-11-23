@@ -335,11 +335,11 @@
   },
   {
     "id": "il-705-35-d-local",
-    "version": "2026-11-15.2",
+    "version": "2026-11-23.1",
     "source": "765 ILCS 705/35(d)",
     "kind": "local_floor",
     "title": "Local rules can be stricter",
-    "summary": "Local governments may regulate rental fees, but not below the standard this section sets. Local ordinances add to the state rule; they do not replace it.",
+    "summary": "Under §35(d), home rule units, non-home rule municipalities and, for unincorporated areas, non-home rule counties may regulate rental fees, as long as their rules are no less strict than this section. Local ordinances add to the state rule; they do not replace it.",
     "appliesWhen": {
       "state": "IL"
     },
@@ -351,7 +351,7 @@
       "cook-rtlo",
       "other-local"
     ],
-    "lastVerified": "2026-11-15",
+    "lastVerified": "2026-11-23",
     "tests": [
       "late-fee-chicago",
       "deposit-cook",

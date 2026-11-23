@@ -160,7 +160,7 @@
         "label": "General administration or processing — no single specific service",
         "outcome": {
           "type": "unknown",
-          "reason": "A general administrative or processing charge cannot be classified by its name. Under (e), what matters is what the fee actually covers. If it pays for anything on the prohibited list — renewals, routine upkeep, handling tenant contact — that part is prohibited. Break the charge down into what it pays for and check each part. If a part cannot be reliably separated, hold the whole charge until it can."
+          "reason": "A general administrative or processing charge cannot be classified by its name. Under (e), what matters is what the fee actually covers. If it pays for anything on the prohibited list — renewing or modifying the lease, routine upkeep of the unit, the tenant contacting the building owner or property manager about a maintenance or service request, a lease question, or another matter directly related to the tenancy — that part is prohibited. Break the charge down into what it pays for and check each part. Section 35 does not say how to split a mixed charge; FeeState’s approach: if a part cannot be reliably separated, hold the whole charge until it can."
         }
       },
       {
@@ -203,7 +203,7 @@
           "type": "disclosure",
           "relatedRule": "il-not-prohibited-disclose",
           "localSensitive": true,
-          "note": "Section 35 sets no cap on security deposits and does not prohibit charging a deposit together with a move-in fee. Those limits appeared in earlier drafts and were removed. Other laws can cap deposits: suburban Cook County's ordinance at 1.5 months' rent, and the Mobile Home Landlord and Tenant Rights Act at one month's rent for a lease in a mobile home park it covers (765 ILCS 745/12(b)). A payment that is not refundable is a fee, whatever it is called: enter it as one. On the fee page, a refundable deposit is shown on its own line, outside the fee totals."
+          "note": "Section 35 sets no cap on security deposits and does not prohibit charging a deposit together with a move-in fee. Those limits appeared in earlier drafts and were removed. Other laws can cap deposits: suburban Cook County's ordinance at 1.5 months' rent, and the Mobile Home Landlord and Tenant Rights Act at one month's rent for a lease in a mobile home park it covers (765 ILCS 745/12(b)). FeeState treats a charge called a deposit that is not refundable as a fee: enter it as one, with what it pays for. On the fee page, a refundable deposit is shown on its own line, outside the fee totals."
         }
       },
       {

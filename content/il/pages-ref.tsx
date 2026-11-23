@@ -55,8 +55,8 @@ export const IL_FAQS: Faq[] = [
     short: 'Section 35 does not prohibit charging both.',
     a: (
       <>
-        A bar on charging both existed only in an early draft. The enacted text does not contain
-        it. A non-optional move-in fee must be disclosed; a refundable deposit is best shown on
+        Several Senate amendments to the bill proposed a bar on charging both; the enacted text
+        does not contain one. A non-optional move-in fee must be disclosed; a refundable deposit is best shown on
         its own line, outside the fee totals. Deposit rules in other Illinois statutes and in local
         ordinances continue to apply. {SCOPE}
       </>
@@ -186,9 +186,11 @@ export const IL_FAQS: Faq[] = [
       <>
         “Administrative fee” is not one of the fees listed in (c), and the name alone settles
         nothing. Under <Cite>§35(e)</Cite> a landlord may not rename a fee to avoid the section, so
-        the question is what the fee covers. If it pays for renewals, routine upkeep, or handling
-        tenant contact, that part is prohibited. If a part cannot be reliably separated, hold the
-        whole charge until it can. {SCOPE}
+        the question is what the fee covers. A part that pays for renewing or modifying the lease,
+        routine maintenance and upkeep of the unit, or the tenant contacting the owner or property
+        manager about matters directly related to the tenancy is prohibited. Section 35 does not say
+        how to split a mixed charge; FeeState’s approach is to hold the whole charge until any part
+        that cannot be reliably separated can be. {SCOPE}
       </>
     ),
   },
@@ -248,7 +250,7 @@ export const faqPage: ContentPage = {
   h1: 'Illinois 2027 rental fee law: questions landlords ask',
   lede: 'Much of what is written about this law describes early drafts. These answers follow the enacted text. Each one says where an earlier draft differed.',
   short: 'FAQ and myths',
-  updated: '2026-11-21',
+  updated: '2026-11-23',
   // The answers as the page shows them: the bold first sentence, then the rest.
   faqs: IL_FAQS.map((f) => ({ q: f.q, a: inlineText(<><strong>{f.short}</strong> {f.a}</>) })),
   Body: () => (

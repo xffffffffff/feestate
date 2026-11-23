@@ -473,7 +473,7 @@ function localNote(ctx: EvalContext, rs: Ruleset): string {
     return `${layer.coverageNote} Where a local limit is checked, it is checked as if the ordinance covers this unit; you have not confirmed that it does.`;
   }
   if (layer) return layer.coverageNote;
-  return 'Your city or county may have stricter rules: (d) lets local governments regulate rental fees as long as they do not go below this section. This tool does not check local ordinances.';
+  return 'Your city or county may have stricter rules: (d) lets home rule units, non-home rule municipalities and, for unincorporated areas, non-home rule counties regulate rental fees, as long as their rules are no less strict than this section. This tool does not check local ordinances.';
 }
 
 export function evaluateFee(fee: FeeInput, ctx: EvalContext, rs: Ruleset): FeeResult {

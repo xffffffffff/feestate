@@ -13,7 +13,7 @@ export const firstPagePage: ContentPage = {
   h1: 'Fees on the first page of the lease',
   lede: 'For Illinois residential leases entered into after January 1, 2027, every non-optional fee has to be stated on the first page of the lease. A fee left off that page is one the tenant does not have to pay.',
   short: 'First-page fee disclosure',
-  updated: '2026-11-21',
+  updated: '2026-11-23',
   printToolOnly: true,
   Tool: () => <FirstPageGenerator slug="il" policy={IL_FIRST_PAGE_POLICY} />,
   Body: () => (
@@ -43,8 +43,9 @@ export const firstPagePage: ContentPage = {
         </li>
         <li>
           <strong>A refundable security deposit.</strong> Section 35 does not expressly say whether
-          a deposit is a fee. Show it on its own line with its amount, outside the fee totals. A
-          payment that is not refundable is a fee, whatever it is called.
+          a deposit is a fee. Show it on its own line with its amount, outside the fee totals.
+          FeeState treats a charge called a deposit that is not refundable as a fee and checks what
+          it pays for.
         </li>
         <li>
           <strong>An application fee already paid.</strong> It is paid before the lease exists, and

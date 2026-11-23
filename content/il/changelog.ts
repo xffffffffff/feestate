@@ -12,6 +12,17 @@ export interface ChangelogEntry {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-11-23',
+    version: '2026-11-23.1',
+    changes: [
+      'Wording corrected after an AI-assisted check against the enacted statute and local ordinances (765 ILCS 705/35, Chicago Municipal Code §§ 5-12-080 and 5-12-081, Cook County Code §§ 42-106 and 42-111), with the bill’s Senate amendments checked for its history. No result changed status; the wording of some results and pages changed.',
+      'Deposits: a bar on charging both a deposit and a move-in fee was proposed in several Senate amendments, not only in an early draft. FeeState treats a charge called a deposit that is not refundable as a fee and checks what it pays for; the site had said any payment that is not refundable is a fee, which would take in rent paid in advance.',
+      'Chicago deposit interest: for a deposit held more than six months, interest accrues from the start date of the rental term in the agreement, at the City’s rate in effect when the agreement was made or renewed, and is paid in cash or as a credit against rent within 30 days after each 12-month rental period. Suburban Cook County: the part of a deposit above one month’s rent may be paid in installments, in full within six months after the lease takes effect, or with the rest of the deposit; the 48-hour return of all deposits applies when the rental agreement is terminated under § 42-106(f).',
+      'Local rules: §35(d) names who may regulate rental fees: home rule units, non-home rule municipalities and, for unincorporated areas, non-home rule counties, as long as their rules are no less strict than the section. Administrative fees: the FAQ and the checker give the prohibited items from §35(c)(3), (6) and (9) closer to the statute’s words, and say that holding a mixed charge that cannot be separated is FeeState’s approach.',
+      'Parts of the FAQ, the first-page guide, the guide to HB 3564 and the Chicago and Cook County pages were reviewed by an Illinois-licensed attorney before these changes; the changes have not been reviewed by an attorney.',
+    ],
+  },
+  {
+    date: '2026-11-23',
     version: '2026-11-21.1',
     changes: [
       'Rules unchanged; no result changed. Four new guides for common fees that §35 does not prohibit by name: late fees, security deposits, administrative fees and amenity fees. They restate what the rules data and the existing pages already say (no state cap on late fees or deposits; how each is shown on the first page; what a fee pays for decides, not its name), and read the Chicago and Cook County figures from the local rules. Each guide has drawings, marked as fictional examples where they use made-up fees: excerpts of the generator’s fee page built from the same example data as the home page, a chart of the local late fee formulas and a comparison of deposit limits, both computed from the rules data. Checked against the enacted text with AI assistance; not reviewed by an attorney.',
@@ -234,10 +245,12 @@ export const REVIEW_STEPS: ReviewStep[] = [
  * Pages with content inside the Illinois-licensed attorney's answers, by the date of the answers,
  * and what that content is. Only these pages name that review, and only for this content.
  * `changed`: the page was changed on those answers the same day; the changes have not been reviewed.
+ * `changedSince`: what in that content changed later, with the date (not reviewed since).
  */
 interface IllinoisScope {
   scope: string;
   changed?: boolean;
+  changedSince?: string;
 }
 const ILLINOIS_REVIEW_BY_PAGE: Record<string, Record<string, IllinoisScope>> = {
   '2026-11-19': {
@@ -251,18 +264,29 @@ const ILLINOIS_REVIEW_BY_PAGE: Record<string, Record<string, IllinoisScope>> = {
     'first-page-disclosure': {
       scope: 'the page order after the Safer Homes summary, what counts as non-optional, fees charged only when something happens, security deposits and an application fee already paid',
       changed: true,
+      changedSince: 'on November 23, 2026 the line on a non-refundable payment was narrowed to a charge called a deposit, not reviewed since',
     },
     'landlord-pack': { scope: 'the fee addendum, its footer and the disclosure wording pack', changed: true },
     'application-fee': { scope: 'the receipt rule for a background check and reusable screening reports under 765 ILCS 705/30', changed: true },
-    'chicago-rlto': { scope: 'late charges and remedies, what an excluded unit still owes, and the deposit deadlines' },
-    'cook-county-rtlo': { scope: 'late charges and remedies, the exclusion notice, the deposit deadlines and the move-in fee estimate' },
+    'chicago-rlto': {
+      scope: 'late charges and remedies, what an excluded unit still owes, and the deposit deadlines',
+      changedSince: 'on November 23, 2026 the deposit interest line and the sentence on who may regulate fees under §35(d) were revised, not reviewed since',
+    },
+    'cook-county-rtlo': {
+      scope: 'late charges and remedies, the exclusion notice, the deposit deadlines and the move-in fee estimate',
+      changedSince:
+        'on November 23, 2026 the deposit installment line, the condition for the 48-hour return and the sentence on who may regulate fees under §35(d) were revised, not reviewed since',
+    },
     'hb-3564': {
       scope: 'what counts as non-optional, leases entered into on January 1, 2027, renewals and holdovers, deposits, and local rules under §35(d)',
       changed: true,
+      changedSince: 'on November 23, 2026 the sentence on §35(d) was reworded to name who may regulate rental fees, not reviewed since',
     },
     faq: {
       scope: 'fixing a lease already signed and remedies, renewals, leases entered into on January 1, 2027, deposits and administrative fees',
       changed: true,
+      changedSince:
+        'on November 23, 2026 the deposit and move-in fee answer’s account of the bill’s history and the administrative fee answer were corrected, not reviewed since',
     },
     tenants: { scope: 'a fee left off the first page, remedies and records', changed: true },
     'listing-disclosure': { scope: 'the listing rule, application fees in the listing and what the listing checker cannot tell', changed: true },
@@ -293,16 +317,20 @@ function illinoisReviewsOf(slug: string, steps: ReviewStep[]): { date: string; s
 const ATTORNEY_REVIEW_BY_PAGE: Record<string, { covered: string; changedSince?: string }> = {
   'first-page-disclosure': {
     covered: 'the first-page placement and document templates',
-    changedSince: 'which fees the page lists, its title, the page-order note and the page’s guidance changed on November 19–21, 2026, after that review',
+    changedSince: 'which fees the page lists, its title, the page-order note and the page’s guidance changed on November 19–23, 2026, after that review',
   },
   'landlord-pack': {
     covered: 'the document templates',
     changedSince: 'which fees the documents list, section 5 and the footer of the addendum, the renewal notice and the first page’s title changed on November 19–21, 2026, after that review',
   },
-  'chicago-rlto': { covered: 'the Chicago items', changedSince: 'the deposit deadlines were updated after that review' },
+  'chicago-rlto': {
+    covered: 'the Chicago items',
+    changedSince: 'the deposit deadlines were updated after that review, and the deposit interest line and the §35(d) sentence on November 23, 2026',
+  },
   'cook-county-rtlo': {
     covered: 'the Cook County items',
-    changedSince: 'the section numbers were changed to those of the codified County Code, and the deposit deadlines were updated after that review',
+    changedSince:
+      'the section numbers were changed to those of the codified County Code, and the deposit deadlines were updated after that review, and the deposit installment and 48-hour return lines and the §35(d) sentence on November 23, 2026',
   },
 };
 
@@ -343,7 +371,7 @@ export function attorneyReviewRows(steps: ReviewStep[] = REVIEW_STEPS): Attorney
         ({ date, scope }) =>
           `Illinois-licensed attorney, ${longDate(date)}: reviewed ${scope.scope}${
             scope.changed ? '; the page was changed the same day on that advice, and the changes have not been reviewed since' : ''
-          }.`,
+          }${scope.changedSince ? `; ${scope.changedSince}` : ''}.`,
       );
       const review = ATTORNEY_REVIEW_BY_PAGE[slug];
       return {

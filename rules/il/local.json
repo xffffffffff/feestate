@@ -1,5 +1,5 @@
 {
-  "version": "2026-11-20.1",
+  "version": "2026-11-23.1",
   "lastVerified": "2026-11-18",
   "layers": {
     "chicago": {
@@ -30,7 +30,7 @@
             "Give a receipt for the deposit when you receive it, and hold it in a federally insured, interest-bearing account in Illinois, separate from your own funds (§ 5-12-080(a)-(b))."
           ],
           "confirm": [
-            "Interest is paid on a deposit held more than six months, within 30 days after each 12-month rental period, at the rate the City publishes each year (§ 5-12-080(c), § 5-12-081).",
+            "For a deposit held more than six months, interest accrues from the start date of the rental term specified in the agreement; for each term, use the City's rate in effect when the agreement was made or renewed. It is paid in cash or as a credit against rent within 30 days after the end of each 12-month rental period (§ 5-12-080(c), § 5-12-081).",
             "The deposit and any interest due are returned within 45 days after the tenant moves out, or within 7 days after the date the tenant gives notice of termination under § 5-12-110(g) (§ 5-12-080(d)).",
             "Damage deductions need an itemized statement, delivered or mailed to the tenant's last known address within 30 days, with the estimated or actual cost of each repair or replacement. Attach paid receipts for actual costs. If costs are estimated, provide paid receipts, or a certification of actual costs for work by the landlord's employees, within 30 days after the estimate was furnished (§ 5-12-080(d))."
           ]
@@ -73,8 +73,8 @@
           "source": "Cook County Code § 42-111(a)",
           "months": 1.5,
           "confirm": [
-            "The part of a deposit above one month's rent can be paid, at the tenant's choice, in up to six equal installments (§ 42-111(b)).",
-            "The deposit is returned within 30 days after the tenant moves out (§ 42-111(c)). Some terminations have shorter deadlines: after a termination for fire or casualty, all security deposits are returned within 48 hours (§ 42-106(f)(4)).",
+            "The part of a deposit above one month's rent can be paid, at the tenant's choice, in up to six equal installments, paid in full no later than six months after the lease takes effect; the tenant may also pay it with the rest of the deposit (§ 42-111(b)).",
+            "The deposit is returned within 30 days after the tenant moves out (§ 42-111(c)). Some terminations have shorter deadlines: if the rental agreement is terminated under § 42-106(f) after a fire or casualty, all security deposits are returned within 48 hours (§ 42-106(f)(4)).",
             "Damage deductions need an itemized statement, delivered or mailed to the tenant's last known address within 30 days, with the estimated or actual cost of each repair or replacement. Attach paid receipts for actual costs. If costs are estimated, provide paid receipts, or a certification of actual costs for work by the landlord's employees, within 30 days after the estimate was furnished (§ 42-111(c)(2))."
           ]
         },

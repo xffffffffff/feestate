@@ -157,8 +157,9 @@ function LocalBody({ location }: { location: Extract<Location, 'chicago' | 'cook
     <>
       <h2 id="stack">How it fits with the state law</h2>
       <p>
-        The state fee section lets local governments regulate rental fees as long as they do not go
-        below it. So a property covered by both has to meet both: the application fee cap, the ten
+        The state fee section lets home rule units, non-home rule municipalities and, for unincorporated areas, non-home rule counties regulate rental fees, as long as
+        their rules are no less strict than the section. So a property covered by both has to meet
+        both: the application fee cap, the ten
         prohibited fees and the disclosure rules of <Cite>765 ILCS 705/35</Cite>, and the local limits
         below.{' '}
         <Cite>§35(d)</Cite>
@@ -286,7 +287,7 @@ export const chicagoPage: ContentPage = {
   h1: 'Chicago: the RLTO on top of the state fee law',
   lede: 'Chicago landlords have to meet both the state fee section and the city’s Residential Landlord and Tenant Ordinance. The state law caps application fees and prohibits ten kinds of fees; the RLTO is where the late fee limit and the deposit rules are.',
   short: 'Chicago RLTO',
-  updated: '2026-11-20',
+  updated: '2026-11-23',
   aboutLaws: [
     {
       name: 'Chicago Residential Landlord and Tenant Ordinance',
@@ -308,7 +309,7 @@ export const cookPage: ContentPage = {
   h1: 'Suburban Cook County: the RTLO on top of the state fee law',
   lede: 'Outside Chicago, most Cook County rentals are covered by the county’s Residential Tenant and Landlord Ordinance as well as the state fee section. The RTLO caps late fees and deposits and sets conditions on move-in fees.',
   short: 'Cook County RTLO',
-  updated: '2026-11-20',
+  updated: '2026-11-23',
   aboutLaws: [
     {
       name: 'Cook County Residential Tenant and Landlord Ordinance',
