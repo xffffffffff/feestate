@@ -1,4 +1,4 @@
-# Admin console and runtime settings — contract (v1.5, 2026-11-20: IndexNow; v1.4, 2026-11-20: Google index status; v1.3, 2026-11-20: search data, competitor pages and page ideas; v1.2, 2026-11-19: banner end, refunds apart from revokes, new events)
+# Admin console and runtime settings — contract (v1.6, 2026-11-23: Bing keyword research fixed (`country=us`, dates, last 4 weeks, failure log); v1.5, 2026-11-20: IndexNow; v1.4, 2026-11-20: Google index status; v1.3, 2026-11-20: search data, competitor pages and page ideas; v1.2, 2026-11-19: banner end, refunds apart from revokes, new events)
 
 The admin console is a static page at `/admin/` (same site, `noindex`) that talks to the backend
 under `/api/admin/`. This document is the contract between the page (Claude) and the backend
@@ -283,7 +283,8 @@ Default `28d`; anything else → `400 bad_request`. Cached 6 hours per range.
 - Not configured: `"google": { "configured": false }` (likewise `bing`).
 
 ### `POST /api/admin/keywords`
-Bing Webmaster keyword research (US, `en-US`) for seed terms chosen by the console.
+Bing Webmaster keyword research (United States: `country=us`, `language=en-US`) for seed terms chosen
+by the console.
 Body `{ "keywords": string[] }`: 1–50 items; each is trimmed, lower-cased and must match
 `^[a-z0-9][a-z0-9 .'/§-]{1,79}$`; duplicates are dropped. Otherwise `400 bad_request`.
 ```
@@ -299,12 +300,27 @@ Body `{ "keywords": string[] }`: 1–50 items; each is trimmed, lower-cased and 
   apart, and no new keyword is started once 15 s have passed since the request began (the API sits
   behind nginx with a 30 s read timeout). The rest come back with `"pending": true,
   "impressions": null` and the console asks again.
-- Bing methods (JSON endpoint): `GetKeywordStats(q, country, language)` gives the weekly history;
-  `impressions` = the sum of its weekly `Impressions` (`weeks` says how many weeks).
-  `GetRelatedKeywords(q, country, language, startDate, endDate)` gives `related` (at most 20) over the
-  same weeks, or the last 28 days when there is no history. Verified against Microsoft's published
-  interface (2026-11-20); the SOAP WSDL is retired.
+- Bing methods (JSON endpoint, GET, parameters in the query string). Microsoft's reference gives only
+  the signatures; the formats below were checked against the live API from the server on 2026-11-23.
+  - `country` is lower case: `us`. Bing answers `US` with `400 {"ErrorCode":8,"Message":"… (Parameter
+    'country')"}`; before v1.6 every keyword failed this way and showed as `upstream_error`.
+  - `GetKeywordStats(q, country, language)` gives the weekly history, about six months of rows
+    (`Date` is a WCF date, `/Date(ms)/`). Only the latest 4 weeks are used: `impressions` = the sum of
+    their `Impressions` (not `BroadImpressions`); `weeks` = how many weeks were summed (0–4).
+  - `GetRelatedKeywords(q, country, language, startDate, endDate)` gives `related` (at most 20) over
+    those weeks (`startDate` = the first of them, `endDate` = the last + 6 days, not after today), or
+    the 28 days ending today when there is no history. Both dates are written `YYYY-MM-DDT00:00:00`;
+    `2026-10-27T00:00:00` to `2026-11-23T00:00:00` answered `200`. A range longer than about four
+    weeks has not been tried, which is why only 4 weeks are used.
+  - `{"d": null}` or `{"d": []}` is an answer with no data, not an error: `impressions: 0`, `weeks: 0`
+    or `related: []`, cached like any result. (Not seen yet for a rare term; handled either way.)
+- A keyword that fails (HTTP error, network error, unexpected shape) → `error: "upstream_error"`, not
+  cached, and one log line: `bing keyword failed <method> <HTTP status | network | shape> <Bing
+  ErrorCode or -> <Bing Message, at most 200 characters, with the API key removed>`. The key and the
+  request URL are never logged.
 - Not configured → `200 { "configured": false }`.
+- The console shows the source as failing (warning, with how many keywords failed) whenever a result
+  carries `error`, and as still loading while any is `pending`; "ok" only when every keyword answered.
 
 ### Competitor pages
 A fixed list in the backend (`server/src/competitor-sources.js`, `{ id, label, url }`): public pages

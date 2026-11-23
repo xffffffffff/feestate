@@ -16,6 +16,30 @@ function count(value) {
   return value;
 }
 
+function keywordHistory(rows) {
+  const byWeek = new Map();
+  for (const row of rows) {
+    if (typeof row.Date !== 'string') throw new Error('Invalid Bing date');
+    const date = weekDate(row.Date);
+    byWeek.set(date, (byWeek.get(date) ?? 0) + count(row.Impressions));
+  }
+  const dates = [...byWeek.keys()].sort().slice(-4);
+  return { dates, impressions: dates.reduce((sum, date) => sum + byWeek.get(date), 0) };
+}
+
+function relatedKeywords(rows) {
+  return rows.map(row => {
+    if (typeof row.Query !== 'string') throw new Error('Invalid related keyword');
+    return { keyword: row.Query, impressions: count(row.Impressions) };
+  }).slice(0, 20);
+}
+
+function logDetail(value, apiKey) {
+  if (typeof value !== 'string') return '-';
+  return value.replace(/https?:\/\/\S+/gi, '[redacted]').replaceAll(apiKey, '[redacted]')
+    .replace(/[\r\n\u2028\u2029]+/g, ' ').trim().slice(0, 200) || '-';
+}
+
 export function createBing({ db, env, clock = Date.now, http = fetch, wait = sleep }) {
   const configured = Boolean(env.BING_WEBMASTER_API_KEY && env.BING_SITE_URL);
   const read = db.prepare('SELECT data, fetched_at FROM keyword_stats WHERE keyword=?');
@@ -23,17 +47,36 @@ export function createBing({ db, env, clock = Date.now, http = fetch, wait = sle
     ON CONFLICT(keyword) DO UPDATE SET data=excluded.data, fetched_at=excluded.fetched_at`);
   let queue = Promise.resolve(), lastCall = -Infinity;
 
-  async function request(method, params, signal = AbortSignal.timeout(30000)) {
-    // The request URL contains the key. Discard all transport errors and upstream payloads on failure.
+  async function request(method, params, signal = AbortSignal.timeout(30000), parseKeywordRows) {
+    const apiKey = env.BING_WEBMASTER_API_KEY;
+    function failure(reason, body) {
+      if (parseKeywordRows) {
+        const code = body?.ErrorCode;
+        console.error('bing keyword failed', method, reason,
+          Number.isFinite(code) ? code : logDetail(code, apiKey), logDetail(body?.Message, apiKey));
+      }
+      return new Error('Bing upstream failed');
+    }
+
+    let res;
     try {
       const url = new URL('https://ssl.bing.com/webmaster/api.svc/json/' + method);
-      url.search = new URLSearchParams({ ...params, apikey: env.BING_WEBMASTER_API_KEY });
-      const res = await http(url.href, { headers: { Accept: 'application/json' }, signal, redirect: 'error' });
-      if (!res.ok) throw new Error();
-      const { d } = await res.json();
-      if (!Array.isArray(d)) throw new Error();
-      return d;
-    } catch { throw new Error('Bing upstream failed'); }
+      url.search = new URLSearchParams({ ...params, apikey: apiKey });
+      res = await http(url.href, { headers: { Accept: 'application/json' }, signal, redirect: 'error' });
+    } catch { throw failure('network'); }
+    let body;
+    if (res.ok || parseKeywordRows) {
+      try { body = await res.json(); }
+      catch (error) {
+        if (res.ok) throw failure(error instanceof SyntaxError ? 'shape' : 'network');
+      }
+    }
+    if (!res.ok) throw failure(res.status, body);
+    const rows = parseKeywordRows && body?.d === null ? [] : body?.d;
+    if (!Array.isArray(rows)) throw failure('shape', body);
+    if (!parseKeywordRows) return rows;
+    try { return parseKeywordRows(rows); }
+    catch { throw failure('shape', body); }
   }
 
   async function queryStats(start, end) {
@@ -63,32 +106,27 @@ export function createBing({ db, env, clock = Date.now, http = fetch, wait = sle
     return { dataThrough, rows };
   }
 
-  async function researchRequest(method, params, signal, startBefore = Infinity) {
+  async function researchRequest(method, params, signal, parseRows, startBefore = Infinity) {
     const delay = lastCall + 300 - clock();
     if (delay > 0) await wait(delay);
     const now = clock();
     if (now >= startBefore) return null;
     lastCall = now;
-    return request(method, params, signal);
+    return request(method, params, signal, parseRows);
   }
 
   async function research(keyword, startBefore, signal) {
-    const params = { q: keyword, country: 'US', language: 'en-US' };
-    const history = await researchRequest('GetKeywordStats', params, signal, startBefore);
+    const params = { q: keyword, country: 'us', language: 'en-US' };
+    const history = await researchRequest('GetKeywordStats', params, signal, keywordHistory, startBefore);
     if (history === null) return null;
-    const weeks = new Set(history.map(row => weekDate(row.Date)));
-    const impressions = history.reduce((sum, row) => sum + count(row.Impressions), 0);
-    const dates = [...weeks].sort();
+    const { dates, impressions } = history;
     const now = clock();
-    const relatedStats = await researchRequest('GetRelatedKeywords', {
-      ...params, startDate: dates[0] ?? isoDay(now - 27 * day),
-      endDate: dates.length ? isoDay(Math.min(now, Date.parse(dates.at(-1)) + 6 * day)) : isoDay(now),
-    }, signal);
-    const related = relatedStats.slice(0, 20).map(row => {
-      if (typeof row.Query !== 'string') throw new Error('Invalid related keyword');
-      return { keyword: row.Query, impressions: count(row.Impressions) };
-    });
-    return { weeks: weeks.size, impressions, related };
+    const start = dates[0] ?? isoDay(now - 27 * day);
+    const end = dates.length ? isoDay(Math.min(now, Date.parse(dates.at(-1)) + 6 * day)) : isoDay(now);
+    const related = await researchRequest('GetRelatedKeywords', {
+      ...params, startDate: start + 'T00:00:00', endDate: end + 'T00:00:00',
+    }, signal, relatedKeywords);
+    return { weeks: dates.length, impressions, related };
   }
 
   async function resolveKeywords(terms, startBefore, signal) {

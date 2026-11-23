@@ -143,19 +143,22 @@ test('search isolates failures, aggregates Bing weeks with valid impression weig
 
 test('keywords normalize, serialize, cap misses, cache successes for seven days and retry failures', async t => {
   const db = openStore(directory(t)); t.after(() => db.close());
+  const errors = t.mock.method(console, 'error', () => {});
   let now = initial, fail = false;
   const calls = [];
   const http = async raw => {
     const url = new URL(raw), method = url.pathname.split('/').at(-1);
     const params = url.searchParams;
     calls.push(now);
-    assert.equal(params.get('country'), 'US'); assert.equal(params.get('language'), 'en-US');
+    assert.equal(params.get('country'), 'us'); assert.equal(params.get('language'), 'en-US');
     assert.equal(params.get('apikey'), bingEnv.BING_WEBMASTER_API_KEY);
     if (fail) throw new Error(raw);
     if (method === 'GetKeywordStats') return Response.json({ d: [
       { Date: wcf('2026-11-01'), Impressions: 4 }, { Date: wcf('2026-11-08'), Impressions: 12 },
     ] });
-    assert.equal(method, 'GetRelatedKeywords'); assert.equal(params.get('startDate'), '2026-11-01'); assert.equal(params.get('endDate'), '2026-11-14');
+    assert.equal(method, 'GetRelatedKeywords');
+    assert.equal(params.get('startDate'), '2026-11-01T00:00:00');
+    assert.equal(params.get('endDate'), '2026-11-14T00:00:00');
     return Response.json({ d: Array.from({ length: 22 }, (_, i) => ({ Query: params.get('q') + i, Impressions: i })) });
   };
   const bing = createBing({ db, env: bingEnv, http, clock: () => now, wait: async ms => { now += ms; } });
@@ -175,8 +178,104 @@ test('keywords normalize, serialize, cap misses, cache successes for seven days 
   now++; fail = true;
   const error = (await restarted.keywords({ keywords: ['TERM 0'] })).results[0];
   assert.equal(error.error, 'upstream_error'); assert.doesNotMatch(JSON.stringify(error), /private-key/);
+  assert.deepEqual(errors.mock.calls.map(call => call.arguments), [['bing keyword failed', 'GetKeywordStats', 'network', '-', '-']]);
   fail = false; assert.equal((await restarted.keywords({ keywords: ['term 0'] })).results[0].error, null);
   assert.equal(calls.length, 45);
+});
+
+test('keyword research sums exact impressions for the latest four distinct weeks and caps the range at today', async t => {
+  const db = openStore(directory(t)); t.after(() => db.close());
+  const stat = (date, Impressions) => ({ Date: '/Date(' + Date.parse(date) + ')/', Impressions, BroadImpressions: 1000 });
+  let range;
+  const http = async raw => {
+    const url = new URL(raw);
+    if (url.pathname.endsWith('/GetKeywordStats')) return Response.json({ d: [
+      stat('2026-11-11', 4), stat('2026-10-21', 100), stat('2026-11-18', 8), stat('2026-11-04', 2),
+      stat('2026-11-11', 3), stat('2026-10-14', 200), stat('2026-10-28', 1),
+    ] });
+    range = [url.searchParams.get('startDate'), url.searchParams.get('endDate')];
+    return Response.json({ d: [] });
+  };
+  const bing = createBing({ db, env: bingEnv, http, clock: () => initial, wait: async () => {} });
+  const { results: [row] } = await bing.keywords({ keywords: ['landlord'] });
+  assert.equal(row.error, null);
+  assert.equal(row.weeks, 4);
+  assert.equal(row.impressions, 18);
+  assert.deepEqual(range, ['2026-10-28T00:00:00', '2026-11-20T00:00:00']);
+});
+
+test('null keyword data uses the 28-day fallback and is cached for seven days', async t => {
+  const db = openStore(directory(t)); t.after(() => db.close());
+  let now = Date.parse('2026-11-23T12:00:00Z');
+  const calls = [];
+  const http = async raw => {
+    const url = new URL(raw);
+    calls.push([url.pathname.split('/').at(-1), url.searchParams.get('startDate'), url.searchParams.get('endDate')]);
+    return Response.json({ d: null });
+  };
+  const bing = createBing({ db, env: bingEnv, http, clock: () => now, wait: async ms => { now += ms; } });
+  const lookup = () => bing.keywords({ keywords: ['rare term'] });
+  const { results: [row] } = await lookup();
+  assert.deepEqual(row, {
+    keyword: 'rare term', impressions: 0, weeks: 0, related: [],
+    fetchedAt: new Date(now).toISOString(), pending: false, error: null,
+  });
+  now += 7 * day - 1;
+  assert.deepEqual((await lookup()).results, [row]);
+  assert.deepEqual(calls, [
+    ['GetKeywordStats', null, null], ['GetRelatedKeywords', '2026-10-27T00:00:00', '2026-11-23T00:00:00'],
+  ]);
+  now++;
+  assert.notEqual((await lookup()).results[0].fetchedAt, row.fetchedAt);
+  assert.equal(calls.length, 4);
+});
+
+test('a Bing HTTP failure logs one redacted diagnostic and the keyword can be retried', async t => {
+  const db = openStore(directory(t)); t.after(() => db.close());
+  const errors = t.mock.method(console, 'error', () => {});
+  const message = "ERROR!!! Specified argument was out of the range of valid values. (Parameter 'country')";
+  let calls = 0;
+  const http = async raw => {
+    calls++;
+    if (calls === 1) return Response.json({
+      ErrorCode: 8, Message: message + '\n' + raw + ' ' + bingEnv.BING_WEBMASTER_API_KEY + ' ' + 'x'.repeat(250),
+    }, { status: 400 });
+    return Response.json({ d: [] });
+  };
+  const bing = createBing({ db, env: bingEnv, http, clock: () => initial, wait: async () => {} });
+  const lookup = () => bing.keywords({ keywords: ['landlord'] });
+  const { results: [row] } = await lookup();
+  assert.equal(row.error, 'upstream_error');
+  assert.equal(row.fetchedAt, null);
+  assert.equal((await lookup()).results[0].error, null);
+  assert.equal(calls, 3);
+  assert.equal(errors.mock.calls.length, 1);
+  const args = errors.mock.calls[0].arguments;
+  assert.deepEqual(args.slice(0, 4), ['bing keyword failed', 'GetKeywordStats', 400, 8]);
+  assert.ok(args[4].includes(message) && args[4].length <= 200);
+  assert.doesNotMatch(args.join(' '), /private-key|ssl\.bing\.com|[\r\n]/);
+});
+
+test('malformed Bing keyword responses log the failing method and are retried', async t => {
+  const db = openStore(directory(t)); t.after(() => db.close());
+  const errors = t.mock.method(console, 'error', () => {});
+  const responses = [
+    {}, { d: [{ Date: 'invalid', Impressions: 4 }] },
+    { d: [] }, { d: [{ Impressions: 3 }] },
+    { d: [] }, { d: [] },
+  ];
+  const bing = createBing({ db, env: bingEnv, clock: () => initial, wait: async () => {},
+    http: async () => Response.json(responses.shift()) });
+  const lookup = async () => (await bing.keywords({ keywords: ['landlord'] })).results[0].error;
+  assert.equal(await lookup(), 'upstream_error');
+  assert.equal(await lookup(), 'upstream_error');
+  assert.equal(await lookup(), 'upstream_error');
+  assert.equal(await lookup(), null);
+  assert.deepEqual(errors.mock.calls.map(call => call.arguments), [
+    ['bing keyword failed', 'GetKeywordStats', 'shape', '-', '-'],
+    ['bing keyword failed', 'GetKeywordStats', 'shape', '-', '-'],
+    ['bing keyword failed', 'GetRelatedKeywords', 'shape', '-', '-'],
+  ]);
 });
 
 test('keywords stop starting misses after 15 seconds, including time spent in the queue', async t => {
@@ -203,6 +302,7 @@ test('keywords stop starting misses after 15 seconds, including time spent in th
 
 test('an in-flight keyword uses one response deadline for both upstream calls', async t => {
   const db = openStore(directory(t)); t.after(() => db.close());
+  const errors = t.mock.method(console, 'error', () => {});
   let now = initial;
   const deadline = new AbortController(), waiting = Promise.withResolvers();
   const timeout = t.mock.method(AbortSignal, 'timeout', () => deadline.signal);
@@ -223,6 +323,7 @@ test('an in-flight keyword uses one response deadline for both upstream calls', 
   const { results } = await result;
   assert.equal(results[0].error, 'upstream_error');
   assert.equal(results[1].pending, true);
+  assert.deepEqual(errors.mock.calls.map(call => call.arguments), [['bing keyword failed', 'GetRelatedKeywords', 'network', '-', '-']]);
 });
 
 test('a URL-prefix property works independently of GA4 and remains available when Bing fails or has no weeks', async t => {

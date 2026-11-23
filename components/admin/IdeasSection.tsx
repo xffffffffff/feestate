@@ -66,6 +66,16 @@ type Loaded<T> = { state: 'loading' } | { state: 'ok'; value: T } | { state: 'fa
 type RisingRow = Record<string, unknown> & RisingQuery & { key: string };
 type IndexRow = Record<string, unknown> & InspectionResult;
 
+type SourceBadge = 'ok' | 'loading' | 'not connected' | 'error';
+type SourceRow = { label: string; state: string; badge: SourceBadge };
+
+/** One row of the data-sources list. Without an explicit badge, it follows from the state text. */
+function source(label: string, state: string, badge?: SourceBadge): SourceRow {
+  const derived: SourceBadge =
+    state === 'loading' ? 'loading' : state === 'not connected' ? 'not connected' : state === 'error' || state === 'failed' ? 'error' : 'ok';
+  return { label, state, badge: badge ?? derived };
+}
+
 function sourceState(s: Search['google'] | Search['bing'] | undefined): string {
   if (!s) return 'loading';
   if (!s.configured) return 'not connected';
@@ -151,53 +161,55 @@ export function IdeasSection({ inventory }: { inventory: SiteInventory }) {
   }, [inventory, search, keywords, competitors, traffic, decisions, inspections]);
 
   const checked = inspections.results.filter((r) => r.verdict && !r.pending && !r.error);
-  const sources = [
-    { label: 'Google Search Console', state: search.state === 'ok' ? sourceState(search.value.google) : search.state === 'failed' ? 'error' : 'loading' },
-    { label: 'Bing Webmaster', state: search.state === 'ok' ? sourceState(search.value.bing) : search.state === 'failed' ? 'error' : 'loading' },
-    {
-      label: 'Bing keyword research',
-      state:
-        keywords.configured === null
-          ? 'loading'
-          : !keywords.configured
-            ? 'not connected'
-            : `${keywords.results.filter((r) => r.impressions !== null).length} of ${keywords.results.length} keywords`,
-    },
-    {
-      label: 'Google index status',
-      state:
-        inspections.configured === null
-          ? 'loading'
-          : !inspections.configured
-            ? 'not connected'
-            : `${checked.length} of ${indexable.length} pages checked, ${checked.filter((r) => r.verdict !== 'PASS').length} not indexed`,
-    },
-    {
-      label: 'IndexNow',
-      state:
-        indexNow.state !== 'ok'
-          ? indexNow.state === 'failed'
-            ? 'error'
-            : 'loading'
-          : !indexNow.value.configured
-            ? 'not connected'
-            : indexNow.value.runs[0]
-              ? `last run ${when(indexNow.value.runs[0].at)}: ${indexNow.value.runs[0].status === 'submitted' ? `${indexNow.value.runs[0].submitted} pages sent` : indexNow.value.runs[0].status === 'nothing_due' ? 'nothing new' : `failed (${indexNow.value.runs[0].error})`}`
-              : 'no run yet',
-    },
-    {
-      label: 'GA4 landing pages',
-      state: traffic.state === 'ok' ? (traffic.value.configured ? `${traffic.value.landingPages?.length ?? 0} rows` : 'not connected') : traffic.state,
-    },
-    {
-      label: 'Competitor pages',
-      state:
-        competitors.state === 'ok'
-          ? `${competitors.value.filter((c) => c.fetchedAt).length} of ${competitors.value.length} read`
-          : competitors.state === 'failed'
-            ? 'error'
-            : 'loading',
-    },
+  // Per-item sources (keywords, index status): any item with an error makes the source a warning,
+  // any item still pending keeps it loading. "ok" only when every item answered.
+  const keywordsFailed = keywords.results.filter((r) => r.error).length;
+  const keywordsPending = keywords.results.filter((r) => r.pending).length;
+  const inspectFailed = inspections.results.filter((r) => r.error).length;
+  const inspectPending = inspections.results.filter((r) => r.pending).length;
+  const sources: SourceRow[] = [
+    source('Google Search Console', search.state === 'ok' ? sourceState(search.value.google) : search.state === 'failed' ? 'error' : 'loading'),
+    source('Bing Webmaster', search.state === 'ok' ? sourceState(search.value.bing) : search.state === 'failed' ? 'error' : 'loading'),
+    keywords.configured === null
+      ? source('Bing keyword research', 'loading')
+      : !keywords.configured
+        ? source('Bing keyword research', 'not connected')
+        : source(
+            'Bing keyword research',
+            `${keywords.results.filter((r) => r.impressions !== null).length} of ${keywords.results.length} keywords${keywordsFailed ? `, ${keywordsFailed} failed` : ''}${keywordsPending ? `, ${keywordsPending} still loading` : ''}`,
+            keywordsFailed ? 'error' : keywordsPending ? 'loading' : 'ok',
+          ),
+    inspections.configured === null
+      ? source('Google index status', 'loading')
+      : !inspections.configured
+        ? source('Google index status', 'not connected')
+        : source(
+            'Google index status',
+            `${checked.length} of ${indexable.length} pages checked, ${checked.filter((r) => r.verdict !== 'PASS').length} not indexed${inspectFailed ? `, ${inspectFailed} failed` : ''}${inspectPending ? `, ${inspectPending} still loading` : ''}`,
+            inspectFailed ? 'error' : inspectPending ? 'loading' : 'ok',
+          ),
+    source(
+      'IndexNow',
+      indexNow.state !== 'ok'
+        ? indexNow.state === 'failed'
+          ? 'error'
+          : 'loading'
+        : !indexNow.value.configured
+          ? 'not connected'
+          : indexNow.value.runs[0]
+            ? `last run ${when(indexNow.value.runs[0].at)}: ${indexNow.value.runs[0].status === 'submitted' ? `${indexNow.value.runs[0].submitted} pages sent` : indexNow.value.runs[0].status === 'nothing_due' ? 'nothing new' : `failed (${indexNow.value.runs[0].error})`}`
+            : 'no run yet',
+      indexNow.state === 'ok' && indexNow.value.configured && indexNow.value.runs[0]?.status === 'error' ? 'error' : undefined,
+    ),
+    source('GA4 landing pages', traffic.state === 'ok' ? (traffic.value.configured ? `${traffic.value.landingPages?.length ?? 0} rows` : 'not connected') : traffic.state),
+    source(
+      'Competitor pages',
+      competitors.state === 'ok'
+        ? `${competitors.value.filter((c) => c.fetchedAt).length} of ${competitors.value.length} read`
+        : competitors.state === 'failed'
+          ? 'error'
+          : 'loading',
+    ),
   ];
 
   const visible = (result?.ideas ?? []).filter((i) => !(hideDecided && i.decision));
@@ -275,19 +287,21 @@ export function IdeasSection({ inventory }: { inventory: SiteInventory }) {
             />
           </HStack>
           <VStack gap={1}>
-            {sources.map((s) => {
-              const bad = ['not connected', 'error', 'failed'].includes(s.state);
-              return (
-                <HStack key={s.label} gap={2} vAlign="center">
-                  <Badge variant={bad ? 'warning' : s.state === 'loading' ? 'neutral' : 'success'} label={bad || s.state === 'loading' ? s.state : 'ok'} />
-                  <Text>
-                    {s.label}
-                    {!bad && s.state !== 'loading' ? ` · ${s.state}` : ''}
-                  </Text>
-                </HStack>
-              );
-            })}
+            {sources.map((s) => (
+              <HStack key={s.label} gap={2} vAlign="center">
+                <Badge variant={s.badge === 'ok' ? 'success' : s.badge === 'loading' ? 'neutral' : 'warning'} label={s.badge} />
+                <Text>
+                  {s.label}
+                  {s.state !== s.badge ? ` · ${s.state}` : ''}
+                </Text>
+              </HStack>
+            ))}
           </VStack>
+          {keywordsFailed ? (
+            <Text type="supporting" color="secondary">
+              Bing keyword research failed for {keywordsFailed} of {keywords.results.length} keywords. Failed keywords are asked again on the next visit; the API log has a line “bing keyword failed” with Bing’s answer.
+            </Text>
+          ) : null}
           {competitors.state === 'ok' && competitors.value.some((c) => c.error) ? (
             <Text type="supporting" color="secondary">
               Competitor pages with a problem:{' '}
