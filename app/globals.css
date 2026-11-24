@@ -3919,3 +3919,24 @@ table.data th {
     display: none;
   }
 }
+
+/* ---------- Checker entry from fee pages (components/CheckerCta.tsx, lib/checkerPrefill.ts) ---------- */
+.checker-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 1.2em 0 1.6em;
+}
+.checker-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border-left: 4px solid var(--brand);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--brand-soft);
+}

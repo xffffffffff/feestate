@@ -15,6 +15,8 @@ import type { ContentPage } from '../types';
 import { IL_ITEMS } from './items-data';
 import { Cite } from './pages-law';
 import { PestDecision } from '@/components/FeeFigures';
+import { CheckerCta } from '@/components/CheckerCta';
+import { checkerHref } from '@/lib/checkerPrefill';
 import { citationUrl } from './citations';
 
 const UPDATED = '2026-11-17';
@@ -63,6 +65,8 @@ export const itemPages: ContentPage[] = IL_ITEMS.map((item) => {
           unit is in owner-occupied premises containing six or fewer units. An existing lease is not
           affected until a new lease agreement is entered into.
         </p>
+
+        <CheckerCta state="il" slug={item.slug} />
 
         {ITEM_FIGURES[item.slug]?.()}
 
@@ -148,7 +152,7 @@ export const itemPages: ContentPage[] = IL_ITEMS.map((item) => {
 
         <h2 id="check">Check your own fee list</h2>
         <p>
-          The <Link href="/il/#checker">fee checker</Link> asks what each of your fees pays for and
+          The <Link href={checkerHref('il', item.slug)}>fee checker</Link> asks what each of your fees pays for and
           tells you which fall under this item. See also the{' '}
           <Link href="/il/banned-fees/">full list of prohibited fees</Link>.
         </p>

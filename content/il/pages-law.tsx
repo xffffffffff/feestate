@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import { BannedFeesTable } from '@/components/BannedFeesTable';
+import { CheckerCta } from '@/components/CheckerCta';
+import { checkerHref } from '@/lib/checkerPrefill';
 import type { ContentPage } from '../types';
 import { citationUrl } from './citations';
 
@@ -351,6 +353,8 @@ export const applicationPage: ContentPage = {
         still quote that figure.
       </p>
 
+      <CheckerCta state="il" slug="application-fee" />
+
       <h2 id="reusable">When an applicant provides a reusable screening report</h2>
       <p>
         Check this before charging a screening fee. A separate section of the Landlord and Tenant
@@ -472,7 +476,7 @@ export const applicationPage: ContentPage = {
 
       <h2 id="check">Check your own fee</h2>
       <p>
-        The <Link href="/il/#checker">fee checker</Link> walks through these questions for your
+        The <Link href={checkerHref('il', 'application-fee')}>fee checker</Link> walks through these questions for your
         application fee and tells you which of the three conditions still needs confirming.
       </p>
     </>

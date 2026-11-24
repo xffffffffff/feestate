@@ -6,6 +6,7 @@ import { longDate } from '@/engine/format';
 import { BRAND, PRODUCTS, SITE_LAUNCHED, SITE_URL, STATES } from '@/lib/site';
 import { SHARE_IMAGE_URL, breadcrumbs, jsonLd, legislationNode, organizationRef, pageTitle, productNode, shareMetadata } from '@/lib/structuredData';
 import { getRuleset } from '@/rules';
+import { checkerHref } from '@/lib/checkerPrefill';
 
 type Props = { params: Promise<{ state: string; slug: string }> };
 
@@ -161,7 +162,7 @@ export default async function ContentRoute({ params }: Props) {
           <div className="card">
             <h3>Check your fees</h3>
             <p className="small muted">List each fee, say what it pays for, and get a fix-it report.</p>
-            <Link className="btn" href={`/${state}/#checker`}>
+            <Link className="btn" href={checkerHref(state, slug)}>
               Open the fee checker
             </Link>
           </div>

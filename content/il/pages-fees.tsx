@@ -3,6 +3,8 @@ import { money } from '@/engine/format';
 import type { LocalLayer, Location } from '@/engine/types';
 import { ilRuleset } from '@/rules/il';
 import { AdminSplitDemo, AmenityDecision, DepositLimits, FeePageDemo, LateFeeChart } from '@/components/FeeFigures';
+import { CheckerCta } from '@/components/CheckerCta';
+import { checkerHref } from '@/lib/checkerPrefill';
 import type { ContentPage } from '../types';
 import { citationUrl } from './citations';
 import { Cite } from './pages-law';
@@ -105,6 +107,8 @@ function LateBody() {
         tenant cannot decline it and still rent the unit on the same terms.
       </p>
 
+      <CheckerCta state="il" slug="late-fee" />
+
       <h2 id="first-page">How FeeState lists it on the fee page</h2>
       <p>
         Section 35 does not say how a charge that applies only when something happens should be set
@@ -119,7 +123,7 @@ function LateBody() {
         <li>Use the same name and amount in the listing, or on the page the listing links to.</li>
       </ul>
       <p>
-        The <Link href="/il/#checker">fee checker</Link> asks when a late fee applies and holds it until
+        The <Link href={checkerHref('il', 'late-fee')}>fee checker</Link> asks when a late fee applies and holds it until
         it has that trigger. The <Link href="/il/first-page-disclosure/">first-page generator</Link>{' '}
         lists it in the section for fees charged only when something happens. Where the fee page goes in
         the lease is explained in{' '}
@@ -263,6 +267,8 @@ function DepositBody() {
         rename a fee to avoid the section. <Cite>§35(e)</Cite> So FeeState treats a non-refundable
         charge labelled a deposit as a fee and checks what it pays for.
       </p>
+
+      <CheckerCta state="il" slug="security-deposit" />
 
       <h2 id="first-page">How FeeState shows it on the fee page</h2>
       <ul>
@@ -476,10 +482,12 @@ function AdminBody() {
         charge actually covers, not what it is called. <Cite>§35(e)</Cite>
       </p>
       <p>
-        The <Link href="/il/#checker">fee checker</Link> does not give a result for a fee from its name
+        The <Link href={checkerHref('il', 'admin-fee')}>fee checker</Link> does not give a result for a fee from its name
         alone. It asks what the fee pays for; a general administrative charge with no single service
         stays at “not enough information” until it is broken down.
       </p>
+
+      <CheckerCta state="il" slug="admin-fee" />
 
       <h2 id="parts">Break it down by what it pays for</h2>
       <AdminSplitDemo />
@@ -591,6 +599,8 @@ function AmenityBody() {
       </p>
       <AmenityDecision />
 
+      <CheckerCta state="il" slug="amenity-fee" />
+
       <h2 id="required">Required or optional</h2>
       <ul>
         <li>
@@ -644,7 +654,7 @@ function AmenityBody() {
         </li>
       </ul>
       <p>
-        The <Link href="/il/#checker">fee checker</Link> does not give a result for a fee from its name
+        The <Link href={checkerHref('il', 'amenity-fee')}>fee checker</Link> does not give a result for a fee from its name
         alone. If the name points at a prohibited item and the purpose you choose does not, it asks you
         to confirm before it goes further.
       </p>

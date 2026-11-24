@@ -16,6 +16,7 @@ import {
 } from '@/engine';
 import { getRuleset } from '@/rules';
 import { track } from '@/lib/analytics';
+import { prefillFromSearch, prefillPlan } from '@/lib/checkerPrefill';
 import { AddFees } from './AddFees';
 import { FeeCard } from './FeeCard';
 import { IntakeForm } from './IntakeForm';
@@ -99,6 +100,38 @@ export function Checker({ slug }: { slug: string }) {
     }
     setFocusId(null);
   }, [focusId]);
+  // A fee page's "Check your … fee" link (?fee=<page slug>, lib/checkerPrefill.ts): add that fee once,
+  // or reuse an unfinished one with the same name, then drop the parameter so a reload does not add it
+  // again. Only what the page settles is pre-selected; not counted as the visitor's first input.
+  const [prefillNote, setPrefillNote] = useState<{ fee: string; common: string[] } | null>(null);
+  const prefillRead = useRef(false);
+  useEffect(() => {
+    if (!loaded || prefillRead.current) return;
+    prefillRead.current = true;
+    const found = prefillFromSearch(slug, window.location.search);
+    if (!found) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete('fee');
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+    // With an empty list, the fees almost every lease has come too (lib/checkerPrefill.ts COMMON_FEES).
+    const plan = prefillPlan(slug, found.slug, fees)!;
+    const added = plan.add.map((p) => ({ ...emptyFee(newId()), ...p.patch }));
+    // The page's fee: the one reused, or the first added.
+    const id = plan.reuse ?? added[0]!.id;
+    if (added.length) setState((s) => ({ ...s, fees: [...s.fees, ...added] }));
+    setFresh(new Set([id, ...added.map((f) => f.id)]));
+    setFolded((s) => {
+      const n = new Set(s);
+      n.delete(id);
+      return n;
+    });
+    setPrefillNote({ fee: plan.pageFee.label, common: plan.common.map((p) => p.label.toLowerCase()) });
+    if (intakeDone) {
+      setState((s) => ({ ...s, step: 'fees' }));
+      setFocusId(id);
+    }
+  }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     if (fresh.size === 0) return;
     const t = window.setTimeout(() => setFresh(new Set()), 2000);
@@ -178,6 +211,22 @@ export function Checker({ slug }: { slug: string }) {
 
   return (
     <div className="checker" id="checker" ref={top}>
+      {prefillNote ? (
+        <p className="checker-note" role="status">
+          <span>
+            <strong>{prefillNote.fee}</strong> is in your fee list
+            {prefillNote.common.length
+              ? `, with the fees most leases have: ${prefillNote.common.join(', ').replace(/, ([^,]*)$/, ' and $1')}. Remove any you do not charge.`
+              : '.'}{' '}
+            {intakeDone
+              ? 'Say what each pays for and enter the amounts in step 2.'
+              : 'Answer the questions about the property and lease first; then fill in the fees in step 2.'}
+          </span>
+          <button type="button" className="btn ghost small" onClick={() => setPrefillNote(null)}>
+            Dismiss
+          </button>
+        </p>
+      ) : null}
       <ol className="stepper" aria-label="Steps">
         {STEPS.map((s, i) => {
           const disabled =

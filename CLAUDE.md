@@ -75,6 +75,7 @@ bash deploy/tests/run.sh  # 部署脚本桩测试
 - 样式只有一个文件 `app/globals.css`，没有 CSS 框架。颜色用文件顶部的变量。
 - 页眉导航的数据在 `content/il/menu.ts`；新增指南页要加进去，否则 `tests/menu.test.ts` 会失败。
 - 新增页面要同时加进 `deploy/smoke.txt`。
+- 费用页直达检查器（用户 2026-11-24）：费用页上的 “Check your … fee” 按钮（`components/CheckerCta.tsx`）和侧栏 “Open the fee checker” 都带 `?fee=<页面 slug>#checker`，检查器读到后往清单里加这一项，只预选该页能确定的用途大类，决定结果的那一问留给用户；清单为空时一并加上申请费、押金、滞纳金三项常用费用（金额留空，用户删掉不收的）。映射在 `lib/checkerPrefill.ts`；新增单项收费页或费用指南页要在那里登记，`tests/checker-prefill.test.ts` 守着。
 - Cloudflare 缓存（2026-11-23 用户让改成按前缀）：规则 “FeeState | Public sitemap pages - revalidate at origin” 匹配 feestate.com 上不带查询字符串的 GET/HEAD，路径以 `/il/` 开头，或是 `/`、`/about/`、`/privacy/`、`/terms/`；符合缓存条件，边缘 TTL 按源站头。HTML 是 `no-cache`，所以 Cloudflare 每次回源验证（响应头 `cf-cache-status: REVALIDATED`）。`/il/` 下的新页面自动生效，不用改规则；在 `/il/` 以外新增顶层页面时，要请用户把路径加进这条规则。排在它前面的 “Bypass API, admin, checkout and unlock” 不要动，`/il/` 下也不要放不能缓存的东西。改动后用 `curl -sI https://feestate.com/<路径>` 看 `cf-cache-status`：首次 `MISS`、之后 `REVALIDATED` 即正常，`DYNAMIC` 表示没被规则覆盖。
 - **新增页面都要配图或动画**（用户 2026-11-23）：至少一张，放在讲到那件事的段落旁边，做法照四个费用指南页（`components/FeeFigures.tsx`，样式在 globals.css 的 “Fee guide figures” 一节）。
   - 用 HTML/CSS/SVG 画，不用截图，也不做 MP4。“视频”指 `components/LoopFigure.tsx` 的 CSS 循环动画：有暂停按钮、滚出屏幕即停、减少动态效果和打印时显示最终画面；时间线用同一节里的 `fig-in-N`。
