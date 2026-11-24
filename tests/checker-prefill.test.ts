@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { getPages } from '@/content';
 import { IL_ITEMS } from '@/content/il/items-data';
+import { feeGuidePages } from '@/content/il/pages-fees';
 import { emptyFee, evaluateFees } from '@/engine';
-import { CHECKER_PREFILL, COMMON_FEES, checkerHref, prefillFromSearch, prefillPlan } from '@/lib/checkerPrefill';
+import { CHECKER_PREFILL, COMMON_FEES, LOCAL_PREFILL, checkerHref, locationFromSearch, prefillFromSearch, prefillPlan } from '@/lib/checkerPrefill';
 import { ilRuleset as rs } from '@/rules/il';
 
 const IL = CHECKER_PREFILL.il!;
 
 describe('checker prefill from fee pages', () => {
   it('has an entry for every single-fee page, fee guide and the application fee page', () => {
-    const pages = getPages('il').filter((p) => p.group === 'item' || (p.published ?? '') >= '2026-11-23' || p.slug === 'application-fee');
+    const guides = new Set(feeGuidePages.map((p) => p.slug));
+    const pages = getPages('il').filter((p) => p.group === 'item' || guides.has(p.slug) || p.slug === 'application-fee');
     for (const p of pages) expect(IL[p.slug], p.slug).toBeDefined();
   });
 
@@ -55,5 +57,21 @@ describe('checker prefill from fee pages', () => {
     expect(again.reuse).toBe('p');
     expect(again.add).toEqual([]);
     expect(prefillPlan('il', 'faq', [])).toBeNull();
+  });
+});
+
+describe('checker link from local pages', () => {
+  it('has a place for every local page, and only real locations', () => {
+    for (const p of getPages('il').filter((x) => x.group === 'local')) expect(LOCAL_PREFILL.il![p.slug], p.slug).toBeDefined();
+    for (const p of Object.values(LOCAL_PREFILL.il!)) expect(['chicago', 'cook', 'other_il']).toContain(p.location);
+  });
+
+  it('builds and reads the link', () => {
+    expect(checkerHref('il', 'chicago-rlto')).toBe('/il/?loc=chicago#checker');
+    expect(checkerHref('il', 'cook-county-rtlo')).toBe('/il/?loc=cook#checker');
+    expect(locationFromSearch('il', '?loc=chicago')?.label).toBe('Chicago');
+    // Only places a local page links to.
+    expect(locationFromSearch('il', '?loc=other_il')).toBeNull();
+    expect(locationFromSearch('il', '?loc=evanston')).toBeNull();
   });
 });

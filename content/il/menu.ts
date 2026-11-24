@@ -7,6 +7,7 @@ export const ilMenu: SiteMenu = {
       title: 'The law',
       items: [
         { slug: 'hb-3564', label: 'HB 3564 explained' },
+        { slug: 'hb-3564-compliance', label: 'Steps for landlords' },
         { slug: 'banned-fees', label: 'Prohibited fees' },
         { slug: 'application-fee', label: 'Application fee cap' },
         { slug: 'faq', label: 'FAQ' },

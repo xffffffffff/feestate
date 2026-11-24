@@ -14,7 +14,7 @@ import { ilRuleset } from '@/rules/il';
 import type { ContentPage } from '../types';
 import { IL_ITEMS } from './items-data';
 import { Cite } from './pages-law';
-import { PestDecision } from '@/components/FeeFigures';
+import { LocalLayers, PestDecision } from '@/components/FeeFigures';
 import { CheckerCta } from '@/components/CheckerCta';
 import { checkerHref } from '@/lib/checkerPrefill';
 import { citationUrl } from './citations';
@@ -180,6 +180,8 @@ function LocalBody({ location }: { location: Extract<Location, 'chicago' | 'cook
         below.{' '}
         <Cite>§35(d)</Cite>
       </p>
+      <LocalLayers location={location} />
+      <CheckerCta state="il" slug={location === 'chicago' ? 'chicago-rlto' : 'cook-county-rtlo'} />
 
       <h2 id="late">Late fees</h2>
       <p>
@@ -286,7 +288,8 @@ function LocalBody({ location }: { location: Extract<Location, 'chicago' | 'cook
       <h2 id="tool">What the fee checker does with this</h2>
       <p>{layer.coverageNote}</p>
       <p>
-        Choose this location in the <Link href="/il/#checker">fee checker</Link> and enter the monthly
+        Choose this location in the{' '}
+        <Link href={checkerHref('il', location === 'chicago' ? 'chicago-rlto' : 'cook-county-rtlo')}>fee checker</Link> and enter the monthly
         rent. A late fee{deposit.kind === 'months_cap' ? ' or deposit' : ''} above the local limit is
         marked “over a limit”, with the section it comes from.
       </p>
@@ -340,7 +343,7 @@ export const cookPage: ContentPage = {
   h1: 'Suburban Cook County: the RTLO on top of the state fee law',
   lede: 'Outside Chicago, most Cook County rentals are covered by the county’s Residential Tenant and Landlord Ordinance as well as the state fee section. The RTLO caps late fees and deposits and sets conditions on move-in fees.',
   short: 'Cook County RTLO',
-  updated: '2026-11-23',
+  updated: '2026-11-24',
   aboutLaws: [
     {
       name: 'Cook County Residential Tenant and Landlord Ordinance',

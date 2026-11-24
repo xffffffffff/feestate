@@ -18,6 +18,7 @@ const none = { fees: [], topics: [], audiences: [], places: [] };
  */
 export const DEDICATED: Record<string, Partial<InventoryPage['dedicated']>> = {
   'hb-3564': { topics: ['law-overview', 'effective-date', 'exemption'] },
+  'hb-3564-compliance': { topics: ['compliance'] },
   'banned-fees': { topics: ['law-overview'] },
   'application-fee': { fees: ['application-fee'] },
   'late-fee': { fees: ['late-fee'] },

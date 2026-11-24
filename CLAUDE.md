@@ -36,7 +36,7 @@ bash deploy/tests/run.sh  # 部署脚本桩测试
 - 只写成文法里有的东西。早期草案的条款（滞纳金上限、宽限期、move-in 费禁令、押金上限、$20 申请费）一律不得写成现行规定。
 - 成文没说的，写「本条未规定」或标明是我们的解释，不要写成法定结论。
 - 改规则要同时改：`rules/il/*.json`（版本号、`lastVerified`）、`rules/il/cases.json`（回归用例）、`content/il/changelog.ts`（更新日志）。
-- 不出现「保证合规」「法律认证」这类措辞。没有「合规」状态。
+- 不出现「保证合规」「法律认证」这类措辞。没有「合规」状态。例外（用户 2026-11-24 同意）：`/il/hb-3564-compliance/` 的标题、H1、描述把 “compliance” 当任务名称用（对应搜索 “HB 3564 compliance for landlords”）；仍不得出现 compliant、ensure/guarantee compliance 或任何表示“已合规”的说法。
 - 第一页披露与 Safer Homes 摘要的页序：IDHR 已于 2026-11-16 邮件答复——摘要必须附在租约最前面，摘要法不禁止把费用页放在紧随其后的租约正文第 1 页；IDHR 不解释 §35。注意法条：首页附摘要的规定在 765 ILCS 752/20（Summary of Rights for Safer Homes Act），每页底部要租客签名；IDHR 邮件引的 750/27（Safe Homes Act）是另一部法、另一件事，网站上不要照抄。生成器只保留这一种页序，文档一律不加 DRAFT。§35(b) 的「第一页」是否指这一页，仍待总检察长或法院。伊州执照律师 2026-11-19 的意见：摘要现为 4 页，费用页通常是第 5 页，属过渡安排；费用页标题用中性的 *Schedule of Non-Optional Rental Fees*，页面上不写「page 1」，也不写是否适用或豁免（这些只留在房东看的报告和文案包里）；页序和未决问题在下载、打印前说明（`firstPagePolicy.ts` 的 `deliveryNote`）。再有答复时改 `rules/il/firstPagePolicy.ts`，并同步改 `content/il/pages-disclosure.tsx` 的 conflict 一节（那段是手写的）。邮件原文和收件人姓名不得出现在网站上。
 
 ## 判定引擎的不变量（有测试守着，别绕开）
@@ -75,7 +75,10 @@ bash deploy/tests/run.sh  # 部署脚本桩测试
 - 样式只有一个文件 `app/globals.css`，没有 CSS 框架。颜色用文件顶部的变量。
 - 页眉导航的数据在 `content/il/menu.ts`；新增指南页要加进去，否则 `tests/menu.test.ts` 会失败。
 - 新增页面要同时加进 `deploy/smoke.txt`。
-- 费用页直达检查器（用户 2026-11-24）：费用页上的 “Check your … fee” 按钮（`components/CheckerCta.tsx`）和侧栏 “Open the fee checker” 都带 `?fee=<页面 slug>#checker`，检查器读到后往清单里加这一项，只预选该页能确定的用途大类，决定结果的那一问留给用户；清单为空时一并加上申请费、押金、滞纳金三项常用费用（金额留空，用户删掉不收的）。映射在 `lib/checkerPrefill.ts`；新增单项收费页或费用指南页要在那里登记，`tests/checker-prefill.test.ts` 守着。
+- **收费专题页和地方页都要有直达检查器的入口**（用户 2026-11-24）：页面上一个 `components/CheckerCta.tsx` 按钮，正文里的检查器链接和侧栏 “Open the fee checker” 都用 `checkerHref()`。映射在 `lib/checkerPrefill.ts`，新增这类页面要在那里登记，`tests/checker-prefill.test.ts` 守着：
+  - 收费专题页（单项收费页、费用指南页、申请费页）登记在 `CHECKER_PREFILL`，链接带 `?fee=<页面 slug>`：检查器往清单里加这一项，只预选该页能确定的用途大类，决定结果的那一问留给用户；清单为空时一并加上申请费、押金、滞纳金三项常用费用（金额留空，用户删掉不收的）。
+  - 地方页（芝加哥、Cook County）登记在 `LOCAL_PREFILL`，链接带 `?loc=<location>`：“Where is the property?” 还没答时直接选中该地；已答成别处时不覆盖，提示里给“Switch to …”按钮。
+  - 检查器读完参数就从地址里去掉，刷新不会重复。
 - Cloudflare 缓存（2026-11-23 用户让改成按前缀）：规则 “FeeState | Public sitemap pages - revalidate at origin” 匹配 feestate.com 上不带查询字符串的 GET/HEAD，路径以 `/il/` 开头，或是 `/`、`/about/`、`/privacy/`、`/terms/`；符合缓存条件，边缘 TTL 按源站头。HTML 是 `no-cache`，所以 Cloudflare 每次回源验证（响应头 `cf-cache-status: REVALIDATED`）。`/il/` 下的新页面自动生效，不用改规则；在 `/il/` 以外新增顶层页面时，要请用户把路径加进这条规则。排在它前面的 “Bypass API, admin, checkout and unlock” 不要动，`/il/` 下也不要放不能缓存的东西。改动后用 `curl -sI https://feestate.com/<路径>` 看 `cf-cache-status`：首次 `MISS`、之后 `REVALIDATED` 即正常，`DYNAMIC` 表示没被规则覆盖。
 - **新增页面都要配图或动画**（用户 2026-11-23）：至少一张，放在讲到那件事的段落旁边，做法照四个费用指南页（`components/FeeFigures.tsx`，样式在 globals.css 的 “Fee guide figures” 一节）。
   - 用 HTML/CSS/SVG 画，不用截图，也不做 MP4。“视频”指 `components/LoopFigure.tsx` 的 CSS 循环动画：有暂停按钮、滚出屏幕即停、减少动态效果和打印时显示最终画面；时间线用同一节里的 `fig-in-N`。

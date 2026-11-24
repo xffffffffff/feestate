@@ -56,7 +56,9 @@ export const TOPIC_TERMS: Term[] = [
   { id: 'exemption', label: 'who the law covers', re: /\b(exempt\w*|owner occupied|six units|6 units|two flat|2 flat|three flat|small landlord)\b/ },
   { id: 'effective-date', label: 'effective date', re: /\b(effective date|take effect|takes effect|when does|january 1 2027|jan 1 2027|july 1 2026)\b/ },
   { id: 'penalty', label: 'tenant remedies', re: /\b(penalt\w*|sue|lawsuit|damages|remed\w*|enforce\w*|violation|complain\w*|attorney general)\b/ },
-  { id: 'checklist', label: 'checklist', re: /\b(checklist|check list|compliance)\b/ },
+  { id: 'checklist', label: 'checklist', re: /\b(checklist|check list)\b/ },
+  // After the checklist: "compliance checklist" stays with the checklist page (2026-11-24).
+  { id: 'compliance', label: 'what landlords need to do', re: /\b(compliance|comply|complying)\b/ },
   { id: 'lease-template', label: 'lease templates', re: /\b(lease template|lease form|template|sample lease|addendum)\b/ },
   { id: 'law-overview', label: 'the 2027 rental fee law', re: /\b(hb ?3564|705 35|junk fee|fee transparency|rental fee law|public act 104 0479|landlord fee law)\b/ },
 ];
@@ -228,6 +230,7 @@ export function keywordSeeds(): string[] {
     'illinois landlord fees',
     'illinois rental fee law',
     'hb 3564 illinois',
+    'hb 3564 compliance',
     'illinois junk fee landlord',
     'illinois rental application fee',
     'illinois lease first page fees',

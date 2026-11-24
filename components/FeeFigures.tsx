@@ -286,3 +286,113 @@ export function PestDecision() {
     />
   );
 }
+
+// ---------- HB 3564 for landlords: the steps in order (content/il/pages-steps.tsx) ----------
+
+const STEPS: { title: string; detail: string; cite: string; tool: string }[] = [
+  {
+    title: 'Which leases are covered',
+    detail: 'Entered into after January 1, 2027; owner-occupied premises with six or fewer units are exempt.',
+    cite: '§35(e); P.A. 104-0479 §99, as amended by P.A. 104-0514',
+    tool: 'FAQ',
+  },
+  {
+    title: 'Every fee: what it pays for',
+    detail: 'The $50 application fee cap and its third-party background check exception; the ten prohibited fees, by what each fee covers.',
+    cite: '§35(c), (e)',
+    tool: 'Fee checker',
+  },
+  { title: 'The lease’s first page', detail: 'Every non-optional fee stated there.', cite: '§35(b)', tool: 'First-page generator' },
+  {
+    title: 'Listings',
+    detail: 'Non-optional fees in the listing or a linked page when posted; whether rent includes utilities, in the lease disclosure or the listing.',
+    cite: '§35(b)(1), (b)(2)',
+    tool: 'Listing check',
+  },
+  {
+    title: 'Local rules',
+    detail: 'Check the local fee rules for the property, which may be stricter (Chicago, suburban Cook County).',
+    cite: '§35(d)',
+    tool: 'Fee checker, by location',
+  },
+  {
+    title: 'Renewals and records',
+    detail: 'Check coverage again for a new agreement at renewal; renewal and modification fees are prohibited. FeeState recommends keeping the listing, lease and receipts.',
+    cite: '§35(e), (c)(3)',
+    tool: 'Fee checker',
+  },
+];
+
+export function ComplianceSteps() {
+  return (
+    <Figure
+      caption="The work in the order it comes up, with the free FeeState tool for each step. Section 35 applies to Illinois residential leases entered into after January 1, 2027; units in owner-occupied premises with six or fewer units are exempt."
+      drawing={
+        <LoopFigure
+          label={`Six steps for an Illinois landlord under HB 3564: ${STEPS.map((s, i) => `${i + 1}. ${s.title}: ${s.detail} (${s.cite}; ${s.tool})`).join(' ')}`}
+        >
+          <ol className="steps-flow">
+            {STEPS.map((s, i) => (
+              <li key={s.title}>
+                <span className="steps-n">{i + 1}</span>
+                <strong>{s.title}</strong>
+                <span className="steps-detail">{s.detail}</span>
+                <span className="steps-foot">
+                  <span className="steps-tool">{s.tool}</span>
+                  <span className="steps-cite">{s.cite}</span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </LoopFigure>
+      }
+    />
+  );
+}
+
+// ---------- local pages: the state rule and the local limit, stacked (Chicago, Cook County) ----------
+
+export function LocalLayers({ location }: { location: 'chicago' | 'cook' }) {
+  const curve = lateCurves().find((c) => c.location === location)!;
+  const rent = 1500;
+  const fee = 75;
+  const cap = lateCap(curve, rent);
+  const over = Math.round((fee - cap) * 100) / 100;
+  const place = location === 'chicago' ? 'Chicago' : 'suburban Cook County';
+  const ordinance = location === 'chicago' ? 'Chicago RLTO' : 'Cook County RTLO';
+  const cards = [
+    {
+      head: 'State law',
+      sub: '765 ILCS 705/35',
+      text: 'No late fee cap. A late fee the lease imposes still has to be on the first page of the lease and in the listing.',
+    },
+    {
+      head: ordinance,
+      sub: curve.source,
+      text: `At ${money(rent)} rent: at most ${money(cap)} a month, for all late charges on the same month’s rent together.`,
+    },
+    {
+      head: 'A $75 late fee',
+      sub: 'Fictional example',
+      text: over > 0 ? `${money(over)} over the ${place} limit.` : `Within the ${place} limit.`,
+    },
+  ];
+  return (
+    <Figure
+      caption={`Fictional example at ${money(rent)} monthly rent and a ${money(fee)} late fee. The local limit adds to the state law: a property the ordinance covers has to meet both. The fee checker applies the limit when you choose ${place}; if you are not sure the ordinance covers the unit, it is checked as if it does.`}
+      drawing={
+        <LoopFigure label={`Fictional example. ${cards.map((c) => `${c.head} (${c.sub}): ${c.text}`).join(' ')}`}>
+          <ol className="layers">
+            {cards.map((c, i) => (
+              <li key={c.head} className={i === cards.length - 1 ? 'layers-result' : undefined}>
+                <strong>{c.head}</strong>
+                <span className="layers-sub">{c.sub}</span>
+                <span>{c.text}</span>
+              </li>
+            ))}
+          </ol>
+        </LoopFigure>
+      }
+    />
+  );
+}

@@ -6,10 +6,12 @@ import { faqPage, methodologyPage } from './pages-ref';
 import { checklistPage, chicagoPage, cookPage, itemPages, packPage, portfolioPage, tenantsPage } from './pages-phase2';
 import { samplePage } from './pages-sample';
 import { feeGuidePages } from './pages-fees';
+import { complianceStepsPage } from './pages-steps';
 
 // Launch pages (with the checker at /il/ these seven make the eight), then phase 2.
 export const ilPages: ContentPage[] = [
   lawPage,
+  complianceStepsPage,
   bannedPage,
   applicationPage,
   firstPagePage,

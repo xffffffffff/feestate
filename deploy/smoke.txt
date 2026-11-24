@@ -6,6 +6,7 @@
 /il/ 200
 /il 301
 /il/hb-3564/ 200
+/il/hb-3564-compliance/ 200
 /il/banned-fees/ 200
 /il/application-fee/ 200
 /il/first-page-disclosure/ 200

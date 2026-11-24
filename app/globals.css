@@ -3832,6 +3832,15 @@ table.data th {
 .loop .fig-seg:nth-child(5),
 .loop .split-parts li:nth-child(3) { animation: fig-in-5 10s infinite both; }
 .loop .split-parts li:nth-child(4) { animation: fig-in-6 10s infinite both; }
+.loop .steps-flow li:nth-child(1) { animation: fig-in-1 10s infinite both; }
+.loop .steps-flow li:nth-child(2) { animation: fig-in-2 10s infinite both; }
+.loop .steps-flow li:nth-child(3) { animation: fig-in-3 10s infinite both; }
+.loop .steps-flow li:nth-child(4) { animation: fig-in-4 10s infinite both; }
+.loop .steps-flow li:nth-child(5) { animation: fig-in-5 10s infinite both; }
+.loop .steps-flow li:nth-child(6) { animation: fig-in-6 10s infinite both; }
+.loop .layers li:nth-child(1) { animation: fig-in-1 10s infinite both; }
+.loop .layers li:nth-child(2) { animation: fig-in-3 10s infinite both; }
+.loop .layers li:nth-child(3) { animation: fig-in-5 10s infinite both; }
 .loop .split-parts li:nth-child(1) .split-result { animation: fig-pop-3 10s infinite both; }
 .loop .split-parts li:nth-child(2) .split-result { animation: fig-pop-4 10s infinite both; }
 .loop .split-parts li:nth-child(3) .split-result { animation: fig-pop-5 10s infinite both; }
@@ -3939,4 +3948,121 @@ table.data th {
   border-left: 4px solid var(--brand);
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   background: var(--brand-soft);
+}
+
+/* HB 3564 steps for landlords (components/FeeFigures.tsx ComplianceSteps) */
+.prose .steps-flow,
+.steps-flow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 18px;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-family: var(--sans);
+}
+.steps-flow li {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--brand);
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+.steps-n {
+  display: inline-grid;
+  place-items: center;
+  width: 1.7em;
+  height: 1.7em;
+  border-radius: 50%;
+  background: var(--brand);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.steps-detail {
+  font-size: 0.86rem;
+  color: var(--ink-2);
+}
+.steps-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 10px;
+  margin-top: auto;
+  padding-top: 6px;
+  font-size: 0.76rem;
+}
+.steps-tool {
+  font-weight: 700;
+  color: var(--brand-ink);
+}
+.steps-cite {
+  color: var(--ink-3);
+}
+
+/* Local pages: state rule + local limit = result (components/FeeFigures.tsx LocalLayers) */
+.prose .layers,
+.layers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 34px;
+  margin: 0;
+  padding: 18px;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-family: var(--sans);
+}
+.layers li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-size: 0.88rem;
+}
+.layers li + li::before {
+  position: absolute;
+  left: -26px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: var(--ink-3);
+  content: '+';
+}
+.layers li.layers-result::before {
+  content: '=';
+}
+.layers-sub {
+  font-size: 0.76rem;
+  color: var(--ink-3);
+}
+.layers li.layers-result {
+  border-color: var(--orange);
+  background: var(--orange-bg);
+}
+@media (max-width: 640px) {
+  .prose .layers,
+  .layers {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+  .layers li + li::before {
+    left: 50%;
+    top: -24px;
+    transform: translateX(-50%);
+  }
 }

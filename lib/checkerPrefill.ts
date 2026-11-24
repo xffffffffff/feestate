@@ -1,4 +1,4 @@
-import type { FeeInput } from '@/engine';
+import type { FeeInput, Location } from '@/engine';
 
 /**
  * The fee a page's "Check your … fee" link adds to the checker (`/<state>/?fee=<page slug>#checker`).
@@ -83,9 +83,35 @@ export function prefillPlan(
   return { pageFee, reuse, add: [...(reuse ? [] : [pageFee]), ...common], common };
 }
 
-/** The checker link for a page: with the page's fee when it has one. */
+/**
+ * Local pages (user 2026-11-24): their checker link answers "Where is the property?" with the place
+ * the page is about (`?loc=<location>`). The checker sets it only when that question is unanswered;
+ * otherwise it offers to switch.
+ */
+export interface LocalPrefill {
+  location: Location;
+  /** As a sentence names it: "Chicago", "suburban Cook County". */
+  label: string;
+}
+export const LOCAL_PREFILL: Record<string, Record<string, LocalPrefill>> = {
+  il: {
+    'chicago-rlto': { location: 'chicago', label: 'Chicago' },
+    'cook-county-rtlo': { location: 'cook', label: 'suburban Cook County' },
+  },
+};
+
+/** The checker link for a page: with the page's fee, or the page's place, when it has one. */
 export function checkerHref(state: string, slug?: string): string {
-  return slug && CHECKER_PREFILL[state]?.[slug] ? `/${state}/?fee=${encodeURIComponent(slug)}#checker` : `/${state}/#checker`;
+  if (slug && CHECKER_PREFILL[state]?.[slug]) return `/${state}/?fee=${encodeURIComponent(slug)}#checker`;
+  const place = slug ? LOCAL_PREFILL[state]?.[slug] : undefined;
+  if (place) return `/${state}/?loc=${encodeURIComponent(place.location)}#checker`;
+  return `/${state}/#checker`;
+}
+
+/** The place a checker URL asks for (`?loc=<location>`), or null. Only places a local page links to. */
+export function locationFromSearch(state: string, search: string): LocalPrefill | null {
+  const loc = new URLSearchParams(search).get('loc');
+  return Object.values(LOCAL_PREFILL[state] ?? {}).find((p) => p.location === loc) ?? null;
 }
 
 /** The fee a checker URL asks for (`?fee=<slug>`), or null. Unknown slugs are ignored. */
