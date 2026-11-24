@@ -282,6 +282,17 @@ Default `28d`; anything else → `400 bad_request`. Cached 6 hours per range.
   `dataThrough` = the latest week's date, or `null` when Bing returns no weeks (then `rows: []`).
 - Not configured: `"google": { "configured": false }` (likewise `bing`).
 
+**Google searches tab (console only, 2026-11-24; no API change).** The console lists every row of
+`google.rows` (a search and the page Google showed), most impressions first, with clicks, CTR and
+position as Google reports them, where the search went in the ideas (left out as brand or unrelated,
+no subject matched, an idea, already answered, or a subject that has its own page), and a verdict on
+the shown page, by fixed rules in `lib/seo/ideas.ts` (`searchVerdict`): another state or left out →
+no verdict; subject without its own page → needs a page; its own page not among the pages Google
+showed → link to it; fewer than 10 impressions → not judged; position ≤ 10.5 with CTR under half of
+`expectedCtr` → rewrite title and description; position ≤ 10.5 otherwise → no change; ≤ 20.5 →
+strengthen the page; further back → check the page answers it. The Markdown export lists the rows
+that ask for a change.
+
 ### `POST /api/admin/keywords`
 Bing Webmaster keyword research (United States: `country=us`, `language=en-US`) for seed terms chosen
 by the console.

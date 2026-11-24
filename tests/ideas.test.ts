@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getPage } from '@/content';
 import type { CompetitorSource, LandingPageRow, Search } from '@/lib/adminApi';
-import { buildIdeas, hash8, ideasMarkdown, landingSummary, pathOf, type Idea } from '@/lib/seo/ideas';
+import { buildIdeas, hash8, ideasMarkdown, landingSummary, pathOf, searchVerdict, type Idea } from '@/lib/seo/ideas';
 import { DEDICATED, buildInventory } from '@/lib/seo/inventory';
 import { FEE_TERMS, classify, keywordSeeds, similarity } from '@/lib/seo/terms';
 import { IL_ITEMS } from '@/content/il/items-data';
@@ -282,5 +282,55 @@ describe('v1.4: rising searches, index status, competitor page chrome', () => {
     expect(md).toMatch(/Score \d+ = [\d.]+ × [\d.]+ × [\d.]+ × 2 × 1/);
     const none = ideasMarkdown([], { date: 'x', range: 'y', sources: [], rising: [], trendAvailable: false });
     expect(none).toContain('No earlier period to compare yet');
+  });
+});
+
+describe('Google searches tab', () => {
+  const row = (q: string) => result.searches.find((r) => r.query === q)!;
+
+  it('lists every Google row, most impressions first, with where it went', () => {
+    expect(result.searches).toHaveLength(6);
+    expect(result.searches[0]!.query).toBe('illinois application fee cap');
+    expect(row('feestate').route).toEqual({ kind: 'brand' });
+    expect(row('weather chicago').route).toEqual({ kind: 'unrelated' });
+    expect(row('illinois application fee cap').route).toEqual({ kind: 'has-page', page: '/il/application-fee/' });
+    expect(row('does illinois cap move in fees').route).toEqual({ kind: 'idea', key: 'fee:move-in-fee' });
+    // The same decision as the idea tabs: the idea the route names exists.
+    for (const r of result.searches)
+      if (r.route.kind === 'idea') expect(result.ideas.some((i) => i.key === (r.route as { key: string }).key), r.query).toBe(true);
+  });
+
+  it('says whether the page needs work, from where the search went and its numbers', () => {
+    expect(row('feestate').verdict).toBe('skip');
+    expect(row('weather chicago').verdict).toBe('skip');
+    // No page of its own yet.
+    expect(row('does illinois cap move in fees').verdict).toBe('needs-page');
+    expect(row('can illinois landlords charge pet fees').verdict).toBe('needs-page');
+    // 300 impressions at position 8, 0.3% clicked where about 3% is usual.
+    expect(row('illinois application fee cap').verdict).toBe('snippet');
+    expect(row('illinois application fee cap').note).toContain('0.3%');
+    // Position 12, on the page the search belongs to.
+    const receipt = row('how long does a landlord have to give an application fee receipt');
+    expect(receipt.dedicated).toBe('/il/application-fee/');
+    expect(receipt.verdict).toBe('page-two');
+  });
+
+  it('applies the rules in order', () => {
+    const own = { kind: 'has-page', page: '/il/late-fee/' } as const;
+    const at = (position: number, ctr: number, impressions = 80) => ({ page: '/il/late-fee/', impressions, ctr, position });
+    expect(searchVerdict({ ...at(9, 0), page: '/il/faq/' }, own, '/il/late-fee/', ['/il/faq/']).verdict).toBe('wrong-page');
+    expect(searchVerdict(at(9, 0, 5), own, '/il/late-fee/', ['/il/late-fee/']).verdict).toBe('little-data');
+    expect(searchVerdict(at(2, 0.2), own, '/il/late-fee/', ['/il/late-fee/']).verdict).toBe('fine');
+    expect(searchVerdict(at(2, 0.05), own, '/il/late-fee/', ['/il/late-fee/']).verdict).toBe('snippet');
+    expect(searchVerdict(at(15, 0), own, '/il/late-fee/', ['/il/late-fee/']).verdict).toBe('page-two');
+    expect(searchVerdict(at(35, 0), own, '/il/late-fee/', ['/il/late-fee/']).verdict).toBe('not-chosen');
+    expect(searchVerdict(at(35, 0), { kind: 'idea', key: 'state:texas' }, undefined, ['/il/']).verdict).toBe('skip');
+  });
+
+  it('lists the searches that ask for a change in the report', () => {
+    const md = ideasMarkdown(result.ideas, { date: '2026-11-24', range: '28 days', sources: [], searches: result.searches });
+    expect(md).toContain('## Google searches that ask for a change (4 of 6)');
+    expect(md).toContain('“illinois application fee cap” on /il/application-fee/ — 300 impressions, 1 clicks, CTR 0.3%, position 8. **Rewrite title and description**');
+    expect(md).not.toContain('“feestate” on');
   });
 });

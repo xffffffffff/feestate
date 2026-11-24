@@ -66,7 +66,7 @@ bash deploy/tests/run.sh  # 部署脚本桩测试
 - 接口契约 `docs/admin-api.md`，后端由 Codex 实现。登录只靠 Cloudflare Access，后端校验 JWT，不要加任何绕过开关。
 - 横幅另有构建时快照：`next.config.ts` 构建时读一次 `/api/config`，把当前横幅写进静态 HTML（`lib/buildBanner.ts`），首屏就有；浏览器加载后仍以 `/api/config` 为准。后台改了横幅要重新构建，静态页才同步。
 - 横幅、表单链接、物业版可见、在售商品是**运行时设置**（`lib/siteConfig.ts` 读 `/api/config`），不要再写成构建时常量。
-- 后台「Page ideas」（`components/admin/IdeasSection.tsx`，引擎 `lib/seo/`，契约 `docs/admin-api.md` v1.3）只出建议、不写内容；建议里的标题是中性的工作标题，不写「合法/违法/禁止」这类结论。`lib/seo/inventory.ts` 只能在服务端用（构建时在 `app/admin/page.tsx` 生成），别在 client 组件里直接 import。新增指南页后，若它是某个费用名称、主题或地方的专页，在 `inventory.ts` 的 `DEDICATED` 里登记，否则报告会继续建议做这一页。
+- 后台「Page ideas」（`components/admin/IdeasSection.tsx`，引擎 `lib/seo/`，契约 `docs/admin-api.md` v1.3）只出建议、不写内容。「Google searches」标签（2026-11-24）逐行列出 Search Console 的搜索词与落地页、展示、点击、CTR、排名，写明它进了哪条建议或为什么没进，并按 `searchVerdict` 的固定规则判断该页要不要优化（规则见契约同一节）；建议里的标题是中性的工作标题，不写「合法/违法/禁止」这类结论。`lib/seo/inventory.ts` 只能在服务端用（构建时在 `app/admin/page.tsx` 生成），别在 client 组件里直接 import。新增指南页后，若它是某个费用名称、主题或地方的专页，在 `inventory.ts` 的 `DEDICATED` 里登记，否则报告会继续建议做这一页。
 - 统计用 GTM（`components/Analytics.tsx`）。同意按地区：EEA、英国、瑞士默认 denied（无 Cookie），其他地区 analytics_storage granted（设 `_ga` Cookie），广告类一律 denied；隐私页写的是同一套，改其一必须同改另一。不得在 `/unlock/` 加载；事件不带任何用户输入。
 
 ## 界面约定
@@ -75,6 +75,7 @@ bash deploy/tests/run.sh  # 部署脚本桩测试
 - 样式只有一个文件 `app/globals.css`，没有 CSS 框架。颜色用文件顶部的变量。
 - 页眉导航的数据在 `content/il/menu.ts`；新增指南页要加进去，否则 `tests/menu.test.ts` 会失败。
 - 新增页面要同时加进 `deploy/smoke.txt`。
+- Cloudflare 缓存（2026-11-23 用户让改成按前缀）：规则 “FeeState | Public sitemap pages - revalidate at origin” 匹配 feestate.com 上不带查询字符串的 GET/HEAD，路径以 `/il/` 开头，或是 `/`、`/about/`、`/privacy/`、`/terms/`；符合缓存条件，边缘 TTL 按源站头。HTML 是 `no-cache`，所以 Cloudflare 每次回源验证（响应头 `cf-cache-status: REVALIDATED`）。`/il/` 下的新页面自动生效，不用改规则；在 `/il/` 以外新增顶层页面时，要请用户把路径加进这条规则。排在它前面的 “Bypass API, admin, checkout and unlock” 不要动，`/il/` 下也不要放不能缓存的东西。改动后用 `curl -sI https://feestate.com/<路径>` 看 `cf-cache-status`：首次 `MISS`、之后 `REVALIDATED` 即正常，`DYNAMIC` 表示没被规则覆盖。
 - **新增页面都要配图或动画**（用户 2026-11-23）：至少一张，放在讲到那件事的段落旁边，做法照四个费用指南页（`components/FeeFigures.tsx`，样式在 globals.css 的 “Fee guide figures” 一节）。
   - 用 HTML/CSS/SVG 画，不用截图，也不做 MP4。“视频”指 `components/LoopFigure.tsx` 的 CSS 循环动画：有暂停按钮、滚出屏幕即停、减少动态效果和打印时显示最终画面；时间线用同一节里的 `fig-in-N`。
   - 内容取自规则数据、真实文档模板（`content/il/fee-figures.ts` 从生成器截取费用页）或页面上已核对过的文字，不得在图里新增法律结论；本站做法要写明是 FeeState 的做法。用到编造数据的，图注以 Fictional example 开头。

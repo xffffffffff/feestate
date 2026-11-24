@@ -68,8 +68,42 @@ export interface RisingQuery {
   position: number;
 }
 
+/** Where a query went: left out, into an idea, or onto a page the site already has. */
+export type QueryRoute =
+  | { kind: 'brand' }
+  | { kind: 'unrelated' }
+  /** Relevant words, but no fee, topic, place or audience the term lists know. */
+  | { kind: 'no-subject' }
+  | { kind: 'idea'; key: string }
+  /** A question the page (or the FAQ) already answers. */
+  | { kind: 'answered'; page?: string }
+  /** The subject already has its own page. */
+  | { kind: 'has-page'; page: string };
+
+/** What a Google search says about the page it showed, for the Google searches tab. */
+export type SearchVerdict = 'skip' | 'needs-page' | 'wrong-page' | 'little-data' | 'snippet' | 'fine' | 'page-two' | 'not-chosen';
+
+/** One Google row (a search and the page Google showed for it), with where it went and what to do. */
+export interface SearchRow {
+  query: string;
+  page: string;
+  impressions: number;
+  clicks: number;
+  /** 0–1, as Google reports it. */
+  ctr: number;
+  position: number;
+  route: QueryRoute;
+  /** The page the site has for this search's subject, when it has one. */
+  dedicated?: string;
+  verdict: SearchVerdict;
+  /** Why, in one line. */
+  note: string;
+}
+
 export interface IdeasResult {
   ideas: Idea[];
+  /** Every Google row, most impressions first (the console's Google searches tab). */
+  searches: SearchRow[];
   /** Google queries new in this period, or with at least twice the impressions of the period before. */
   rising: RisingQuery[];
   /** False while Google has no data for the period before (the site is newer than two periods). */
@@ -325,6 +359,9 @@ export function buildIdeas(input: IdeasInput): IdeasResult {
 
   const groups = new Map<string, Draft>();
   const questionDrafts: Draft[] = [];
+  // Where each query went, and the page its subject has (for the Google searches tab).
+  const routes = new Map<Entry, QueryRoute>();
+  const ownPage = new Map<Entry, string>();
   const addTo = (draft: Draft, e: Entry) => {
     const existing = groups.get(draft.key);
     if (existing) existing.entries.push(e);
@@ -337,13 +374,16 @@ export function buildIdeas(input: IdeasInput): IdeasResult {
     const c = e.cls;
     if (c.brand) {
       stats.brand += 1;
+      routes.set(e, { kind: 'brand' });
       continue;
     }
     if (!c.relevant && e.competitors.size === 0) {
       stats.unrelated += 1;
+      routes.set(e, { kind: 'unrelated' });
       continue;
     }
     if (c.other && !ILLINOIS.test(c.normalized)) {
+      routes.set(e, { kind: 'idea', key: `state:${c.other.id}` });
       addTo(
         {
           key: `state:${c.other.id}`,
@@ -369,6 +409,7 @@ export function buildIdeas(input: IdeasInput): IdeasResult {
 
     const dedicated = subject ? dedicatedFor(subject.kind, subject.id) : [];
     const live = dedicated.find((p) => !p.noindex);
+    if (live) ownPage.set(e, live.path);
 
     // Questions: add to the subject's own page, or else to the page searchers land on (Google).
     // A question about a subject without a page counts towards that new page instead.
@@ -378,6 +419,7 @@ export function buildIdeas(input: IdeasInput): IdeasResult {
       if (target) {
         const known = [...target.questions, ...(faqPage?.questions ?? [])];
         const answered = known.some((q) => similarity(q, e.text) >= 0.5) || similarity(target.h1, e.text) >= 0.6;
+        routes.set(e, answered ? { kind: 'answered', page: target.path } : { kind: 'idea', key: `faq:${target.path}:${hash8(c.normalized)}` });
         if (!answered) {
           questionDrafts.push({
             key: `faq:${target.path}:${hash8(c.normalized)}`,
@@ -395,7 +437,9 @@ export function buildIdeas(input: IdeasInput): IdeasResult {
       }
       if (!subject) {
         const known = [...(faqPage?.questions ?? []), ...pages.map((p) => p.h1)];
-        if (!known.some((q) => similarity(q, e.text) >= 0.5)) {
+        const answeredSomewhere = known.some((q) => similarity(q, e.text) >= 0.5);
+        routes.set(e, answeredSomewhere ? { kind: 'answered' } : { kind: 'idea', key: `cq:${hash8(c.normalized)}` });
+        if (!answeredSomewhere) {
           questionDrafts.push({
             key: `cq:${hash8(c.normalized)}`,
             kind: e.google + e.bing + e.keyword > 0 ? 'faq' : 'competitor',
@@ -412,7 +456,11 @@ export function buildIdeas(input: IdeasInput): IdeasResult {
       }
     }
 
-    if (!subject || live) continue; // nothing to add: no subject, or the page exists (see improve ideas)
+    if (!subject || live) {
+      // Nothing to add: no subject, or the page exists (see improve ideas and the Google searches tab).
+      routes.set(e, live ? { kind: 'has-page', page: live.path } : { kind: 'no-subject' });
+      continue;
+    }
 
     const covered = mentionedBy(subject.kind, subject.id);
     const flags: IdeaFlag[] = [];
@@ -420,6 +468,7 @@ export function buildIdeas(input: IdeasInput): IdeasResult {
     if (covered.length) flags.push('partly-covered');
     if (subject.kind === 'places') {
       const place = PLACES.find((p) => p.id === subject!.id)!;
+      routes.set(e, { kind: 'idea', key: `local:${place.id}` });
       addTo(
         {
           key: `local:${place.id}`,
@@ -438,6 +487,7 @@ export function buildIdeas(input: IdeasInput): IdeasResult {
       continue;
     }
     if (subject.kind === 'fees') {
+      routes.set(e, { kind: 'idea', key: `fee:${subject.id}` });
       addTo(
         {
           key: `fee:${subject.id}`,
@@ -455,6 +505,7 @@ export function buildIdeas(input: IdeasInput): IdeasResult {
       continue;
     }
     const isAudience = subject.kind === 'audiences';
+    routes.set(e, { kind: 'idea', key: `${isAudience ? 'audience' : 'topic'}:${subject.id}` });
     addTo(
       {
         key: `${isAudience ? 'audience' : 'topic'}:${subject.id}`,
@@ -475,10 +526,13 @@ export function buildIdeas(input: IdeasInput): IdeasResult {
 
   // Near-duplicate questions on the same page become one idea.
   const merged: Draft[] = [];
+  const mergedInto = new Map<string, string>();
   for (const d of questionDrafts) {
     const same = merged.find((m) => m.kind === d.kind && m.page === d.page && similarity(m.title, d.title) >= 0.6);
-    if (same) same.entries.push(...d.entries);
-    else merged.push(d);
+    if (same) {
+      same.entries.push(...d.entries);
+      mergedInto.set(d.key, same.key);
+    } else merged.push(d);
   }
 
   // Page-level ideas from Google and GA4.
@@ -604,7 +658,86 @@ export function buildIdeas(input: IdeasInput): IdeasResult {
         .sort((a, b) => b.now - b.before - (a.now - a.before) || a.query.localeCompare(b.query))
         .slice(0, 30)
     : [];
-  return { ideas: all, rising, trendAvailable, stats };
+  const byText = new Map(entries.map((e) => [normalize(e.text), e]));
+  const searches: SearchRow[] =
+    g && g.configured && !g.error
+      ? g.rows
+          .map((r) => {
+            const e = byText.get(normalize(r.query));
+            let route: QueryRoute = (e && routes.get(e)) ?? { kind: 'unrelated' };
+            if (route.kind === 'idea' && mergedInto.has(route.key)) route = { kind: 'idea', key: mergedInto.get(route.key)! };
+            const dedicated = e ? ownPage.get(e) : undefined;
+            const page = pathOf(r.page);
+            const shown = e ? [...e.pages.keys()] : [page];
+            const { verdict, note } = searchVerdict({ ...r, page }, route, dedicated, shown);
+            return { query: r.query, page, impressions: r.impressions, clicks: r.clicks, ctr: r.ctr, position: round1(r.position), route, dedicated, verdict, note };
+          })
+          .sort((a, b) => b.impressions - a.impressions || a.query.localeCompare(b.query) || a.page.localeCompare(b.page))
+      : [];
+  return { ideas: all, searches, rising, trendAvailable, stats };
+}
+
+// ---------------------------------------------------------------- Google searches: what to do with the page
+
+/** Below this many impressions a row is shown but not judged. */
+export const SEARCH_MIN_IMPRESSIONS = 10;
+
+/** Verdicts that ask for a change, in the order they are listed. */
+export const ACTION_VERDICTS: SearchVerdict[] = ['wrong-page', 'needs-page', 'snippet', 'page-two', 'not-chosen'];
+
+export const VERDICT_LABEL: Record<SearchVerdict, string> = {
+  skip: 'Left out',
+  'needs-page': 'Needs its own page',
+  'wrong-page': 'Google shows another page',
+  'little-data': 'Too little data',
+  snippet: 'Rewrite title and description',
+  fine: 'No change needed',
+  'page-two': 'Strengthen the page',
+  'not-chosen': 'Check the page answers it',
+};
+
+/**
+ * Whether the page Google showed for a search needs work, by fixed rules: first where the search went
+ * (left out, no page of its own yet, its own page not the one shown), then the numbers: too few
+ * impressions; on page one with a click rate under half of what is usual there (expectedCtr); on page
+ * one otherwise; page two; further back.
+ */
+export function searchVerdict(
+  r: { page: string; impressions: number; ctr: number; position: number },
+  route: QueryRoute,
+  dedicated: string | undefined,
+  shownPages: string[],
+): { verdict: SearchVerdict; note: string } {
+  const pos = round1(r.position);
+  const pct = (n: number) => `${(n * 100).toFixed(1).replace(/\.0$/, '')}%`;
+  if (route.kind === 'brand') return { verdict: 'skip', note: 'A search for FeeState itself.' };
+  if (route.kind === 'unrelated') return { verdict: 'skip', note: 'Not about rental fees; left out of the ideas.' };
+  if (route.kind === 'idea' && route.key.startsWith('state:')) return { verdict: 'skip', note: 'About another state.' };
+  if (route.kind === 'idea' && /^(fee|topic|audience|local):/.test(route.key))
+    return { verdict: 'needs-page', note: `No page of its own yet: Google shows ${r.page}. See the idea in its tab.` };
+  if (dedicated && !shownPages.includes(dedicated))
+    return {
+      verdict: 'wrong-page',
+      note: `Google shows ${r.page}; the page for this search is ${dedicated}. Link to it from ${r.page}, or give Google time if it is new.`,
+    };
+  if (r.impressions < SEARCH_MIN_IMPRESSIONS)
+    return { verdict: 'little-data', note: `Fewer than ${SEARCH_MIN_IMPRESSIONS} impressions: too few to judge.` };
+  const usual = expectedCtr(r.position);
+  if (r.position <= 10.5 && r.ctr < usual / 2)
+    return {
+      verdict: 'snippet',
+      note: `On page one (position ${pos}) but clicked ${pct(r.ctr)} of the time, where about ${pct(usual)} is usual: rewrite the page’s title and description for this search.`,
+    };
+  if (r.position <= 10.5) return { verdict: 'fine', note: `On page one (position ${pos}) with a usual click rate.` };
+  if (r.position <= 20.5)
+    return {
+      verdict: 'page-two',
+      note: `On page two (position ${pos}): strengthen the page for this search, with content that answers it and links from other pages.`,
+    };
+  return {
+    verdict: 'not-chosen',
+    note: `Position ${pos}: Google finds the page but rarely ranks it. Check whether the page answers this search at all.`,
+  };
 }
 
 function finish(d: Draft, landing: Map<string, LandingSummary>, decisions: Map<string, IdeaDecision>, trendKnown: boolean): Idea {
@@ -671,6 +804,8 @@ export interface ReportMeta {
   sources: { label: string; state: string }[];
   /** v1.4: rising Google queries, listed before the ideas. */
   rising?: RisingQuery[];
+  /** Google searches, for the list of those that ask for a change. */
+  searches?: SearchRow[];
   trendAvailable?: boolean;
 }
 
@@ -709,6 +844,17 @@ export function ideasMarkdown(ideas: Idea[], meta: ReportMeta): string {
     lines.push(`## Rising searches (${meta.rising.length})`, '');
     for (const r of meta.rising)
       lines.push(`- “${r.query}” — ${r.now} impressions, ${r.before ? `${r.before} the period before` : 'new'}, position ${r.position}${r.page ? `, on ${r.page}` : ''}`);
+    lines.push('');
+  }
+  if (meta.searches) {
+    const act = meta.searches.filter((r) => ACTION_VERDICTS.includes(r.verdict));
+    lines.push(`## Google searches that ask for a change (${act.length} of ${meta.searches.length})`, '');
+    if (!act.length) lines.push('None in this period.');
+    for (const r of act.slice(0, 60))
+      lines.push(
+        `- “${r.query}” on ${r.page} — ${r.impressions} impressions, ${r.clicks} clicks, CTR ${(r.ctr * 100).toFixed(1)}%, position ${r.position}. **${VERDICT_LABEL[r.verdict]}**: ${r.note}`,
+      );
+    if (act.length > 60) lines.push(`- …and ${act.length - 60} more in the console.`);
     lines.push('');
   }
   const kinds: IdeaKind[] = ['new-page', 'new-local', 'faq', 'improve', 'competitor', 'other-state'];

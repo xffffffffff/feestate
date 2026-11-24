@@ -32,14 +32,20 @@ import {
   type Traffic,
 } from '@/lib/adminApi';
 import {
+  ACTION_VERDICTS,
   FLAG_TEXT,
   KIND_LABEL,
+  SEARCH_MIN_IMPRESSIONS,
+  VERDICT_LABEL,
   buildIdeas,
   ideasMarkdown,
   type Evidence,
   type Idea,
   type IdeaKind,
+  type QueryRoute,
   type RisingQuery,
+  type SearchRow,
+  type SearchVerdict,
 } from '@/lib/seo/ideas';
 import { keywordSeeds } from '@/lib/seo/terms';
 import type { SiteInventory } from '@/lib/seo/types';
@@ -52,7 +58,7 @@ import type { SiteInventory } from '@/lib/seo/types';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong.');
 const KINDS: IdeaKind[] = ['new-page', 'new-local', 'faq', 'improve', 'competitor', 'other-state'];
-type TabId = IdeaKind | 'rising' | 'index' | 'indexnow';
+type TabId = IdeaKind | 'searches' | 'rising' | 'index' | 'indexnow';
 const STATUSES: { id: IdeaStatus; label: string }[] = [
   { id: 'planned', label: 'Planned' },
   { id: 'later', label: 'Later' },
@@ -236,6 +242,7 @@ export function IdeasSection({ inventory }: { inventory: SiteInventory }) {
       sources,
       rising: result.rising,
       trendAvailable: result.trendAvailable,
+      searches: result.searches,
     });
     navigator.clipboard?.writeText(md).then(
       () => setCopied(true),
@@ -326,11 +333,14 @@ export function IdeasSection({ inventory }: { inventory: SiteInventory }) {
             {KINDS.map((k) => (
               <Tab key={k} value={k} label={`${KIND_LABEL[k]} (${counts[k]})`} />
             ))}
+            <Tab value="searches" label={`Google searches (${result.searches.length})`} />
             <Tab value="rising" label={`Rising searches (${result.rising.length})`} />
             <Tab value="index" label={`Google index${notIndexed ? ` (${notIndexed} not indexed)` : ''}`} />
             <Tab value="indexnow" label="IndexNow" />
           </TabList>
-          {current === 'rising' ? (
+          {current === 'searches' ? (
+            <SearchesTab rows={result.searches} ideas={result.ideas} />
+          ) : current === 'rising' ? (
             <RisingTab rising={result.rising} available={result.trendAvailable} />
           ) : current === 'index' ? (
             <IndexTab results={inspections.results} configured={inspections.configured} />
@@ -386,6 +396,119 @@ function IdeasTab({
         </Card>
       ) : (
         ideas.map((idea) => <IdeaCard key={idea.key} idea={idea} onDecide={onDecide} />)
+      )}
+    </VStack>
+  );
+}
+
+// ---------- Google searches: every search, where it went, and whether its page needs work ----------
+
+type SearchTableRow = Record<string, unknown> & SearchRow & { key: string; where: string };
+
+const VERDICT_ORDER: SearchVerdict[] = [...ACTION_VERDICTS, 'fine', 'little-data', 'skip'];
+const SEARCH_BADGE: Record<SearchVerdict, 'neutral' | 'info' | 'success' | 'warning' | 'error' | 'blue' | 'orange'> = {
+  'wrong-page': 'orange',
+  'needs-page': 'blue',
+  snippet: 'warning',
+  'page-two': 'warning',
+  'not-chosen': 'warning',
+  fine: 'success',
+  'little-data': 'neutral',
+  skip: 'neutral',
+};
+
+function whereText(route: QueryRoute, ideas: Map<string, Idea>): string {
+  switch (route.kind) {
+    case 'brand':
+      return 'Brand search: left out';
+    case 'unrelated':
+      return 'Unrelated: left out';
+    case 'no-subject':
+      return 'No fee, topic or place matched: no idea';
+    case 'answered':
+      return route.page ? `Already answered on ${route.page}` : 'Already answered on the site';
+    case 'has-page':
+      return `Has its own page: ${route.page}`;
+    case 'idea': {
+      const idea = ideas.get(route.key);
+      if (!idea) return 'Idea';
+      const decided = idea.decision ? ` (${STATUSES.find((st) => st.id === idea.decision!.status)!.label.toLowerCase()})` : '';
+      return `${KIND_LABEL[idea.kind]}: ${idea.title}${decided}`;
+    }
+  }
+}
+
+const pct = (n: number) => `${(n * 100).toFixed(1).replace(/\.0$/, '')}%`;
+
+function SearchesTab({ rows, ideas }: { rows: SearchRow[]; ideas: Idea[] }) {
+  const [onlyAction, setOnlyAction] = useState(true);
+  const byKey = useMemo(() => new Map(ideas.map((i) => [i.key, i])), [ideas]);
+  if (!rows.length)
+    return (
+      <Card padding={6}>
+        <EmptyState
+          isCompact
+          title="No Google searches for this period"
+          description="Search Console has no rows yet, or is not connected. Google leaves out rare searches."
+        />
+      </Card>
+    );
+  const counts = new Map<SearchVerdict, number>();
+  for (const r of rows) counts.set(r.verdict, (counts.get(r.verdict) ?? 0) + 1);
+  const shown = (onlyAction ? rows.filter((r) => ACTION_VERDICTS.includes(r.verdict)) : rows).map(
+    (r): SearchTableRow => ({ ...r, key: `${r.query}|${r.page}`, where: whereText(r.route, byKey) }),
+  );
+  return (
+    <VStack gap={3}>
+      <Text type="supporting" color="secondary">
+        Every search Google reported for the period, with the page it showed, most impressions first. “Optimize?” follows fixed rules: a
+        search whose subject has no page yet needs one; a search whose own page is not the one Google shows needs a link to it; below{' '}
+        {SEARCH_MIN_IMPRESSIONS} impressions a row is not judged; on page one, a click rate under half of what is usual at that position
+        means the title and description need rewriting; on page two the page needs strengthening for that search; further back, check that
+        the page answers it at all. Google leaves out rare searches.
+      </Text>
+      <HStack gap={2} wrap="wrap">
+        {VERDICT_ORDER.filter((v) => counts.get(v)).map((v) => (
+          <Badge key={v} variant={SEARCH_BADGE[v]} label={`${VERDICT_LABEL[v]}: ${counts.get(v)}`} />
+        ))}
+      </HStack>
+      <Switch label="Only searches that ask for a change" value={onlyAction} onChange={(v) => setOnlyAction(v)} />
+      {shown.length ? (
+        <Card padding={4}>
+          <Table<SearchTableRow>
+            data={shown}
+            idKey="key"
+            density="compact"
+            textOverflow="wrap"
+            verticalAlign="top"
+            columns={[
+              { key: 'query', header: 'Search', width: proportional(2) },
+              { key: 'page', header: 'Shown page', width: proportional(2) },
+              { key: 'impressions', header: 'Impressions', width: pixel(124), align: 'end' },
+              { key: 'clicks', header: 'Clicks', width: pixel(64), align: 'end' },
+              { key: 'ctr', header: 'CTR', width: pixel(64), align: 'end', renderCell: (r) => pct(r.ctr) },
+              { key: 'position', header: 'Position', width: pixel(76), align: 'end' },
+              { key: 'where', header: 'Where it went', width: proportional(3) },
+              {
+                key: 'verdict',
+                header: 'Optimize?',
+                width: proportional(4),
+                renderCell: (r) => (
+                  <VStack gap={1} hAlign="start">
+                    <Badge variant={SEARCH_BADGE[r.verdict]} label={VERDICT_LABEL[r.verdict]} />
+                    <Text type="supporting" color="secondary">
+                      {r.note}
+                    </Text>
+                  </VStack>
+                ),
+              },
+            ]}
+          />
+        </Card>
+      ) : (
+        <Card padding={6}>
+          <EmptyState isCompact title="No search asks for a change" description="Turn the switch off to see every search and why it needs nothing." />
+        </Card>
       )}
     </VStack>
   );
