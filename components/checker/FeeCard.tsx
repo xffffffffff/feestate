@@ -14,7 +14,7 @@ import {
   type ReportPolicy,
   type Ruleset,
 } from '@/engine';
-import { MoneyInput, StatusBadge, YesNo } from '@/components/ui/bits';
+import { MoneyInput, StatusBadge, YesNo, TickIcon } from '@/components/ui/bits';
 
 const REPORT_POLICIES: { value: ReportPolicy; label: string }[] = [
   { value: 'exempt', label: 'No — they are not charged it' },
@@ -75,6 +75,12 @@ export function FeeCard({
     <article id={uid} className={`fee-card${isNew ? ' is-new' : ''}${collapsed ? ' is-collapsed' : ''}`} aria-label={`Fee ${index + 1}`}>
       <header>
         <span className="title">{fee.name.trim() || `Fee ${index + 1}`}</span>
+        {isNew ? (
+          <span className="new-tag">
+            <TickIcon />
+            Just added
+          </span>
+        ) : null}
         {collapsed ? (
           <span className="fee-summary">
             {[money(fee.amount), fee.frequency ? frequencyLabel(fee.frequency) : null, purpose?.label.replace(/\s*\(.*\)\s*$/, '')]

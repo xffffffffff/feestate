@@ -1574,14 +1574,55 @@ fieldset legend {
 }
 .chip {
   appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font: inherit;
   font-size: 0.85rem;
-  padding: 5px 12px;
+  padding: 5px 12px 5px 10px;
   border-radius: 999px;
   border: 1px dashed var(--line-2);
   background: var(--surface);
   color: var(--ink-2);
   cursor: pointer;
+}
+/* Chips: a fixed 1em slot with two bars. "+" at rest; while the chip shows it was added, the bars
+   turn and shorten into a tick (short arm 44°, long arm 130.6°, from the tick's own points on a 16-unit
+   grid), then turn back. Only transform and width change, inside the slot: the chip keeps its width. */
+.chip-icon {
+  position: relative;
+  flex: none;
+  width: 1em;
+  height: 1em;
+}
+.chip-bar {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0.62em;
+  height: 0.14em;
+  border-radius: 0.07em;
+  background: currentColor;
+  transform: translate(-50%, -50%) rotate(0deg);
+  transition:
+    transform 0.4s var(--ease-out),
+    width 0.4s var(--ease-out);
+}
+.chip-bar-b {
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+.chip.is-added .chip-bar-a {
+  width: 0.27em;
+  transform: translate(calc(-50% - 0.184em), calc(-50% + 0.131em)) rotate(44deg);
+}
+.chip.is-added .chip-bar-b {
+  width: 0.576em;
+  transform: translate(calc(-50% + 0.1em), calc(-50% + 0.006em)) rotate(130.6deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .chip-bar {
+    transition: none;
+  }
 }
 .chip:hover,
 .chip.is-added {
@@ -1591,25 +1632,110 @@ fieldset legend {
   background: var(--brand-soft);
 }
 
-/* A fee card that was just added: a short highlight that fades out, so the new card is found. */
+/* A fee card that was just added: it slides in under a strong ring, its header turns green with a
+   "Just added" label and a tick, then everything fades back over 3.5s (Checker.tsx clears is-new then).
+   The ring is a box-shadow, not a thicker border, so nothing shifts. */
 .fee-card.is-new {
-  animation: fee-card-new 1.8s ease-out;
+  border-color: var(--brand);
+  animation: fee-card-new 3.5s var(--ease-out) both;
+}
+.fee-card.is-new header {
+  animation: fee-card-new-head 3.5s ease-out both;
 }
 @keyframes fee-card-new {
-  0%,
-  35% {
-    border-color: var(--brand);
-    box-shadow: 0 0 0 3px var(--brand-soft), var(--shadow);
+  0% {
+    opacity: 0;
+    transform: translateY(-12px);
+    box-shadow: 0 0 0 2px var(--brand), 0 0 0 7px var(--brand-soft), var(--shadow);
+  }
+  9% {
+    opacity: 1;
+    transform: none;
+  }
+  9%,
+  75% {
+    box-shadow: 0 0 0 2px var(--brand), 0 0 0 7px var(--brand-soft), var(--shadow);
   }
   100% {
-    border-color: var(--line);
+    opacity: 1;
+    transform: none;
     box-shadow: var(--shadow);
   }
 }
+@keyframes fee-card-new-head {
+  0%,
+  75% {
+    background: var(--brand-soft);
+  }
+  100% {
+    background: var(--surface-2);
+  }
+}
+.new-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  padding: 2px 10px 2px 7px;
+  border-radius: 999px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 0.76rem;
+  font-weight: 700;
+  animation: tick-pop 0.35s var(--ease-out) 0.15s both;
+}
+
+/* Tick: draws itself once (components/ui/bits.tsx TickIcon). */
+.tick {
+  display: block;
+  width: 1em;
+  height: 1em;
+  flex: none;
+}
+.tick path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: tick-draw 0.45s var(--ease-out) 0.1s forwards;
+}
+@keyframes tick-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes tick-pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.12);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .fee-card.is-new {
+  .fee-card.is-new,
+  .fee-card.is-new header,
+  .new-tag {
     animation: none;
-    border-color: var(--brand);
+  }
+  .fee-card.is-new {
+    box-shadow: 0 0 0 2px var(--brand), var(--shadow);
+  }
+  .fee-card.is-new header {
+    background: var(--brand-soft);
+  }
+  .tick path {
+    animation: none;
+    stroke-dashoffset: 0;
   }
 }
 details.tool {

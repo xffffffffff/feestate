@@ -3,6 +3,18 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { STATUS_LABEL, type Status, type Tri } from '@/engine';
 
+/**
+ * A tick that draws itself once when it appears (globals.css, "Tick"). Decorative: whatever it marks
+ * is also said in text (the add box's note, the card's "Just added"). Static under reduced motion.
+ */
+export function TickIcon() {
+  return (
+    <svg className="tick" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+      <path d="M3.5 8.6 6.6 11.6 12.6 4.6" pathLength={1} />
+    </svg>
+  );
+}
+
 export function StatusBadge({ status, label }: { status: Status; label?: string }) {
   return <span className={`badge ${status}`}>{label ?? STATUS_LABEL[status]}</span>;
 }

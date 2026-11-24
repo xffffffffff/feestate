@@ -157,7 +157,8 @@ export function Checker({ slug }: { slug: string }) {
 
   useEffect(() => {
     if (fresh.size === 0) return;
-    const t = window.setTimeout(() => setFresh(new Set()), 2000);
+    // As long as the card's highlight runs (globals.css, fee-card-new: 3.5s).
+    const t = window.setTimeout(() => setFresh(new Set()), 3500);
     return () => window.clearTimeout(t);
   }, [fresh]);
 

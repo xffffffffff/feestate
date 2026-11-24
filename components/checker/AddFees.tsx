@@ -154,7 +154,14 @@ export function AddFees({
               setNote(`Added “${p.label}” at the top of your list, just below. Say what it pays for in its card.`);
             }}
           >
-            {flash === p.label ? `✓ ${p.label} added` : `+ ${p.label}`}
+            {/* Two bars: a "+" that turns into a tick while the chip shows it was added, and back.
+                The icon slot has a fixed width and the label never changes, so the chip keeps its
+                width (the note above says "Added"). globals.css, "Chips". */}
+            <span className="chip-icon" aria-hidden="true">
+              <i className="chip-bar chip-bar-a" />
+              <i className="chip-bar chip-bar-b" />
+            </span>
+            {p.label}
           </button>
         ))}
       </div>
