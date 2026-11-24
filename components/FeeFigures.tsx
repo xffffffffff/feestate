@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { money } from '@/engine/format';
-import { EXAMPLE_RENT, cookDepositMonths, feePageExcerpt, lateCap, lateCurves, type FeePageFocus } from '@/content/il/fee-figures';
+import { EXAMPLE_RENT, cookDepositMonths, feePageExcerpt, lateCap, lateCurves, pestBranches, type FeePageFocus } from '@/content/il/fee-figures';
 import { DocBlocks } from './DocBlocks';
 import { LoopFigure } from './LoopFigure';
 
@@ -234,6 +234,51 @@ export function AmenityDecision() {
                 <strong>Optional</strong>
                 <span>FeeState lists the ones the tenant chose separately, with their prices.</span>
               </div>
+            </div>
+          </div>
+        </div>
+      }
+    />
+  );
+}
+
+// ---------- pest control fees: what is known about the tenant's part ----------
+
+// The heads are FeeState's wording; the details come from the rules data. What FeeState recommends
+// (keep evidence, check the amount, hold the charge) is marked as FeeState's.
+const PEST_OUT: Record<'prohibited' | 'disclosure' | 'unknown', { cls: string; head: string; recommends: boolean }> = {
+  prohibited: { cls: 'flow-out-red', head: 'Prohibited', recommends: false },
+  disclosure: { cls: 'flow-out-amber', head: 'Not decided by §35(c)(10)', recommends: true },
+  unknown: { cls: 'flow-out-gray', head: 'FeeState recommends holding the charge', recommends: false },
+};
+const pestDetail = (kind: 'prohibited' | 'disclosure' | 'unknown', detail: string) =>
+  PEST_OUT[kind].recommends ? `FeeState recommends: ${detail.charAt(0).toLowerCase()}${detail.slice(1)}` : detail;
+
+export function PestDecision() {
+  const branches = pestBranches();
+  return (
+    <Figure
+      caption="How FeeState checks a pest treatment charge under §35(c)(10) for a covered lease, by what is known about the tenant’s part in the infestation. In Chicago, the landlord must also provide professional pest control for bed bugs (Chicago Municipal Code § 7-28-830)."
+      drawing={
+        <div
+          className="flow"
+          role="img"
+          aria-label={`Decision chart for a pest control charge. Did the tenant contribute to the infestation? ${branches
+            .map((b) => `If ${b.label}: ${PEST_OUT[b.kind].head}. ${pestDetail(b.kind, b.detail)}`)
+            .join(' ')}`}
+        >
+          <div className="flow-step" aria-hidden="true">
+            <p className="flow-q">
+              <span className="flow-n">?</span>Did the tenant contribute to the infestation?
+            </p>
+            <div className="flow-outs three">
+              {branches.map((b) => (
+                <div key={b.id} className={`flow-out ${PEST_OUT[b.kind].cls}`}>
+                  <span className="flow-ans">{b.label.charAt(0).toUpperCase() + b.label.slice(1)}</span>
+                  <strong>{PEST_OUT[b.kind].head}</strong>
+                  <span className={b.kind === 'prohibited' ? 'flow-cite' : undefined}>{pestDetail(b.kind, b.detail)}</span>
+                </div>
+              ))}
             </div>
           </div>
         </div>

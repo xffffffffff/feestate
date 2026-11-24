@@ -234,7 +234,7 @@ export const bannedPage: ContentPage = {
   h1: 'Rental fees Illinois landlords may not charge under the 2027 law',
   lede: 'Section 35(c) lists eleven items: (c)(1) caps application fees at $50, and (c)(2)–(11) prohibit ten fees. Below is each one with its subsection, in plain language, with the names these charges usually go by in leases.',
   short: 'Prohibited fees list',
-  updated: UPDATED,
+  updated: '2026-11-24',
   Body: () => (
     <>
       <h2 id="list">The application fee cap and the ten prohibited fees</h2>
@@ -257,7 +257,8 @@ export const bannedPage: ContentPage = {
         </li>
         <li>
           A fee whose name appears in the examples may be fine if it pays for something else. A
-          “pest fee” for an infestation the tenant contributed to is not what (c)(10) prohibits.
+          “pest fee” for an infestation the tenant contributed to is not what (c)(10) prohibits; see{' '}
+          <Link href="/il/pest-control-fee/">pest control fees</Link>.
         </li>
       </ul>
       <p>

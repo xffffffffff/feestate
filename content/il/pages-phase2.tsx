@@ -14,6 +14,7 @@ import { ilRuleset } from '@/rules/il';
 import type { ContentPage } from '../types';
 import { IL_ITEMS } from './items-data';
 import { Cite } from './pages-law';
+import { PestDecision } from '@/components/FeeFigures';
 import { citationUrl } from './citations';
 
 const UPDATED = '2026-11-17';
@@ -21,6 +22,11 @@ const REVISED = '2026-11-18';
 const rs = ilRuleset;
 
 // ---------- one page per prohibited item, generated from the rules ----------
+
+/** A figure under the rule section, for the item pages that have one (CLAUDE.md, figures on pages). */
+const ITEM_FIGURES: Record<string, () => React.ReactNode> = {
+  'pest-control-fee': () => <PestDecision />,
+};
 
 export const itemPages: ContentPage[] = IL_ITEMS.map((item) => {
   const rule = rs.rules.find((r) => r.id === item.ruleId)!;
@@ -38,13 +44,16 @@ export const itemPages: ContentPage[] = IL_ITEMS.map((item) => {
     short: Name,
     // FAQ answers rewritten to stand on their own (40–80 words) on 2026-11-20; "Our reading" lines on
     // six pages brought into line with the Illinois attorney's answers on 2026-11-21.
-    updated: ['il-705-35-c-4', 'il-705-35-c-5', 'il-705-35-c-7', 'il-705-35-c-9', 'il-705-35-c-10', 'il-705-35-c-11'].includes(item.ruleId)
-      ? '2026-11-21'
-      : '2026-11-20',
+    updated:
+      item.updated ??
+      (['il-705-35-c-4', 'il-705-35-c-5', 'il-705-35-c-7', 'il-705-35-c-9', 'il-705-35-c-10', 'il-705-35-c-11'].includes(item.ruleId)
+        ? '2026-11-21'
+        : '2026-11-20'),
     faqs: detail?.faq,
     Body: () => (
       <>
-        <h2 id="rule">What the statute says</h2>
+        <h2 id="rule">{item.headings?.rule ?? 'What the statute says'}</h2>
+        {item.answer ? <p className="short-answer">{item.answer}</p> : null}
         <p>
           {rule.summary} <Cite>{sub}</Cite>
         </p>
@@ -55,7 +64,10 @@ export const itemPages: ContentPage[] = IL_ITEMS.map((item) => {
           affected until a new lease agreement is entered into.
         </p>
 
-        <h2 id="names">Names this charge goes by</h2>
+        {ITEM_FIGURES[item.slug]?.()}
+
+        <h2 id="names">{item.headings?.names ?? 'Names this charge goes by'}</h2>
+        {item.aka ? <p>{item.aka}</p> : null}
         <p>{item.examples.charAt(0).toUpperCase() + item.examples.slice(1)}.</p>
         <p>
           These are examples, not tests. A landlord may not rename a fee to avoid the section, so what
@@ -64,13 +76,13 @@ export const itemPages: ContentPage[] = IL_ITEMS.map((item) => {
 
         {detail ? (
           <>
-            <h2 id="covered">Charges that fall under this item</h2>
+            <h2 id="covered">{item.headings?.covered ?? 'Charges that fall under this item'}</h2>
             <ul>
               {detail.covered.map((c) => (
                 <li key={c}>{c}</li>
               ))}
             </ul>
-            <h2 id="outside">Look-alike charges this item does not cover</h2>
+            <h2 id="outside">{item.headings?.outside ?? 'Look-alike charges this item does not cover'}</h2>
             <ul>
               {detail.notCovered.map((c) => (
                 <li key={c}>{c}</li>
@@ -90,7 +102,7 @@ export const itemPages: ContentPage[] = IL_ITEMS.map((item) => {
           </>
         ) : null}
 
-        <h2 id="do">What to do</h2>
+        <h2 id="do">{item.headings?.do ?? 'What to do'}</h2>
         <ul>
           <li>{item.action ?? 'Take the charge out of lease agreements entered into after January 1, 2027, and out of your listings.'}</li>
           {detail?.instead.map((x) => (
@@ -238,6 +250,21 @@ function LocalBody({ location }: { location: Extract<Location, 'chicago' | 'cook
         <Link href="/il/move-in-move-out-inspection-fee/">walk-through fees</Link>.
       </p>
 
+      {location === 'chicago' ? (
+        <>
+          <h2 id="pest">Pest control</h2>
+          <p>
+            In Chicago, the landlord must provide professional pest control for bed bugs (Chicago
+            Municipal Code § 7-28-830), and § 14X-3-308 divides the duty to eliminate other insects and
+            rodents between owner and occupant. For Illinois residential leases entered into after
+            January 1, 2027, except units in owner-occupied premises with six or fewer units, the state
+            law prohibits a fee or fine for pest abatement or removal where the tenant in no way
+            contributed to the infestation. <Cite>§35(c)(10)</Cite> See{' '}
+            <Link href="/il/pest-control-fee/">pest control fees</Link>.
+          </p>
+        </>
+      ) : null}
+
       {layer.remedies?.length ? (
         <>
           <h2 id="remedies">If a lease term breaks the ordinance</h2>
@@ -287,7 +314,7 @@ export const chicagoPage: ContentPage = {
   h1: 'Chicago: the RLTO on top of the state fee law',
   lede: 'Chicago landlords have to meet both the state fee section and the city’s Residential Landlord and Tenant Ordinance. The state law caps application fees and prohibits ten kinds of fees; the RLTO is where the late fee limit and the deposit rules are.',
   short: 'Chicago RLTO',
-  updated: '2026-11-23',
+  updated: '2026-11-24',
   aboutLaws: [
     {
       name: 'Chicago Residential Landlord and Tenant Ordinance',
@@ -447,7 +474,7 @@ export const tenantsPage: ContentPage = {
   h1: 'For tenants: fees you may not owe under the 2027 Illinois law',
   lede: 'This site is written for landlords, but the law it explains gives tenants specific protections. Here is what it says, in plain terms, and what it does not cover.',
   short: 'For tenants',
-  updated: '2026-11-21',
+  updated: '2026-11-24',
   Body: () => (
     <>
       <h2 id="applies">First: does it apply to your lease?</h2>
@@ -474,11 +501,19 @@ export const tenantsPage: ContentPage = {
       <ul>
         {rs.rules
           .filter((r) => r.kind === 'prohibited')
-          .map((r) => (
-            <li key={r.id}>
-              {r.summary} <Cite>{r.source.replace('765 ILCS 705/35', '§35')}</Cite>
-            </li>
-          ))}
+          .map((r) => {
+            const item = IL_ITEMS.find((i) => i.ruleId === r.id);
+            return (
+              <li key={r.id}>
+                {item ? (
+                  <>
+                    <Link href={`/il/${item.slug}/`}>{item.name.charAt(0).toUpperCase() + item.name.slice(1)}</Link>:{' '}
+                  </>
+                ) : null}
+                {r.summary} <Cite>{r.source.replace('765 ILCS 705/35', '§35')}</Cite>
+              </li>
+            );
+          })}
       </ul>
       <p>
         A landlord may not rename a fee to get around this. What matters is what the charge pays for.{' '}

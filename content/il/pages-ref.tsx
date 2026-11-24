@@ -179,6 +179,18 @@ export const IL_FAQS: Faq[] = [
     ),
   },
   {
+    id: 'pest-control',
+    q: 'Can a landlord charge a tenant for pest control?',
+    short: 'On a lease §35 covers, a landlord cannot charge the tenant to treat an infestation the tenant in no way contributed to.',
+    a: (
+      <>
+        Section 35(c)(10) prohibits a fee or fine for pest abatement or removal in that case. When the
+        tenant did contribute, (c)(10) does not say what may be charged. <Cite>§35(c)(10)</Cite> {SCOPE}{' '}
+        See <Link href="/il/pest-control-fee/">pest control fees</Link>.
+      </>
+    ),
+  },
+  {
     id: 'admin-fee',
     q: 'Are administrative fees banned?',
     short: 'It depends on what the fee pays for.',
@@ -250,7 +262,7 @@ export const faqPage: ContentPage = {
   h1: 'Illinois 2027 rental fee law: questions landlords ask',
   lede: 'Much of what is written about this law describes early drafts. These answers follow the enacted text. Each one says where an earlier draft differed.',
   short: 'FAQ and myths',
-  updated: '2026-11-23',
+  updated: '2026-11-24',
   // The answers as the page shows them: the bold first sentence, then the rest.
   faqs: IL_FAQS.map((f) => ({ q: f.q, a: inlineText(<><strong>{f.short}</strong> {f.a}</>) })),
   Body: () => (

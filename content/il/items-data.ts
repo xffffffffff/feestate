@@ -17,6 +17,14 @@ export interface ItemInfo {
   metaDescription: string;
   /** Slugs of related prohibited-fee pages. */
   related: string[];
+  /** Question headings for the page's sections, in searchers' words (default: the template's headings). */
+  headings?: { rule?: string; names?: string; covered?: string; outside?: string; do?: string };
+  /** A direct answer, first under the rule heading. Plain text that stands on its own when quoted. */
+  answer?: string;
+  /** How leases and searchers name the charge, where that differs from the statute's words. */
+  aka?: string;
+  /** Last change to this page, when later than the template's dates. */
+  updated?: string;
 }
 
 export const IL_ITEMS: ItemInfo[] = [
@@ -112,15 +120,29 @@ export const IL_ITEMS: ItemInfo[] = [
   },
   {
     ruleId: 'il-705-35-c-10',
-    title: "Illinois Rental Pest Abatement Fees: When Prohibited",
-    h1: "Pest abatement fees: prohibited if the tenant in no way contributed",
+    // 2026-11-24 (docs/geo/pest-control-fee-2026-11-24.md): searchers say "pest control", the statute
+    // says "pest abatement or removal". Title, H1, description and headings use the searchers' words;
+    // the statute's words stay in the answer, the rule and the names section.
+    title: "Can Illinois Landlords Charge for Pest Control? 2027 Rule",
+    h1: "Pest control fees for an infestation the tenant in no way contributed to: prohibited",
     action: "Do not charge for pest abatement or removal where the tenant in no way contributed to the infestation, in lease agreements entered into after January 1, 2027. The section does not say what may be charged when the tenant did contribute.",
     slug: 'pest-control-fee',
-    metaDescription: 'Illinois §35(c)(10) bars pest abatement fees when the tenant in no way contributed to the infestation, for leases entered into after January 1, 2027.',
+    metaDescription: 'For covered Illinois leases entered into after January 1, 2027, §35(c)(10) bars pest control fees for an infestation the tenant in no way contributed to.',
     related: ['routine-maintenance-fee'],
     name: 'pest control fees',
-    examples: 'pest control fee, extermination fee where the tenant in no way contributed to the infestation',
+    examples: 'pest control fee, extermination fee, bed bug treatment fee, where the tenant in no way contributed to the infestation',
     preserved: ['The item applies where the tenant in no way contributed to the infestation.'],
+    headings: {
+      rule: 'Can an Illinois landlord charge a tenant for pest control?',
+      names: 'Pest control, extermination and other names for this charge',
+      covered: 'Pest control charges that fall under §35(c)(10)',
+      outside: 'What §35(c)(10) does not decide, including tenant-caused infestations',
+      do: 'What a landlord should do about pest control charges',
+    },
+    answer:
+      'No, not when the tenant in no way contributed to the infestation. Section 35(c)(10) of 765 ILCS 705/35 bars a fee or fine for pest abatement or removal in that case, for Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units. When the tenant did contribute, §35(c)(10) does not say what may be charged.',
+    aka: 'Section 35(c)(10) calls this charge pest abatement or removal. A lease might call it a pest control fee, an extermination fee or a bed bug treatment fee. For §35(c)(10), what matters is whether it pays to treat an infestation the tenant in no way contributed to.',
+    updated: '2026-11-24',
   },
   {
     ruleId: 'il-705-35-c-11',

@@ -3739,6 +3739,30 @@ table.data th {
 .flow-outs.two {
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
 }
+.flow-outs.three {
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+}
+/* The pest chart's answers are long: sentence case, not small caps. */
+.flow-outs.three .flow-ans {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.78rem;
+}
+
+/* The prohibited fees, one link each, on the state page */
+.item-links {
+  columns: 2 240px;
+  padding-left: 1.1em;
+}
+
+/* A direct answer under an item page's first heading (items-data.ts `answer`) */
+.short-answer {
+  padding: 14px 16px;
+  border-left: 4px solid var(--brand);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--brand-soft);
+  font-size: 1.05rem;
+}
 .flow-out {
   display: flex;
   flex-direction: column;
@@ -3759,6 +3783,10 @@ table.data th {
 .flow-out-gray {
   background: var(--gray-bg);
   border-color: var(--gray);
+}
+.flow-out-amber {
+  background: var(--amber-bg);
+  border-color: var(--amber);
 }
 .flow-ans {
   font-size: 0.7rem;

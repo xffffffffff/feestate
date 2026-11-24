@@ -100,3 +100,30 @@ export function cookDepositMonths(): number {
   const d = (rs.local?.layers.cook as LocalLayer).limits.deposit!;
   return d.kind === 'months_cap' ? (d.months ?? 0) : 0;
 }
+
+export interface PestBranch {
+  id: string;
+  /** The answer as the checker words it, without "Pest treatment — ". */
+  label: string;
+  kind: 'prohibited' | 'disclosure' | 'unknown';
+  /** What the checker says for this answer: the rule's source, the note after its first sentence, or the first action. */
+  detail: string;
+}
+
+/** The checker's three answers for pest treatment (rules/il/purposes.json, maintenance group). */
+export function pestBranches(): PestBranch[] {
+  const group = rs.purposes.find((p) => p.id === 'maintenance')!;
+  return ['pest_not_tenant', 'pest_tenant', 'pest_unsure'].map((id) => {
+    const option = group.options.find((o) => o.id === id);
+    if (!option) throw new Error(`pest figure: no purpose option ${id}`);
+    const label = option.label.replace(/^Pest treatment — /, '');
+    const o = option.outcome;
+    if (o.type === 'prohibited') {
+      const source = rs.rules.find((r) => r.id === o.rule)!.source.replace('765 ILCS 705/35', '§35');
+      return { id, label, kind: 'prohibited', detail: source };
+    }
+    if (o.type === 'disclosure') return { id, label, kind: 'disclosure', detail: (o.note ?? '').split('. ').slice(1).join('. ') };
+    if (o.type === 'unknown') return { id, label, kind: 'unknown', detail: o.actions?.[0] ?? '' };
+    throw new Error(`pest figure: unexpected outcome ${o.type} for ${id}`);
+  });
+}

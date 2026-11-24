@@ -39,6 +39,8 @@ export default async function StateHome({ params }: Props) {
   const rs = getRuleset(state);
   const pages = getPages(state).filter((p) => p.group !== 'item' && p.group !== 'product');
   const products = getPages(state).filter((p) => p.group === 'product');
+  // The single-fee pages are left out of the link cards and the footer; they are listed here instead.
+  const items = getPages(state).filter((p) => p.group === 'item' && !p.noindex);
   const eff = longDate(rs.meta.statute.effectiveDate);
   const pageUrl = `${SITE_URL}/${state}/`;
   const graph = [
@@ -108,6 +110,19 @@ export default async function StateHome({ params }: Props) {
           a fee with an innocent name is not automatically fine. The checker uses the name only to
           suggest which question to ask next.
         </p>
+
+        {items.length ? (
+          <>
+            <h2>When {info.name} law prohibits each fee</h2>
+            <ul className="item-links">
+              {items.map((p) => (
+                <li key={p.slug}>
+                  <Link href={`/${state}/${p.slug}/`}>{p.short}</Link>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
 
         <h2>What this law does not do</h2>
         <p>

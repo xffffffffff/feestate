@@ -11,6 +11,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-11-24',
+    version: '2026-11-23.1',
+    changes: [
+      'Rules unchanged; no result changed. Pest control fees page: the title, main heading and description now use “pest control”, and the description and the heading on names also use “extermination”; each keeps the condition that the tenant in no way contributed to the infestation. The rule section now opens with a question heading and a direct answer, and the page has a chart of how FeeState checks a pest treatment charge, in three branches. The statute’s own words (“pest abatement or removal”) stay in the answer and the rule.',
+      'Links: the Illinois page lists the ten prohibited-fee pages; the tenants page links each prohibited fee to its page; the prohibited fees page links its pest example; the FAQ adds “Can a landlord charge a tenant for pest control?”; the Chicago page adds a short pest control section restating § 7-28-830 and § 14X-3-308 as already shown on the pest control fees page, with the leases the state rule covers. Checked against the enacted text with AI assistance; not reviewed by an attorney.',
+    ],
+  },
+  {
     date: '2026-11-23',
     version: '2026-11-23.1',
     changes: [

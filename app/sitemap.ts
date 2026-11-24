@@ -3,6 +3,9 @@ import { getPages } from '@/content';
 import { SITE_URL, STATES } from '@/lib/site';
 import { getRuleset } from '@/rules';
 
+/** Last change to the state page's own text (2026-11-24: the list of prohibited-fee pages). */
+const STATE_PAGE_UPDATED = '2026-11-24';
+
 export const dynamic = 'force-static';
 
 export default function sitemap(): MetadataRoute.Sitemap {
@@ -11,8 +14,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     const rs = getRuleset(s.slug);
     entries.push({
       url: `${SITE_URL}/${s.slug}/`,
-      // The checker changes with each rules version, which can be newer than the last statute check.
-      lastModified: [rs.meta.lastVerified, rs.meta.version.slice(0, 10)].sort().at(-1),
+      // The checker changes with each rules version (which can be newer than the last statute check),
+      // and the page with its own text (STATE_PAGE_UPDATED).
+      lastModified: [rs.meta.lastVerified, rs.meta.version.slice(0, 10), STATE_PAGE_UPDATED].sort().at(-1),
       changeFrequency: 'weekly',
       priority: 1,
     });
