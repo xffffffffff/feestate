@@ -139,11 +139,21 @@ export function Checker({ slug }: { slug: string }) {
       return n;
     });
     setPrefillNote({ fee: plan.pageFee.label, common: plan.common.map((p) => p.label.toLowerCase()) });
-    if (intakeDone) {
-      setState((s) => ({ ...s, step: 'fees' }));
-      setFocusId(id);
-    }
+    // Step 2 when the property questions are answered. The new card stays highlighted (fresh) but the
+    // page is not scrolled to it: the note above the steps says what was added (see below).
+    if (intakeDone) setState((s) => ({ ...s, step: 'fees' }));
   }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The note is added after the page has already scrolled to #checker (or after Next.js has), and the
+  // browser's scroll anchoring then keeps the step bar where it was, which pushes the note up under the
+  // sticky header. Once a note is shown, bring the checker's top (the note) back into view; #checker's
+  // scroll-margin keeps it below the header.
+  const noteShown = Boolean(placeNote || prefillNote);
+  useEffect(() => {
+    if (!noteShown) return;
+    const raf = window.requestAnimationFrame(() => top.current?.scrollIntoView({ block: 'start' }));
+    return () => window.cancelAnimationFrame(raf);
+  }, [noteShown]);
 
   useEffect(() => {
     if (fresh.size === 0) return;
