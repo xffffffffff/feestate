@@ -43,6 +43,7 @@ curl http://127.0.0.1:8787/api/health
 | `PERPLEXITY_API_KEY` / `OPENAI_API_KEY` / `GEMINI_API_KEY` | 每个密钥启用对应引擎的 AI 引用采集。全部留空时停用采集 |
 | `AI_CITATIONS_PERPLEXITY_MODEL` | 留空使用 `sonar`，通过同步 Sonar 接口搜索 |
 | `AI_CITATIONS_OPENAI_MODEL` | 留空使用 `gpt-6-luna`，通过 Responses API 搜索 |
+| `AI_CITATIONS_OPENAI_BASE_URL` | OpenAI 兼容接口的基础地址，留空或只填空白时使用 `https://api.openai.com/v1`。中转地址须为 HTTPS 绝对地址，可含版本路径，不可含用户名、密码、查询参数或片段。服务忽略末尾一个 `/` 后追加 `/responses`。地址无效时仅停用 OpenAI 引擎，启动时记录一次错误，日志省略地址。 |
 | `AI_CITATIONS_GEMINI_MODEL` | 留空使用 `gemini-3.1-flash-lite`，通过 Google Search grounding 搜索 |
 | `MONITOR_ALERT_EMAIL` | 可选，法条监控变更邮件收件人 |
 | `MONITOR_HOUR_UTC` | 每日检查的 UTC 小时，默认 `14` |

@@ -3,14 +3,27 @@ import { domainOf, normalizedUrl } from './page-fetch.js';
 const defaults = { perplexity: 'sonar', openai: 'gpt-6-luna', gemini: 'gemini-3.1-flash-lite' };
 const location = { country: 'US', region: 'Illinois' };
 
-export function configuredEngines(env) {
-  return Object.entries(defaults).map(([id, fallback]) => ({
-    id, configured: Boolean(env[id.toUpperCase() + '_API_KEY']?.trim()),
-    model: env['AI_CITATIONS_' + id.toUpperCase() + '_MODEL']?.trim() || fallback,
-  }));
+function openaiResponsesUrl(value) {
+  const base = value?.trim() || 'https://api.openai.com/v1';
+  // Check the raw authority and delimiters before the URL parser normalizes them.
+  if (!/^https:\/\/[^/@]+(?:\/|$)/i.test(base) || /[\\\s?#\x00-\x1f\x7f]/.test(base)) return null;
+  if (!URL.canParse(base)) return null;
+  return base.replace(/\/$/, '') + '/responses';
 }
 
-function request({ id, model }, key, text) {
+export function configuredEngines(env) {
+  return Object.entries(defaults).map(([id, fallback]) => {
+    const engine = { id, configured: Boolean(env[id.toUpperCase() + '_API_KEY']?.trim()),
+      model: env['AI_CITATIONS_' + id.toUpperCase() + '_MODEL']?.trim() || fallback };
+    if (id === 'openai') {
+      engine.url = openaiResponsesUrl(env.AI_CITATIONS_OPENAI_BASE_URL);
+      if (!engine.url) engine.configured = false;
+    }
+    return engine;
+  });
+}
+
+function request({ id, model, url }, key, text) {
   const headers = { 'Content-Type': 'application/json' };
   if (id === 'gemini') return {
     url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
@@ -22,7 +35,8 @@ function request({ id, model }, key, text) {
     url: 'https://api.perplexity.ai/v1/sonar', headers,
     body: { model, messages: [{ role: 'user', content: text }], web_search_options: { user_location: location } },
   };
-  return { url: 'https://api.openai.com/v1/responses', headers,
+  if (!url) throw new Error('OpenAI Responses URL is unavailable');
+  return { url, headers,
     body: { model, input: text, tools: [{ type: 'web_search', user_location: { type: 'approximate', ...location } }], tool_choice: 'required' } };
 }
 

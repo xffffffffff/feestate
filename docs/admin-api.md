@@ -1,4 +1,4 @@
-# Admin console and runtime settings — contract (v1.7, 2026-11-26: AI citations (58 questions), owner-added competitor pages; v1.6, 2026-11-23: Bing keyword research fixed (`country=us`, dates, last 4 weeks, failure log); v1.5, 2026-11-20: IndexNow; v1.4, 2026-11-20: Google index status; v1.3, 2026-11-20: search data, competitor pages and page ideas; v1.2, 2026-11-19: banner end, refunds apart from revokes, new events)
+# Admin console and runtime settings — contract (v1.8, 2026-11-26: AI citations can reach OpenAI through a compatible relay (`AI_CITATIONS_OPENAI_BASE_URL`); v1.7, 2026-11-26: AI citations (58 questions), owner-added competitor pages; v1.6, 2026-11-23: Bing keyword research fixed (`country=us`, dates, last 4 weeks, failure log); v1.5, 2026-11-20: IndexNow; v1.4, 2026-11-20: Google index status; v1.3, 2026-11-20: search data, competitor pages and page ideas; v1.2, 2026-11-19: banner end, refunds apart from revokes, new events)
 
 The admin console is a static page at `/admin/` (same site, `noindex`) that talks to the backend
 under `/api/admin/`. This document is the contract between the page (Claude) and the backend
@@ -542,12 +542,18 @@ comparisons only ever compare the same text (the console also compares the store
 | Variable | Meaning |
 |---|---|
 | `PERPLEXITY_API_KEY` | Perplexity API key. Engine `perplexity` is configured when set. |
-| `OPENAI_API_KEY` | OpenAI API key. Engine `openai` is configured when set. |
+| `OPENAI_API_KEY` | OpenAI API key (or the relay's key, v1.8). Engine `openai` is configured when set and `AI_CITATIONS_OPENAI_BASE_URL` is valid or unset. |
 | `GEMINI_API_KEY` | Google AI Studio (Gemini API) key. Engine `gemini` is configured when set. |
 | `AI_CITATIONS_PERPLEXITY_MODEL` · `AI_CITATIONS_OPENAI_MODEL` · `AI_CITATIONS_GEMINI_MODEL` | Model per engine. Defaults: the vendor's current low-cost model that supports its web search, chosen from the vendor's documentation when implemented and written here: perplexity `sonar`, openai `gpt-6-luna`, gemini `gemini-3.1-flash-lite`. |
+| `AI_CITATIONS_OPENAI_BASE_URL` (v1.8) | Base of an OpenAI-compatible API, including its version path. Default `https://api.openai.com/v1`. The `openai` engine posts to `<base>/responses`. Set it to use a relay that serves the same Responses API with web search; `OPENAI_API_KEY` is then the relay's key, and `AI_CITATIONS_OPENAI_MODEL` must name a model the relay offers. Accepted: an absolute `https:` URL without user name, password, query or fragment; one trailing `/` is ignored. Anything else leaves the `openai` engine unconfigured (`configured: false`, nothing is sent to that address) while the rest of the server starts normally, and logs `ai citations invalid AI_CITATIONS_OPENAI_BASE_URL` once at start, without the value. Empty or whitespace means the default. |
 
 Keys are never logged, never returned, never put in a URL (Gemini's goes in the `x-goog-api-key`
 header). An engine without a key is skipped; with no engine configured nothing runs.
+
+A relay sees every question and answer and could alter them. That is acceptable only because the
+answers are unchecked records that never reach the site. The console does not show which address
+answered: switching between OpenAI and a relay is not marked in the week-to-week comparison, except
+when the reported model changes.
 
 How each is asked (the implementer checks request and response shapes against the vendor's current
 documentation and corrects this section if they differ):
@@ -558,7 +564,8 @@ documentation and corrects this section if they differ):
   Perplexity serves synchronous requests through its Sonar compatibility path during migration to the Agent API.
   `{ model, messages: [{ role: "user", content }], web_search_options: { user_location: { country: "US", region: "Illinois" } } }`. Citations: `search_results[]` (`url`, `title`)
   in order, or `citations[]` (URLs) when `search_results` is absent. Searches: not reported → `[]`.
-- **`openai`** (Responses API with web search): `POST https://api.openai.com/v1/responses`
+- **`openai`** (Responses API with web search): `POST <AI_CITATIONS_OPENAI_BASE_URL>/responses`
+  (default `https://api.openai.com/v1/responses`)
   `{ model, input, tools: [{ type: "web_search", user_location: { type: "approximate", country: "US", region: "Illinois" } }] }`,
   with `tool_choice: "required"` forcing the sole tool, web search. Citations: the `url_citation` annotations of the output text, in order of
   first appearance. Searches: `web_search_call.action.queries` when the action is `search`, falling back to the deprecated singular `action.query` when supplied.

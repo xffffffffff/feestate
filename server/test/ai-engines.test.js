@@ -68,6 +68,29 @@ test('Responses forces web_search, reads only answer annotations and search acti
   assert.equal(result.citations.at(-1).url, 'https://next.test/28');
 });
 
+test('Responses appends its endpoint to the configured base and sends the key only in Authorization', async t => {
+  for (const [base, expected] of [
+    ['', 'https://api.openai.com/v1/responses'],
+    [' \t ', 'https://api.openai.com/v1/responses'],
+    ['https://relay.example/v1', 'https://relay.example/v1/responses'],
+    ['https://relay.example/v1/', 'https://relay.example/v1/responses'],
+    ['https://relay.example/openai/v1', 'https://relay.example/openai/v1/responses'],
+    ['https://relay.example/v1//', 'https://relay.example/v1//responses'],
+  ]) {
+    const engine = configuredEngines({ OPENAI_API_KEY: key, AI_CITATIONS_OPENAI_BASE_URL: base }).find(e => e.id === 'openai');
+    assert.equal(engine.configured, true);
+    const http = t.mock.fn(() => Response.json({ output: [{ type: 'message', content: [{ type: 'output_text', text: 'answer' }] }] }));
+    assert.equal((await ask('openai', http, { engine })).error, null);
+    assert.equal(http.mock.callCount(), 1);
+    const [url, init] = http.mock.calls[0].arguments;
+    assert.equal(url, expected);
+    assert.deepEqual(init.headers, { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key });
+    assert.ok(!init.body.includes(key));
+    assert.equal(init.method, 'POST');
+    assert.equal(init.redirect, 'error');
+  }
+});
+
 test('Gemini posts the key only in its header, resolves a grounding redirect once and preserves unresolved domains', async () => {
   const base = 'https://vertexaisearch.cloud.google.com/grounding-api-redirect/';
   const chunk = (tail, title) => ({ web: { uri: base + tail, title } });

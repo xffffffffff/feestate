@@ -12,7 +12,12 @@ const citedUrls = `SELECT c.value ->> 'url' FROM ai_answers, json_each(citations
 const recentRuns = "SELECT id FROM ai_runs WHERE status <> 'running' ORDER BY id DESC LIMIT 8";
 
 export function createAiCitations({ db, env, siteUrl, http, clock = Date.now, wait = sleep }) {
-  const engines = configuredEngines(env), enabled = engines.filter(e => e.configured);
+  const engines = configuredEngines(env);
+  if (engines.some(e => e.id === 'openai' && !e.url)) {
+    console.error('ai citations invalid AI_CITATIONS_OPENAI_BASE_URL');
+  }
+  const enabled = engines.filter(e => e.configured);
+  const publicEngines = engines.map(({ id, configured, model }) => ({ id, configured, model }));
   const timestamp = () => new Date(clock()).toISOString();
   const boot = clock();
   const latest = db.prepare("SELECT max(started_at) at FROM ai_runs WHERE status <> 'interrupted'");
@@ -46,7 +51,7 @@ export function createAiCitations({ db, env, siteUrl, http, clock = Date.now, wa
     return Number.isFinite(at) ? at + week : boot;
   }
   function state() {
-    return { engines, questions: aiQuestions, running: running && { ...running },
+    return { engines: publicEngines, questions: aiQuestions, running: running && { ...running },
       nextDueAt: enabled.length ? new Date(nextDue()).toISOString() : null,
       runs: history.all().map(row => ({ ...row, answers: answers.all(row.id).map(answerShape) })),
       pages: pages.all().map(row => ({ ...row, mentions: row.mentions === null ? null : Boolean(row.mentions),

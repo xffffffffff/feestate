@@ -73,6 +73,7 @@ test('all engines start together, ask the fixed questions serially, and retain o
   const state = f.state();
   assert.equal(state.running, null);
   assert.equal(state.runs[0].status, 'done');
+  assert.deepEqual(state.engines.find(e => e.id === 'openai'), { id: 'openai', configured: true, model: 'custom-model' });
   assert.equal(state.nextDueAt, iso(initial + week));
   assert.deepEqual(state.questions, aiQuestions);
   assert.equal(state.questions.find(q => q.id === 'pet-fee').target, null);
@@ -188,6 +189,27 @@ test('unconfigured engines perform no work across startup, hourly checks and a m
   const result = await callApi(app.server, '/api/admin/ai-citations/run', 'POST');
   assert.equal(result.status, 409); assert.equal(result.body.error, 'not_configured');
   assert.equal(http.mock.callCount(), 0);
+});
+
+test('an invalid OpenAI base logs once at startup and only the other configured engines receive questions', async t => {
+  const log = t.mock.method(console, 'error', () => {});
+  for (const base of ['http://relay.example/v1', 'https://relay.example/v1?secret', 'https://relay.example/v1?',
+    'https://relay.example/v1#secret', 'https://relay.example/v1#', 'https://user:pass@relay.example/v1',
+    'not a URL', 'https:relay.example/v1']) {
+    const before = log.mock.callCount();
+    const gemini = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent';
+    const http = t.mock.fn(url => url === gemini
+      ? Response.json({ candidates: [{ content: { parts: [{ text: 'answer' }] } }] }) : sonar());
+    const f = fixture(t, { http, env: { ...env, OPENAI_API_KEY: randomUUID(), GEMINI_API_KEY: randomUUID(),
+      AI_CITATIONS_OPENAI_BASE_URL: base } });
+    assert.deepEqual(log.mock.calls.slice(before).map(c => c.arguments), [['ai citations invalid AI_CITATIONS_OPENAI_BASE_URL']]);
+    assert.deepEqual(f.state().engines.map(e => [e.id, e.configured]), [['perplexity', true], ['openai', false], ['gemini', true]]);
+    assert.equal(f.start().running.total, aiQuestions.length * 2);
+    await nextTurn();
+    assert.equal(f.state().runs[0].status, 'done');
+    assert.deepEqual(new Set(http.mock.calls.map(c => c.arguments[0])), new Set(['https://api.perplexity.ai/v1/sonar', gemini]));
+    assert.equal(log.mock.callCount(), before + 1);
+  }
 });
 
 test('closing during retry backoff cancels the delay and prevents a second paid attempt', async t => {

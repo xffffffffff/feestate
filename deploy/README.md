@@ -121,7 +121,7 @@ GA4_CREDENTIALS_FILE=/run/secrets/ga4.json
 
 在 Bing Webmaster Tools 添加并验证站点，在「设置 → API 访问 → API 密钥」生成密钥。在服务器 `.env` 填写 `BING_WEBMASTER_API_KEY`，并把已验证的完整站点地址填入 `BING_SITE_URL`。从部署目录执行 `docker compose up -d --no-deps api` 使新环境生效，打开管理后台的页面选题查看两个来源是否返回数据。
 
-要采集 AI 引用，在服务器 `/opt/feestate/.env` 填写要启用的引擎密钥 `PERPLEXITY_API_KEY`、`OPENAI_API_KEY` 或 `GEMINI_API_KEY`。全部留空即可停用。可用 `AI_CITATIONS_PERPLEXITY_MODEL`、`AI_CITATIONS_OPENAI_MODEL` 和 `AI_CITATIONS_GEMINI_MODEL` 分别指定支持网页搜索的模型。留空时依次使用 `sonar`、`gpt-6-luna` 和 `gemini-3.1-flash-lite`。在 `/opt/feestate` 执行 `docker compose up -d --no-deps api` 使配置生效。
+要采集 AI 引用，在服务器 `/opt/feestate/.env` 填写要启用的引擎密钥 `PERPLEXITY_API_KEY`、`OPENAI_API_KEY` 或 `GEMINI_API_KEY`。全部留空即可停用。可用 `AI_CITATIONS_PERPLEXITY_MODEL`、`AI_CITATIONS_OPENAI_MODEL` 和 `AI_CITATIONS_GEMINI_MODEL` 分别指定支持网页搜索的模型。留空时依次使用 `sonar`、`gpt-6-luna` 和 `gemini-3.1-flash-lite`。默认直连 OpenAI。如使用支持 Responses API 网页搜索的中转服务，将 `AI_CITATIONS_OPENAI_BASE_URL` 设为其 HTTPS 基础地址（例如 `https://relay.example/v1`），`OPENAI_API_KEY` 填中转服务的密钥，`AI_CITATIONS_OPENAI_MODEL` 填该服务提供的模型。在 `/opt/feestate` 执行 `docker compose up -d --no-deps api` 使配置生效。
 
 打开 `/admin/` 的 **AI citations** 查看引擎配置、运行进度、引用页面和逐题回答。API 启动约 5 分钟后检查是否到期，此后每小时检查一次。每轮向每个启用的引擎询问题库中的所有问题，自动采集间隔为 7 天。手动运行同样产生供应商费用，距上次非中断运行至少需 20 小时。
 
