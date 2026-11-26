@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SiteFooter, SiteHeader } from '@/components/SiteChrome';
-import { illinoisReviewDates, REVIEW_STEPS, type ReviewStep } from '@/content/il/changelog';
+import { illinoisReviewDates, REVIEW_STEPS, siteIllinoisReview, type ReviewStep } from '@/content/il/changelog';
 import { longDate } from '@/engine/format';
 import {
   BRAND,
@@ -29,7 +29,9 @@ const reviewDone = (by: ReviewStep['by']) =>
 
 export default function About() {
   const attorney = reviewDone('attorney');
-  const illinois = illinoisReviewDates();
+  const site = siteIllinoisReview();
+  // Written answers before the whole-site review (the whole-site review is named on its own).
+  const illinois = illinoisReviewDates().filter((d) => !site || d < site.date!);
   // "November 19 and November 21, 2026": one year, so it is said once.
   const sameYear = illinois.length > 1 && illinois.every((d) => d.slice(0, 4) === illinois[0]!.slice(0, 4));
   const ilDates = illinois
@@ -70,7 +72,15 @@ export default function About() {
             {attorney ? (
               <>An attorney not licensed in Illinois reviewed some topics on {longDate(attorney.date!)}. </>
             ) : null}
-            {illinois.length ? (
+            {site ? (
+              <>
+                On {longDate(site.date!)}, an Illinois-licensed attorney reviewed the whole site as
+                published that day
+                {illinois.length ? <>, after answering written questions on some topics on {ilDates}</> : null}.
+                The line at the top of each page gives the date of that review; a page changed after
+                it says so there, and a page published after it does not name it.
+              </>
+            ) : illinois.length ? (
               <>
                 On {ilDates}, an Illinois-licensed attorney answered written questions on some topics;
                 pages with content those reviews covered show the latest date at the top. The rest of

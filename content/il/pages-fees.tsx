@@ -14,7 +14,8 @@ import { Cite } from './pages-law';
 // rules.json il-not-prohibited-disclose, il-705-35-b-*, il-705-35-e-substance, local.json) and the
 // wording the FAQ and the first-page guide already use; local figures are read from local.json so
 // the pages cannot drift from the checker. Sentences that are our interpretation say so.
-// Not reviewed by an attorney: these pages are not in ILLINOIS_REVIEW_BY_PAGE.
+// Reviewed by the Illinois-licensed attorney with the whole site on 2026-11-26 (REVIEW_STEPS); not in
+// ILLINOIS_REVIEW_BY_PAGE, which records the earlier written answers.
 
 const UPDATED = '2026-11-23';
 const rs = ilRuleset;

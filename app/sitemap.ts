@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next';
-import { getPages } from '@/content';
+import { getPages, pageLastModified } from '@/content';
 import { SITE_URL, STATES } from '@/lib/site';
 import { getRuleset } from '@/rules';
 
@@ -23,13 +23,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     for (const p of getPages(s.slug).filter((x) => !x.noindex)) {
       entries.push({
         url: `${SITE_URL}/${s.slug}/${p.slug}/`,
-        lastModified: p.updated,
+        lastModified: pageLastModified(s.slug, p),
         changeFrequency: 'weekly',
         priority: 0.8,
       });
     }
   }
-  entries.push({ url: `${SITE_URL}/about/`, lastModified: '2026-11-21', changeFrequency: 'yearly', priority: 0.3 });
+  entries.push({ url: `${SITE_URL}/about/`, lastModified: '2026-11-26', changeFrequency: 'yearly', priority: 0.3 });
   entries.push({ url: `${SITE_URL}/privacy/`, lastModified: '2026-11-19', changeFrequency: 'yearly', priority: 0.2 });
   entries.push({ url: `${SITE_URL}/terms/`, lastModified: '2026-11-18', changeFrequency: 'yearly', priority: 0.2 });
   return entries;

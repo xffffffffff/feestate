@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getPage, getPages, pageBylineText } from '@/content';
+import { getPage, getPages, pageBylineText, pageLastModified } from '@/content';
 import { longDate } from '@/engine/format';
 import { BRAND, PRODUCTS, SITE_LAUNCHED, SITE_URL, STATES } from '@/lib/site';
 import { SHARE_IMAGE_URL, breadcrumbs, jsonLd, legislationNode, organizationRef, pageTitle, productNode, shareMetadata } from '@/lib/structuredData';
@@ -69,7 +69,7 @@ export default async function ContentRoute({ params }: Props) {
       headline: page.h1,
       description: page.description,
       datePublished: published,
-      dateModified: page.updated,
+      dateModified: pageLastModified(state, page),
       image: SHARE_IMAGE_URL,
       about: [
         legislationNode(rs.meta.statute.citation, rs.meta.statute.citation, statuteUrl, rs.meta.stateName),
@@ -121,8 +121,8 @@ export default async function ContentRoute({ params }: Props) {
             <page.Lead />
           </div>
         ) : null}
-        {/* Publication date, the date of the state-licensed attorney's review where it covered part
-            of this page, and the link to what each review covered (methodology #review-by-page). */}
+        {/* Publication date, the state-licensed attorney's review of this page, and the link to what
+            each review covered (methodology #review-by-page). */}
         <p className="byline">
           {pageBylineText(state, page)} · <Link href={`/${state}/methodology/#review-by-page`}>how we check</Link>
         </p>

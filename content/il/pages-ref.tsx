@@ -3,7 +3,7 @@ import { longDate, STATUS_LABEL } from '@/engine/format';
 import { STATUS_ORDER } from '@/engine/types';
 import { ilRuleset } from '@/rules/il';
 import type { ContentPage } from '../types';
-import { attorneyReviewRows, CHANGELOG, REVIEW_STEPS } from './changelog';
+import { attorneyReviewRows, CHANGELOG, REVIEW_STEPS, siteIllinoisReview } from './changelog';
 import { firstPagePage, listingPage } from './pages-disclosure';
 import { applicationPage, Cite, lawPage } from './pages-law';
 import { checklistPage, chicagoPage, cookPage, itemPages, packPage, tenantsPage } from './pages-phase2';
@@ -295,10 +295,12 @@ export const methodologyPage: ContentPage = {
   h1: 'How the Illinois landlord fee checker works',
   lede: 'Every result traces back to a subsection of 765 ILCS 705/35. This page lists the sources, explains how results are reached, says what the tool does not cover, and logs each change to the rules.',
   short: 'Methodology and changelog',
-  updated: '2026-11-21',
+  updated: '2026-11-26',
   ownSources: true,
   Body: () => {
     const rs = ilRuleset;
+    const site = siteIllinoisReview();
+    const rulesChanged = !!site?.rulesVersion && site.rulesVersion !== rs.meta.version;
     const reviewedLabel: Record<string, string> = Object.fromEntries(
       [firstPagePage, packPage, applicationPage, chicagoPage, cookPage, lawPage, faqPage, tenantsPage, listingPage, checklistPage, ...itemPages].map(
         (p) => [p.slug, p.short],
@@ -355,12 +357,29 @@ export const methodologyPage: ContentPage = {
           </table>
         </div>
         <h3 id="review-by-page">What attorney review covered, page by page</h3>
-        <p>
-          Where the Illinois-licensed attorney’s review covered part of a page, the line at the top
-          of that page gives the date of the latest review. This table says what each review
-          covered on each page, and what changed after it. A page not in this table has not been
-          reviewed by an attorney, and on the pages in it, only what the table names was.
-        </p>
+        {site ? (
+          <p>
+            On {longDate(site.date!)}, an Illinois-licensed attorney reviewed the whole site as
+            published that day{site.rulesVersion ? `, at rules version ${site.rulesVersion}` : ''},
+            including the fee checker and its result wording, the terms of sale and the privacy page,
+            and requested no changes. The line at the top of each page published by then gives that
+            date; a page changed after that review says so there, and a page published after it does
+            not name it.
+            {rulesChanged
+              ? ` The rules have changed since (current version ${rs.meta.version}); those changes are in the changelog below and have not been reviewed by an attorney.`
+              : ''}{' '}
+            Before that, the same attorney answered written questions on parts of the pages below, and
+            an attorney not licensed in Illinois reviewed some topics. This table records what those
+            reviews covered and what changed between them.
+          </p>
+        ) : (
+          <p>
+            Where the Illinois-licensed attorney’s review covered part of a page, the line at the top
+            of that page gives the date of the latest review. This table says what each review
+            covered on each page, and what changed after it. A page not in this table has not been
+            reviewed by an attorney, and on the pages in it, only what the table names was.
+          </p>
+        )}
         <div className="table-scroll">
           <table>
             <thead>
@@ -379,6 +398,12 @@ export const methodologyPage: ContentPage = {
                     {r.illinois}
                     {r.illinois && r.attorney ? <br /> : null}
                     {r.attorney}
+                    {r.site ? (
+                      <>
+                        <br />
+                        {r.site}
+                      </>
+                    ) : null}
                   </td>
                 </tr>
               ))}
@@ -474,8 +499,8 @@ export const methodologyPage: ContentPage = {
         <h2 id="who">Who maintains this</h2>
         <p>
           The rules and pages are maintained by the FeeState team. We are not a law firm and this
-          site does not give legal advice. Attorney review status is shown in the table above and
-          will be updated there when it happens.
+          site does not give legal advice. Attorney review status is shown above; later reviews, and
+          changes made after a review, are recorded there and in the changelog.
         </p>
 
         <h2 id="privacy">Your data</h2>

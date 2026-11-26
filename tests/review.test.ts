@@ -1,34 +1,86 @@
 import { describe, expect, it } from 'vitest';
-import { getPage, pageBylineText } from '@/content';
+import { getPage, getPages, pageBylineText, pageLastModified } from '@/content';
 import { IL_ITEMS } from '@/content/il/items-data';
-import { attorneyReviewRows, illinoisReviewDates, pageIllinoisReviewDate, type ReviewStep } from '@/content/il/changelog';
+import {
+  attorneyReviewRows,
+  CHANGELOG,
+  illinoisReviewDates,
+  pageIllinoisReview,
+  pageIllinoisReviewDate,
+  REVIEW_STEPS,
+  siteIllinoisReview,
+  type ReviewStep,
+} from '@/content/il/changelog';
 
 describe('line at the top of a page, and the review table', () => {
   const ai: ReviewStep = { step: 'a', state: 'done', by: 'ai', note: '' };
   const attorney: ReviewStep = { step: 'l', state: 'done', date: '2026-11-17', by: 'attorney', note: '' };
   const illinois: ReviewStep = { step: 'i', state: 'done', date: '2026-11-19', by: 'attorney_il', note: '' };
   const illinois2: ReviewStep = { step: 'i2', state: 'done', date: '2026-11-21', by: 'attorney_il', note: '' };
+  const site: ReviewStep = { step: 's', state: 'done', date: '2026-11-26', by: 'attorney_il', wholeSite: true, note: '' };
   const REVIEWED = ['application-fee', 'chicago-rlto', 'cook-county-rtlo', 'first-page-disclosure', 'landlord-pack'];
 
-  it('gives the Illinois review date only on the pages it covered in part', () => {
+  it('before the whole-site review: the written answers name only the pages they covered in part', () => {
     for (const slug of REVIEWED) expect(pageIllinoisReviewDate(slug, [ai, attorney, illinois]), slug).toBe('2026-11-19');
     for (const item of IL_ITEMS) expect(pageIllinoisReviewDate(item.slug, [ai, attorney, illinois]), item.slug).toBeNull();
     expect(pageIllinoisReviewDate('faq', [ai, attorney, illinois])).toBeNull();
     // Neither an AI check nor the other attorney's review alone puts a date at the top of a page.
     expect(pageIllinoisReviewDate('chicago-rlto', [ai, attorney])).toBeNull();
+    expect(pageIllinoisReview('chicago-rlto', '2026-11-17', '2026-11-23', [ai, attorney, illinois, illinois2])).toEqual({
+      kind: 'part',
+      date: '2026-11-21',
+    });
+    expect(pageIllinoisReview('banned-fees', '2026-11-17', '2026-11-21', [ai, attorney, illinois, illinois2])).toBeNull();
   });
 
-  it('says "in part" wherever it names the review, with the latest date, and nothing elsewhere', () => {
-    expect(pageBylineText('il', getPage('il', 'chicago-rlto')!)).toBe(
-      'Published November 17, 2026 · Reviewed in part by an Illinois-licensed attorney on November 21, 2026',
-    );
-    expect(pageBylineText('il', getPage('il', 'faq')!)).toBe(
-      'Published November 17, 2026 · Reviewed in part by an Illinois-licensed attorney on November 21, 2026',
-    );
-    // Not covered by either set of answers.
-    for (const slug of ['lease-renewal-fee', 'landlord-contact-fee', 'maintenance-hotline-fee', 'banned-fees', 'sample-report']) {
-      expect(pageBylineText('il', getPage('il', slug)!), slug).toBe('Published November 17, 2026');
+  it('the whole-site review names every page published by then, and only those', () => {
+    const steps = [ai, attorney, illinois, illinois2, site];
+    expect(pageIllinoisReview('banned-fees', '2026-11-17', '2026-11-21', steps)).toEqual({
+      kind: 'whole',
+      date: '2026-11-26',
+      updatedAfter: null,
+    });
+    expect(pageIllinoisReview('chicago-rlto', '2026-11-17', '2026-11-23', steps)).toMatchObject({ kind: 'whole' });
+    expect(pageIllinoisReview('anything', '2026-11-26', '2026-11-26', steps)).toMatchObject({ kind: 'whole', updatedAfter: null });
+    // A page published after the review does not inherit it.
+    expect(pageIllinoisReview('new-page', '2026-11-27', '2026-11-27', steps)).toBeNull();
+    // A page changed after the review says so.
+    expect(pageIllinoisReview('faq', '2026-11-17', '2026-12-02', steps)).toEqual({
+      kind: 'whole',
+      date: '2026-11-26',
+      updatedAfter: '2026-12-02',
+    });
+  });
+
+  it('every page on the site says it was reviewed by an Illinois-licensed attorney, and none says "in part"', () => {
+    const pages = getPages('il');
+    expect(pages.length).toBeGreaterThan(20);
+    for (const page of pages) {
+      const line = pageBylineText('il', page);
+      expect(line, page.slug).toContain(' · Reviewed by an Illinois-licensed attorney on November 26, 2026');
+      expect(line, page.slug).not.toContain('in part');
+      expect(line, page.slug).not.toContain('after that review');
+      expect(pageLastModified('il', page) >= '2026-11-26', page.slug).toBe(true);
     }
+    expect(pageBylineText('il', getPage('il', 'chicago-rlto')!)).toBe(
+      'Published November 17, 2026 · Reviewed by an Illinois-licensed attorney on November 26, 2026',
+    );
+    expect(pageBylineText('il', getPage('il', 'late-fee')!)).toBe(
+      'Published November 23, 2026 · Reviewed by an Illinois-licensed attorney on November 26, 2026',
+    );
+  });
+
+  it('nothing up to the whole-site review is still described as unreviewed', () => {
+    const s = siteIllinoisReview()!;
+    expect(s.date).toBe('2026-11-26');
+    expect(illinoisReviewDates()).toEqual(['2026-11-19', '2026-11-21', '2026-11-26']);
+    // Later entries must say truthfully that a change has not been reviewed; only these are checked.
+    const upTo = (d?: string) => !d || d <= s.date!;
+    const text = [
+      ...REVIEW_STEPS.filter((r) => upTo(r.date)).map((r) => r.note),
+      ...CHANGELOG.filter((e) => upTo(e.date)).flatMap((e) => e.changes),
+    ].join('\n');
+    expect(text).not.toMatch(/not (been )?reviewed|reviewed in part/i);
   });
 
   it('the second set of answers (2026-11-21) covers its own pages, and says what changed after it', () => {
@@ -43,10 +95,26 @@ describe('line at the top of a page, and the review table', () => {
     expect(first.illinois).toContain('Illinois-licensed attorney, November 19, 2026: reviewed the page title');
     expect(first.illinois).toContain('Illinois-licensed attorney, November 21, 2026: reviewed the page order');
     expect(first.illinois).toContain('the changes have not been reviewed since');
+    expect(first.illinois).toContain('on November 23, 2026 the line on a non-refundable payment was narrowed to a charge called a deposit, not reviewed since');
+    expect(first.site).toBeNull();
     // Not changed on the answers: no "changed" clause.
     expect(rows.find((r) => r.slug === 'chicago-rlto')!.illinois).not.toContain('changed the same day');
     expect(rows.find((r) => r.slug === 'application-add-on-fee')!.illinois).not.toContain('changed the same day');
     expect(rows.find((r) => r.slug === 'faq')!.attorney).toBeNull();
+  });
+
+  it('after the whole-site review, the table says the changes were reviewed with the rest of the site', () => {
+    const rows = attorneyReviewRows([ai, attorney, illinois, illinois2, site]);
+    const first = rows.find((r) => r.slug === 'first-page-disclosure')!;
+    expect(first.illinois).toContain('the page was changed the same day on that advice;');
+    expect(first.illinois).toContain('on November 23, 2026 the line on a non-refundable payment was narrowed to a charge called a deposit.');
+    expect(first.site).toBe(
+      'Illinois-licensed attorney, November 26, 2026: reviewed the whole page with the rest of the site, including the changes above.',
+    );
+    expect(rows.find((r) => r.slug === 'application-add-on-fee')!.site).toBe(
+      'Illinois-licensed attorney, November 26, 2026: reviewed the whole page with the rest of the site.',
+    );
+    for (const r of rows) expect([r.illinois, r.attorney, r.site].join(' '), r.slug).not.toMatch(/not (been )?reviewed/);
   });
 
   it('lists what each review covered, and what changed after it, page by page', () => {
