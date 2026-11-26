@@ -15,6 +15,7 @@ import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Text } from '@astryxdesign/core/Text';
 import {
   ChartBarIcon,
+  ChatBubbleLeftRightIcon,
   Cog6ToothIcon,
   HomeIcon,
   LightBulbIcon,
@@ -24,17 +25,19 @@ import {
 import { AdminError, adminApi, usd, when, type Monitor, type Sales, type Settings } from '@/lib/adminApi';
 import { OrdersSection, MonitorSection, SettingsSection, TrafficSection, SalesChart } from './Sections';
 import { IdeasSection } from './IdeasSection';
+import { AiCitationsSection } from './AiCitationsSection';
 import type { SiteInventory } from '@/lib/seo/types';
 
 // The admin console: one static page, sections chosen by the #hash so links and reloads keep
 // the place. Contract: docs/admin-api.md. Built from Astryx components (AppShell, SideNav,
 // Card, Table, Switch …); the charts are Recharts, as in Astryx's dashboard template.
 
-type SectionId = 'overview' | 'traffic' | 'ideas' | 'orders' | 'monitor' | 'settings';
+type SectionId = 'overview' | 'traffic' | 'ideas' | 'ai' | 'orders' | 'monitor' | 'settings';
 const SECTIONS: { id: SectionId; label: string; icon: typeof HomeIcon }[] = [
   { id: 'overview', label: 'Overview', icon: HomeIcon },
   { id: 'traffic', label: 'Traffic', icon: ChartBarIcon },
   { id: 'ideas', label: 'Page ideas', icon: LightBulbIcon },
+  { id: 'ai', label: 'AI citations', icon: ChatBubbleLeftRightIcon },
   { id: 'orders', label: 'Orders and sales', icon: ShoppingCartIcon },
   { id: 'monitor', label: 'Law monitor', icon: ScaleIcon },
   { id: 'settings', label: 'Switches and settings', icon: Cog6ToothIcon },
@@ -134,6 +137,7 @@ export function AdminApp({ inventory }: { inventory: SiteInventory }) {
         {section === 'overview' ? <Overview go={go} /> : null}
         {section === 'traffic' ? <TrafficSection /> : null}
         {section === 'ideas' ? <IdeasSection inventory={inventory} /> : null}
+        {section === 'ai' ? <AiCitationsSection inventory={inventory} /> : null}
         {section === 'orders' ? <OrdersSection /> : null}
         {section === 'monitor' ? <MonitorSection /> : null}
         {section === 'settings' ? <SettingsSection /> : null}

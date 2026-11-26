@@ -6,6 +6,7 @@ import { createBing } from './bing.js';
 import { createSearch } from './search.js';
 import { createIndexNow } from './indexnow.js';
 import { createInspect } from './inspect.js';
+import { createAiCitations } from './ai-citations.js';
 import { createCompetitors } from './competitors.js';
 import { createIdeas } from './ideas.js';
 import { createMonitor } from './monitor.js';
@@ -36,7 +37,8 @@ export function createAdmin({ db, env, siteUrl, clock, send, fail, body, knownId
   const indexNow = createIndexNow({ db, siteUrl, key: env.INDEXNOW_KEY, clock, http });
   const ideas = createIdeas({ db, clock });
   const monitor = createMonitor({ db, env, clock, fetchSource, mailer, sources: monitorSources });
-  const competitors = createCompetitors({ db, clock, http: fetchSource ?? http });
+  const competitors = createCompetitors({ db, clock, siteUrl, http: fetchSource ?? http });
+  const aiCitations = createAiCitations({ db, env, siteUrl, clock, http });
   const settingsShape = () => ({ ...readSettings(db), stripeConfigured: Boolean(env.STRIPE_SECRET_KEY), resendConfigured: Boolean(env.RESEND_API_KEY), gaConfigured: Boolean(env.GA4_PROPERTY_ID && env.GA4_CREDENTIALS_FILE), gscConfigured: search.gscConfigured, bingConfigured: bing.configured, indexNowConfigured: indexNow.configured, monitorAlertsTo: env.MONITOR_ALERT_EMAIL || null });
   const writeLog = (action, email) => console.info('admin write', action, email, new Date(clock()).toISOString());
   function sales(url) {
@@ -136,6 +138,33 @@ export function createAdmin({ db, env, siteUrl, clock, send, fail, body, knownId
       }
     }
     else if (path === '/api/admin/competitors' && req.method === 'GET') send(res, 200, competitors.state());
+    else if (path === '/api/admin/competitors/sources' && req.method === 'POST') {
+      const url = competitors.add(await body(req, 65536));
+      writeLog('competitors add ' + url, admin.email);
+      send(res, 200, competitors.state());
+    }
+    else if (/^\/api\/admin\/competitors\/sources\/[^/]+$/.test(path) && req.method === 'DELETE') {
+      const removed = competitors.remove(path.split('/').at(-1));
+      if (!removed) fail(res, 'not_found');
+      else {
+        writeLog('competitors delete ' + removed, admin.email);
+        send(res, 200, competitors.state());
+      }
+    }
+    else if (path === '/api/admin/ai-citations' && req.method === 'GET') send(res, 200, aiCitations.state());
+    else if (/^\/api\/admin\/ai-citations\/answers\/\d+$/.test(path) && req.method === 'GET') {
+      const answer = aiCitations.answer(Number(path.split('/').at(-1)));
+      if (!answer) fail(res, 'not_found');
+      else send(res, 200, answer);
+    }
+    else if (path === '/api/admin/ai-citations/run' && req.method === 'POST') {
+      const result = aiCitations.start();
+      if (result.error) fail(res, result.error, result.error === 'busy' ? 'AI citation run is in progress' : undefined);
+      else {
+        writeLog('ai citations run', admin.email);
+        send(res, 202, result);
+      }
+    }
     else if (path === '/api/admin/competitors/check' && req.method === 'POST') {
       try {
         const result = await competitors.check();
@@ -154,5 +183,5 @@ export function createAdmin({ db, env, siteUrl, clock, send, fail, body, knownId
     else fail(res,'not_found');
     return true;
   }
-  return { handle, close() { monitor.close(); competitors.close(); indexNow.close(); } };
+  return { handle, close() { monitor.close(); competitors.close(); aiCitations.close(); indexNow.close(); } };
 }

@@ -4,7 +4,7 @@
 // runs on what came back, so both halves agree on docs/admin-api.md "Search data and page ideas".
 
 import { generateKeyPairSync } from 'node:crypto';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,6 +13,18 @@ import { buildIdeas } from '@/lib/seo/ideas';
 import { keywordSeeds } from '@/lib/seo/terms';
 
 const SERVER = join(__dirname, '..', 'server', 'src', 'app.js');
+
+/** The fixed AI questions as docs/admin-api.md lists them (v1.7 "Questions" table). */
+function contractQuestions() {
+  const doc = readFileSync(join(__dirname, '..', 'docs', 'admin-api.md'), 'utf8');
+  const table = doc.split('| id | text | target |')[1]!.split('\n\n')[0]!;
+  return table
+    .split('\n')
+    .slice(2)
+    .map((line) => line.match(/^\| `([^`]+)` \| (.+) \| `([^`]+)` \|$/))
+    .filter((m): m is RegExpMatchArray => m !== null)
+    .map((m) => ({ id: m[1]!, text: m[2]!, target: m[3] === 'null' ? null : m[3]! }));
+}
 
 type Client = typeof import('@/lib/adminApi');
 
@@ -28,6 +40,7 @@ describe.skipIf(!existsSync(SERVER))('admin console client against the backend (
   let close: () => void;
   let dir: string;
   const gscBodies: { dimensions: string[] }[] = [];
+  const aiRequests: { url: string; headers: Record<string, string>; body: Record<string, unknown> }[] = [];
   const inspectBodies: { inspectionUrl: string; siteUrl: string }[] = [];
 
   const http = async (url: string, init?: { body?: string; headers?: Record<string, string> }) => {
@@ -92,6 +105,15 @@ describe.skipIf(!existsSync(SERVER))('admin console client against the backend (
         return Response.json({ d: [{ Query: new URL(url).searchParams.get('q'), Impressions: 30, BroadImpressions: 90, Date: week(recent(14)) }] });
       if (method === 'GetRelatedKeywords') return Response.json({ d: [{ Query: 'pet rent illinois', Impressions: 12 }] });
     }
+    // v1.7: the three AI engines, answering at once with one citation each.
+    if (url.startsWith('https://api.perplexity.ai/') || url.startsWith('https://api.openai.com/') || url.startsWith('https://generativelanguage.googleapis.com/')) {
+      aiRequests.push({ url, headers: init?.headers ?? {}, body: JSON.parse(init?.body ?? '{}') as Record<string, unknown> });
+      if (url.startsWith('https://api.perplexity.ai/'))
+        return Response.json({ model: 'sonar', choices: [{ message: { role: 'assistant', content: 'See FeeState.' } }], search_results: [{ url: 'https://feestate.com/il/late-fee/', title: 'FeeState' }] });
+      if (url.startsWith('https://api.openai.com/'))
+        return Response.json({ model: 'gpt-test', output: [{ type: 'message', content: [{ type: 'output_text', text: 'Answer.', annotations: [{ type: 'url_citation', url: 'https://law.example/fees?utm_source=openai', title: 'Fees', start_index: 0, end_index: 6 }] }] }] });
+      return Response.json({ modelVersion: 'gemini-test', candidates: [{ content: { parts: [{ text: 'Answer.' }] }, groundingMetadata: { webSearchQueries: ['illinois late fee'], groundingChunks: [] } }] });
+    }
     if (url.endsWith('/robots.txt')) return new Response('User-agent: *\nAllow: /\n', { headers: { 'content-type': 'text/plain' } });
     if (url.startsWith('https://')) return new Response(COMPETITOR_HTML, { headers: { 'content-type': 'text/html; charset=utf-8' } });
     throw new Error(`unexpected request ${url}`);
@@ -115,6 +137,9 @@ describe.skipIf(!existsSync(SERVER))('admin console client against the backend (
         GSC_SITE_URL: 'sc-domain:feestate.com',
         BING_WEBMASTER_API_KEY: 'bing-key',
         BING_SITE_URL: 'https://feestate.com/',
+        PERPLEXITY_API_KEY: 'pplx-test-key',
+        OPENAI_API_KEY: 'openai-test-key',
+        GEMINI_API_KEY: 'gemini-test-key',
       },
       dataDir: dir,
       accessVerifier: async () => ({ email: 'owner@example.test' }),
@@ -210,6 +235,68 @@ describe.skipIf(!existsSync(SERVER))('admin console client against the backend (
     expect(res.results.find((r) => r.path === '/il/tenants/')).toMatchObject({ verdict: 'NEUTRAL', lastCrawlTime: null, googleCanonical: null });
     expect(inspectBodies).toContainEqual(expect.objectContaining({ inspectionUrl: 'https://feestate.com/il/hb-3564/', siteUrl: 'sc-domain:feestate.com' }));
     await expect(api.adminApi.inspect(['https://evil.example/x'])).rejects.toMatchObject({ status: 400 });
+  });
+
+  // ---- v1.7: AI citations and owner-added competitor pages
+
+  it('lists the AI engines and the fixed questions before any run (v1.7)', async () => {
+    const r = await api.adminApi.aiCitations();
+    expect(r.engines.map((e) => e.id)).toEqual(['perplexity', 'openai', 'gemini']);
+    expect(r.engines.every((e) => e.configured && typeof e.model === 'string' && e.model.length > 0)).toBe(true);
+    const listed = contractQuestions();
+    expect(listed.length).toBeGreaterThanOrEqual(40);
+    expect(r.questions).toEqual(listed);
+    for (const q of r.questions) {
+      expect(q.id).toMatch(/^[a-z0-9-]{1,40}$/);
+      expect(q.text.endsWith('?')).toBe(true);
+      expect(q.target === null || /^\/il\/([a-z0-9-]+\/)?$/.test(q.target)).toBe(true);
+    }
+    expect(r).toMatchObject({ running: null, runs: [], pages: [] });
+    expect(typeof r.nextDueAt).toBe('string');
+    await expect(api.adminApi.aiAnswer(999999)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('every question target is a page the site builds (v1.7)', async () => {
+    const r = await api.adminApi.aiCitations();
+    const { buildInventory } = await import('@/lib/seo/inventory');
+    const paths = new Set(buildInventory().pages.map((p) => p.path));
+    for (const q of r.questions) if (q.target) expect(paths.has(q.target), q.id).toBe(true);
+  });
+
+  it('starts a run on demand, refuses a second one, and asks each engine the bare question (v1.7)', async () => {
+    const { running } = await api.adminApi.runAiCitations();
+    expect(running).toMatchObject({ trigger: 'manual', total: contractQuestions().length * 3 });
+    expect(running.done).toBeGreaterThanOrEqual(0);
+    await expect(api.adminApi.runAiCitations()).rejects.toMatchObject({ status: 409, code: 'busy' });
+    const during = await api.adminApi.aiCitations();
+    expect(during.running?.id).toBe(running.id);
+    // The first question goes to all three engines straight away.
+    for (let i = 0; i < 40 && new Set(aiRequests.map((r) => new URL(r.url).host)).size < 3; i += 1) await new Promise((r) => setTimeout(r, 50));
+    const first = (host: string) => aiRequests.find((r) => new URL(r.url).host === host)!;
+    const question = during.questions[0]!.text;
+    expect(JSON.stringify(first('api.perplexity.ai').body)).toContain(question);
+    expect(first('api.perplexity.ai').headers.Authorization).toBe('Bearer pplx-test-key');
+    expect(first('api.openai.com').body).toMatchObject({ input: question, tools: [expect.objectContaining({ type: 'web_search' })] });
+    const gemini = first('generativelanguage.googleapis.com');
+    expect(gemini.url).not.toContain('gemini-test-key');
+    expect(gemini.headers['x-goog-api-key']).toBe('gemini-test-key');
+    expect(JSON.stringify(gemini.body)).toContain(question);
+    for (const r of aiRequests) expect(JSON.stringify(r.body)).not.toMatch(/feestate/i);
+  });
+
+  it('adds and removes an owner-added competitor page (v1.7)', async () => {
+    const added = await api.adminApi.addCompetitor('https://www.law.example/fees/?utm_source=openai#top', 'Law firm fees');
+    const source = added.sources.find((s) => s.added);
+    expect(source).toMatchObject({ label: 'Law firm fees', url: 'https://www.law.example/fees/', added: true, fetchedAt: null });
+    expect(source!.id).toMatch(/^added-[0-9a-f]{10}$/);
+    expect(added.sources.filter((s) => !s.added).every((s) => s.added === false)).toBe(true);
+    await expect(api.adminApi.addCompetitor('https://www.law.example/fees/')).rejects.toMatchObject({ status: 400 });
+    await expect(api.adminApi.addCompetitor('https://feestate.com/il/')).rejects.toMatchObject({ status: 400 });
+    const fixed = added.sources.find((s) => !s.added)!;
+    await expect(api.adminApi.removeCompetitor(fixed.id)).rejects.toMatchObject({ status: 400 });
+    const removed = await api.adminApi.removeCompetitor(source!.id);
+    expect(removed.sources.some((s) => s.id === source!.id)).toBe(false);
+    await expect(api.adminApi.removeCompetitor(source!.id)).rejects.toMatchObject({ status: 404 });
   });
 
   it('feeds the page-ideas engine', async () => {

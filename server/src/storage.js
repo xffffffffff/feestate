@@ -60,6 +60,17 @@ export function openStore(dataDir) {
     db.exec(`
       CREATE TABLE IF NOT EXISTS keyword_stats (keyword TEXT PRIMARY KEY, data TEXT NOT NULL, fetched_at TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS competitor_pages (id TEXT PRIMARY KEY, fetched_at TEXT, title TEXT, headings TEXT, questions TEXT, error TEXT, error_at TEXT);
+      CREATE TABLE IF NOT EXISTS competitor_added (id TEXT PRIMARY KEY, label TEXT NOT NULL, url TEXT NOT NULL UNIQUE, added_at TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS ai_runs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, started_at TEXT NOT NULL, finished_at TEXT,
+        status TEXT NOT NULL CHECK(status IN ('running','done','interrupted')),
+        trigger TEXT NOT NULL CHECK(trigger IN ('schedule','manual')), total INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS ai_answers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, run_id INTEGER NOT NULL REFERENCES ai_runs(id) ON DELETE CASCADE,
+        question_id TEXT NOT NULL, question TEXT NOT NULL, engine TEXT NOT NULL, model TEXT, asked_at TEXT NOT NULL,
+        text TEXT, named INTEGER NOT NULL DEFAULT 0, citations TEXT NOT NULL DEFAULT '[]', searches TEXT NOT NULL DEFAULT '[]', error TEXT);
+      CREATE INDEX IF NOT EXISTS ai_answers_run_idx ON ai_answers(run_id);
+      CREATE TABLE IF NOT EXISTS ai_cited_pages (url TEXT PRIMARY KEY, checked_at TEXT, mentions INTEGER, links INTEGER, error TEXT, error_at TEXT);
       CREATE TABLE IF NOT EXISTS idea_decisions (key TEXT PRIMARY KEY, status TEXT NOT NULL CHECK(status IN ('planned','later','rejected','done')), note TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS url_inspections (path TEXT PRIMARY KEY, data TEXT NOT NULL, inspected_at TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS indexnow_urls (url TEXT PRIMARY KEY, lastmod TEXT, submitted_at TEXT NOT NULL);

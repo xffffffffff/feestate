@@ -12,6 +12,7 @@ const errors = {
   order_not_found: [404, 'Order not found'], payment_not_complete: [402, 'Payment is not complete'],
   invalid_restore_token: [404, 'Invalid restore token'], license_revoked: [403, 'Purchase revoked'],
   unauthorized: [401, 'Unauthorized'], rate_limited: [429, 'Too many requests'],
+  too_soon: [409, 'An AI citation run started within the last 20 hours'], not_configured: [409, 'No AI citation engine is configured'],
   server_error: [500, 'Server error'], upstream_error: [502, 'Upstream service unavailable'], busy: [409, 'Monitor check is running'],
 };
 const b64 = value => Buffer.from(value).toString('base64url');
@@ -324,10 +325,12 @@ export function createApp({ env = process.env, stripe, mailer, dataDir = env.DAT
   server.requestTimeout = 15000;
   server.headersTimeout = 10000;
   server.keepAliveTimeout = 5000;
-  return { server, db, limiter, close: () => new Promise(resolve => server.close(async () => {
+  return { server, db, limiter, close() {
     admin.close();
-    await Promise.allSettled([...pendingEmails]);
-    db.close();
-    resolve();
-  })) };
+    return new Promise(resolve => server.close(async () => {
+      await Promise.allSettled([...pendingEmails]);
+      db.close();
+      resolve();
+    }));
+  } };
 }

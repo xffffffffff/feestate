@@ -16,7 +16,7 @@ export class AdminError extends Error {
   }
 }
 
-async function call<T>(method: 'GET' | 'POST' | 'PUT', path: string, body?: unknown): Promise<T> {
+async function call<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${API_BASE}/admin${path}`, {
@@ -192,6 +192,74 @@ export interface CompetitorSource {
   title: string | null;
   headings: { level: 1 | 2 | 3; text: string }[];
   questions: string[];
+  /** v1.7: added by the owner (can be removed), not one of the fixed sources. */
+  added?: boolean;
+}
+
+// ---- v1.7: AI citations (docs/admin-api.md "AI citations")
+
+export type AiEngine = 'perplexity' | 'openai' | 'gemini';
+export interface AiCitation {
+  /** Null when Gemini's redirect could not be resolved; `domain` then comes from Gemini's title. */
+  url: string | null;
+  /** Lower case, without a leading `www.`. */
+  domain: string;
+  title: string | null;
+}
+export interface AiAnswer {
+  id: number;
+  questionId: string;
+  /** The text actually asked (compare runs only on the same text). */
+  question: string;
+  engine: AiEngine;
+  model: string | null;
+  askedAt: string;
+  error: null | 'upstream_error' | 'timeout' | 'empty';
+  /** The answer text names FeeState. */
+  named: boolean;
+  citations: AiCitation[];
+  searches: string[];
+}
+export interface AiAnswerDetail extends AiAnswer {
+  runId: number;
+  text: string | null;
+}
+export interface AiRun {
+  id: number;
+  startedAt: string;
+  finishedAt: string | null;
+  status: 'done' | 'interrupted';
+  trigger: 'schedule' | 'manual';
+  answers: AiAnswer[];
+}
+export interface AiRunning {
+  id: number;
+  startedAt: string;
+  trigger: 'schedule' | 'manual';
+  done: number;
+  total: number;
+}
+export interface AiQuestion {
+  id: string;
+  text: string;
+  /** Site path of the page meant to answer it, or null when the site has none. */
+  target: string | null;
+}
+export interface AiCitedPage {
+  url: string;
+  checkedAt: string | null;
+  mentions: boolean | null;
+  links: boolean | null;
+  error: string | null;
+}
+export interface AiCitations {
+  engines: { id: AiEngine; configured: boolean; model: string }[];
+  questions: AiQuestion[];
+  running: AiRunning | null;
+  nextDueAt: string | null;
+  /** Newest first, at most 8. */
+  runs: AiRun[];
+  pages: AiCitedPage[];
 }
 
 /** v1.4: Search Console URL Inspection for one site path. */
@@ -290,6 +358,13 @@ export const adminApi = {
   submitIndexNow: () => call<IndexNow>('POST', '/indexnow/submit'),
   decide: (key: string, status: IdeaStatus, note: string) =>
     call<{ decision: IdeaDecision }>('PUT', `/ideas/${encodeURIComponent(key)}`, { status, note }),
+  // v1.7
+  aiCitations: () => call<AiCitations>('GET', '/ai-citations'),
+  aiAnswer: (id: number) => call<AiAnswerDetail>('GET', `/ai-citations/answers/${id}`),
+  runAiCitations: () => call<{ running: AiRunning }>('POST', '/ai-citations/run'),
+  addCompetitor: (url: string, label?: string) =>
+    call<{ sources: CompetitorSource[] }>('POST', '/competitors/sources', label ? { url, label } : { url }),
+  removeCompetitor: (id: string) => call<{ sources: CompetitorSource[] }>('DELETE', `/competitors/sources/${encodeURIComponent(id)}`),
 };
 
 export const usd = (cents: number) => `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { aiQuestions } from '../src/ai-questions.js';
 import { openStore } from '../src/storage.js';
 
 test('a populated v3 store gains four persistent tables and stays readable after rollback', t => {
@@ -39,4 +40,28 @@ test('a populated v3 store gains four persistent tables and stays readable after
   legacy.exec('PRAGMA user_version=4');
   legacy.close();
   assert.throws(() => openStore(dir), /Unsupported database version/);
+});
+
+test('reopening a v3 store creates citation history, its run index and owner sources without a version bump', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'feestate-ai-storage-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const old = openStore(dir);
+  old.exec(`DROP TABLE ai_answers; DROP TABLE ai_runs; DROP TABLE ai_cited_pages; DROP TABLE competitor_added;
+    INSERT INTO competitor_pages(id,title) VALUES ('prior','Old outline')`);
+  old.close();
+  const db = openStore(dir);
+  t.after(() => db.close());
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, 3);
+  assert.equal(db.prepare('SELECT title FROM competitor_pages').get().title, 'Old outline');
+  assert.deepEqual(db.prepare('PRAGMA index_info(ai_answers_run_idx)').all().map(r => r.name), ['run_id']);
+  assert.deepEqual(db.prepare('PRAGMA table_info(ai_cited_pages)').all().map(r => r.name), ['url','checked_at','mentions','links','error','error_at']);
+  db.exec(`INSERT INTO competitor_added VALUES ('added-x','Owner page','https://source.test/','2026-11-26');
+    INSERT INTO ai_runs(started_at,status,trigger,total) VALUES ('2026-11-26','running','manual',${aiQuestions.length});
+    INSERT INTO ai_answers(run_id,question_id,question,engine,asked_at) VALUES (1,'q','Q','gemini','2026-11-26');`);
+  assert.throws(() => db.exec("UPDATE ai_runs SET status='invalid'"), /CHECK/);
+  assert.throws(() => db.exec("UPDATE ai_runs SET trigger='invalid'"), /CHECK/);
+  assert.deepEqual({ ...db.prepare('SELECT named,citations,searches,text FROM ai_answers').get() },
+    { named: 0, citations: '[]', searches: '[]', text: null });
+  db.exec('DELETE FROM ai_runs');
+  assert.equal(db.prepare('SELECT count(*) n FROM ai_answers').get().n, 0);
 });

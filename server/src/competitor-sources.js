@@ -6,4 +6,4 @@ export const competitorSources = [
   { id: 'ksn-law', label: 'Kovitz Shifrin Nesbit: new rental fee transparency law', url: 'https://www.ksnlaw.com/blog/illinois-landlords-new-rental-fee-transparency-law-takes-effect-january-1-2027/' },
   { id: 'illinois-realtors', label: 'Illinois REALTORS: junk fees bill shifts to disclosure', url: 'https://www.illinoisrealtors.org/blog/realtor-advocacy-shifts-focus-of-junk-fees-bill-from-caps-and-bans-to-disclosure/' },
   { id: 'cronista', label: "El Cronista (English): Illinois renters' new protections", url: 'https://www.cronista.com/en/today/illinois-renters-will-get-new-protections-against-hidden-fees-in-2027-what-landlords-must-disclose/' },
-];
+].map(source => ({ ...source, added: false }));

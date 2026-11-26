@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -180,4 +181,75 @@ test('competitor admin routes serialize manual runs, log the write, and expose t
   assert.deepEqual((await callApi(app.server, '/api/admin/competitors')).body, result.body);
   assert.equal(result.body.sources.every(s => s.title === 'Headline'), true);
   assert.equal(logs.mock.calls.length, 1); assert.equal(logs.mock.calls[0].arguments[1], 'competitors check');
+});
+
+test('owners can add normalized sources in insertion order, validate limits, check outlines and delete only added pages', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'feestate-competitor-sources-'));
+  const requests = [], logs = t.mock.method(console, 'info', () => {});
+  const app = createApp({ dataDir: dir, env: { PUBLIC_SITE_URL: 'https://www.owner.test', CF_ACCESS_TEAM_DOMAIN: 'team.test', CF_ACCESS_AUD: 'test' },
+    accessVerifier: async token => token && { email: 'owner@test.example' }, clock: () => initial,
+    http: url => { requests.push(url); return url.endsWith('/robots.txt') ? new Response('') : html('<h1>Outline</h1>'); } });
+  t.after(async () => { await app.close(); rmSync(dir, { recursive: true, force: true }); });
+  const call = (path, method, data, auth = true) => callApi(app.server, '/api/admin/competitors' + path, method, data,
+    auth ? { 'cf-access-jwt-assertion': 'test' } : {});
+  const add = input => call('/sources', 'POST', input);
+  const del = id => call('/sources/' + id, 'DELETE');
+  const fixed = (await call('')).body.sources;
+  assert.ok(fixed.length && fixed.every(s => s.added === false));
+  assert.equal((await call('/sources', 'POST', { url: 'https://news.test/a' }, false)).status, 401);
+  assert.equal((await call('/sources/unknown', 'DELETE', undefined, false)).status, 401);
+  const first = await add({ url: 'https://NEWS.test:443/a?UTM_source=foo&id=42&utm_track=1#x', label: '  private owner label  ' });
+  assert.equal(first.status, 200);
+  const a = first.body.sources.at(-1);
+  const normalized = 'https://news.test/a?id=42';
+  const id = 'added-' + createHash('sha256').update(normalized).digest('hex').slice(0,10);
+  assert.deepEqual(a, { id, url: normalized, label: 'private owner label', added: true, fetchedAt: null, title: null,
+    error: null, headings: [], questions: [] });
+  assert.deepEqual(first.body.sources.slice(0,-1), fixed);
+  const second = await add({ url: 'http://article.test/path?x=1' });
+  assert.equal(second.body.sources.at(-1).label, 'article.test/path');
+  assert.equal(second.body.sources.at(-2).id, id);
+  assert.deepEqual((await call('')).body, second.body);
+  assert.deepEqual(requests, []);
+  for (const input of [{}, { url: 7 }, { url: '//article.test' }, { url: 'bad' }, { url: 'file:///test' },
+    { url: 'https://u@news.test/' }, { url: 'http://u:p@news.test/' }, { url: 'https://owner.test/' }, { url: 'http://www.owner.test/a' },
+    { url: 'https://news.test/' + 'p'.repeat(490), label: 'short' }, { url: fixed[0].url + '?utm_source=x#x' },
+    { url: normalized + '&utm_source=another#y' },
+    ...[null, 3, '', '  ', 'a'.repeat(121)].map(label => ({ url: 'https://news.test/valid', label }))]) {
+    const res = await add(input);
+    assert.equal(res.status, 400); assert.equal(res.body.error, 'bad_request');
+  }
+  assert.equal((await del(fixed[0].id)).status, 400);
+  assert.equal((await del('missing')).status, 404);
+  const checked = (await call('/check', 'POST')).body.sources;
+  assert.deepEqual(checked.at(-2).headings, [{ level: 1, text: 'Outline' }]);
+  assert.ok(requests.includes(normalized));
+  const deleted = await del(id);
+  assert.equal(deleted.status, 200);
+  assert.deepEqual(deleted.body.sources, checked.filter(s => s.id !== id));
+  assert.equal(app.db.prepare('SELECT * FROM competitor_pages WHERE id=?').get(id), undefined);
+  assert.equal((await del(id)).status, 404);
+  assert.equal((await add({ url: normalized })).body.sources.at(-1).fetchedAt, null);
+  for (let i = 2; i < 40; i++) assert.equal((await add({ url: 'https://new.test/' + i })).status, 200);
+  assert.equal((await add({ url: 'https://new.test/overflow' })).status, 400);
+  assert.ok(!(JSON.stringify(logs.mock.calls).includes('private owner label')));
+  assert.deepEqual(logs.mock.calls.slice(0,4).map(c => c.arguments[1]),
+    ['competitors add ' + normalized, 'competitors add http://article.test/path?x=1', 'competitors check', 'competitors delete ' + normalized]);
+});
+
+test('deleting and re-adding a source during a fetch discards the old outline; the new row is due at once', async t => {
+  const entered = Promise.withResolvers(), release = Promise.withResolvers();
+  let version = 'Stale';
+  const f = fixture(t, [], async url => {
+    if (url.endsWith('/robots.txt')) return new Response('');
+    entered.resolve(); await release.promise;
+    return html('<title>' + version + '</title>');
+  });
+  const input = { url: 'https://new.test/article' };
+  f.add(input);
+  const job = f.check(true); await entered.promise;
+  f.remove(f.state().sources[0].id); f.add(input);
+  release.resolve(); await job;
+  assert.equal(f.state().sources[0].fetchedAt, null);
+  version = 'Fresh'; assert.equal((await f.check(true)).sources[0].title, 'Fresh');
 });

@@ -121,6 +121,10 @@ GA4_CREDENTIALS_FILE=/run/secrets/ga4.json
 
 在 Bing Webmaster Tools 添加并验证站点，在「设置 → API 访问 → API 密钥」生成密钥。在服务器 `.env` 填写 `BING_WEBMASTER_API_KEY`，并把已验证的完整站点地址填入 `BING_SITE_URL`。从部署目录执行 `docker compose up -d --no-deps api` 使新环境生效，打开管理后台的页面选题查看两个来源是否返回数据。
 
+要采集 AI 引用，在服务器 `/opt/feestate/.env` 填写要启用的引擎密钥 `PERPLEXITY_API_KEY`、`OPENAI_API_KEY` 或 `GEMINI_API_KEY`。全部留空即可停用。可用 `AI_CITATIONS_PERPLEXITY_MODEL`、`AI_CITATIONS_OPENAI_MODEL` 和 `AI_CITATIONS_GEMINI_MODEL` 分别指定支持网页搜索的模型。留空时依次使用 `sonar`、`gpt-6-luna` 和 `gemini-3.1-flash-lite`。在 `/opt/feestate` 执行 `docker compose up -d --no-deps api` 使配置生效。
+
+打开 `/admin/` 的 **AI citations** 查看引擎配置、运行进度、引用页面和逐题回答。API 启动约 5 分钟后检查是否到期，此后每小时检查一次。每轮向每个启用的引擎询问题库中的所有问题，自动采集间隔为 7 天。手动运行同样产生供应商费用，距上次非中断运行至少需 20 小时。
+
 IndexNow 会在 API 启动约 60 秒后读取站点地图，之后每天检查一次，也可通过管理接口手动触发。首次提交本站网址，之后仅在网址新增或 `lastmod` 变化时通知 Bing 等参与引擎。Google 不支持 IndexNow，继续通过站点地图发现页面。Compose 默认使用仓库自带的验证键。换键时，将 `.env` 的 `INDEXNOW_KEY` 设为新值，把 `public/<旧键>.txt` 改名为 `public/<新键>.txt`，文件内只写新键，然后重新构建并部署网站、重新创建 API 容器。
 
 如需法条变更提醒，填写 `MONITOR_ALERT_EMAIL`；每日检查时间由 `MONITOR_HOUR_UTC` 指定，默认 14 UTC。需要已配置的 Resend 发件人及密钥才能发告警。首次检查建立基线，不发送变更邮件；后台可手动检查并审阅事件。管理设置首次由环境变量播种，此后数据库为准。

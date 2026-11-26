@@ -1,6 +1,5 @@
-import https from 'node:https';
-import { Duplex, Readable } from 'node:stream';
-import { createZstdDecompress } from 'node:zlib';
+import { InvalidResponse, HTTPError, strictRequest } from './page-http.js';
+export { InvalidResponse, strictRequest } from './page-http.js';
 import { completeChain, currentlyValid, defaultTrustRoots, readPeerCertificate } from './monitor-chain.js';
 
 const missingIssuer = new Set(['UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'UNABLE_TO_GET_ISSUER_CERT_LOCALLY']);
@@ -19,10 +18,6 @@ const tlsCodes = new Set([
 const tlsPrefixes = /^(?:ERR_TLS_|ERR_SSL_|ERR_OSSL_|CERT_|CRL_|UNABLE_TO_|ERROR_IN_CERT_|ERROR_IN_CRL_|KEYUSAGE_|AKID_|OCSP_)/;
 const isTLSCode = code => tlsCodes.has(code) || tlsPrefixes.test(code);
 
-export class InvalidResponse extends Error {}
-class HTTPError extends Error {
-  constructor(status) { super(); this.status = status; }
-}
 class ChainCompletionError extends Error {
   constructor(code) { super(); this.code = code; }
 }
@@ -43,43 +38,6 @@ export function failureReason(error) {
   if (isTLSCode(code)) return `TLS error: ${code}${error instanceof ChainCompletionError ? ' (chain completion failed)' : ''}`;
   if (networkCodes.has(code) || code.startsWith('UND_ERR_')) return `Network error: ${code}`;
   return 'Fetch failed';
-}
-
-// https.get returns wire bytes. Preserve fetch's decoded body if the source compresses
-// the response even when asked for identity, so a transport change cannot change a hash.
-function decodedBody(res) {
-  let body = Readable.toWeb(res);
-  const encodings = (res.headers['content-encoding'] ?? 'identity').toLowerCase().split(',');
-  for (const token of encodings.reverse()) {
-    const encoding = token.trim();
-    if (encoding === 'identity') continue;
-    const decoder = encoding === 'zstd' ? Duplex.toWeb(createZstdDecompress())
-      : new DecompressionStream(encoding === 'br' ? 'brotli' : encoding);
-    body = body.pipeThrough(decoder);
-  }
-  return body;
-}
-
-// Make one strictly authenticated request. Redirects share the caller's deadline.
-export function strictRequest(url, { headers, signal, ca, createConnection }) {
-  return new Promise((resolve, reject) => {
-    const req = https.get(url, {
-      headers: { ...headers, 'Accept-Encoding': 'identity' }, signal, ca, createConnection,
-      rejectUnauthorized: true, allowPartialTrustChain: false,
-    }, res => {
-      const status = res.statusCode;
-      try {
-        const hasBody = status >= 200 && status < 300 && status !== 204 && status !== 205;
-        if (!hasBody) res.destroy();
-        resolve(new Response(hasBody ? decodedBody(res) : null, { status, headers: res.headers }));
-      } catch {
-        res.destroy();
-        reject(new InvalidResponse());
-      }
-    });
-    req.on('upgrade', (res, socket) => { socket.destroy(); reject(new HTTPError(res.statusCode)); });
-    req.on('error', reject);
-  });
 }
 
 export function createMonitorFetch({
