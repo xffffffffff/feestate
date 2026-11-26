@@ -1,4 +1,4 @@
-# Admin console and runtime settings — contract (v1.8, 2026-11-26: AI citations can reach OpenAI through a compatible relay (`AI_CITATIONS_OPENAI_BASE_URL`); v1.7, 2026-11-26: AI citations (58 questions), owner-added competitor pages; v1.6, 2026-11-23: Bing keyword research fixed (`country=us`, dates, last 4 weeks, failure log); v1.5, 2026-11-20: IndexNow; v1.4, 2026-11-20: Google index status; v1.3, 2026-11-20: search data, competitor pages and page ideas; v1.2, 2026-11-19: banner end, refunds apart from revokes, new events)
+# Admin console and runtime settings — contract (v1.8, 2026-11-26: AI citations can reach OpenAI through a compatible relay (`AI_CITATIONS_OPENAI_BASE_URL`), official sources are never pages to win; v1.7, 2026-11-26: AI citations (58 questions), owner-added competitor pages; v1.6, 2026-11-23: Bing keyword research fixed (`country=us`, dates, last 4 weeks, failure log); v1.5, 2026-11-20: IndexNow; v1.4, 2026-11-20: Google index status; v1.3, 2026-11-20: search data, competitor pages and page ideas; v1.2, 2026-11-19: banner end, refunds apart from revokes, new events)
 
 The admin console is a static page at `/admin/` (same site, `noindex`) that talks to the backend
 under `/api/admin/`. This document is the contract between the page (Claude) and the backend
@@ -688,6 +688,13 @@ So that pages the engines keep citing can be watched like the fixed competitor l
 - Cited domains and pages in the latest run, ranked by the number of answers citing them, with the
   previous rank; for pages, whether they mention or link to FeeState and whether they are already
   a competitor source (with a button to add them).
+- **Page to win:** cited by 2 or more answers in the latest run, not known to mention FeeState,
+  and not an **official source** (v1.8): a government site (`.gov`, `.mil`, `.gov.<country>`, a US
+  locality name such as `ci.evanston.il.us`) or a publisher of governments' own codes
+  (`amlegal.com`, `municode.com`, `ecode360.com`, `codepublishing.com`). Official sources still
+  count in the domain ranking, marked "official"; they will not mention FeeState, so they are not
+  pages to win. A page check that failed shows why (robots.txt, not a web page, too large, could
+  not read), in the console and in the Markdown export.
 - The searches the engines ran, counted; per question, which engines cited what; an answer's text
   on demand, marked as an unchecked AI answer.
 

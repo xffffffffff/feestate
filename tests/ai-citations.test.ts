@@ -4,6 +4,7 @@ import {
   aiCitationsMarkdown,
   buildAiReport,
   compareRuns,
+  isOfficialSource,
   marks,
   ownPath,
   pageKey,
@@ -195,5 +196,52 @@ describe('AI citations: a run', () => {
     expect(md).toContain('## Questions without a page on the site');
     expect(md).toContain('| Can Illinois landlords charge pet fees or pet rent? | legalaid.example, news.example | no |');
     expect(aiCitationsMarkdown(buildAiReport({ ...data, runs: [] }, [], []), { date: 'd' })).toContain('No finished run yet.');
+  });
+});
+
+describe('AI citations: official sources', () => {
+  it('recognises government sites and official code publishers', () => {
+    for (const d of ['ilga.gov', 'my.ilga.gov', 'cookcountyil.gov', '311.chicago.gov', 'illinoisattorneygeneral.gov', 'army.mil', 'gov.uk', 'legislation.gov.uk', 'ci.evanston.il.us', 'codelibrary.amlegal.com', 'library.municode.com', 'ecode360.com'])
+      expect(isOfficialSource(d), d).toBe(true);
+    for (const d of ['illinoislegalaid.org', 'nolo.com', 'law.cornell.edu', 'zillow.com', 'lawlease.us', 'studentlegal.illinois.edu', 'notgov.com', 'amlegal.com.example', 'feestate.com'])
+      expect(isOfficialSource(d), d).toBe(false);
+  });
+
+  const STATUTE = 'https://www.ilga.gov/legislation/ilcs/fulltext?DocName=076507050K35';
+  const CODE = 'https://codelibrary.amlegal.com/codes/chicago/latest/chicago_il/0-0-0-2639124';
+  const GUIDE = 'https://guide.example/illinois-fees';
+  const one = run(9, '2026-11-26T14:00:00Z', [
+    answer({ questionId: 'late-fee', engine: 'openai', citations: [other(STATUTE), other(CODE), other(GUIDE)] }),
+    answer({ questionId: 'banned-fees', engine: 'openai', citations: [other(STATUTE), other(CODE), other(GUIDE)] }),
+  ]);
+  const official = buildAiReport(
+    {
+      ...data,
+      runs: [one],
+      pages: [
+        { url: STATUTE, checkedAt: null, mentions: null, links: null, error: 'upstream_error' },
+        { url: GUIDE, checkedAt: null, mentions: null, links: null, error: 'robots_disallowed' },
+      ],
+    },
+    [],
+    ['/il/'],
+  );
+
+  it('keeps official sources in the ranking but never as pages to win', () => {
+    expect(official.domains.find((d) => d.domain === 'ilga.gov')).toMatchObject({ answers: 2, official: true });
+    expect(official.domains.find((d) => d.domain === 'guide.example')?.official).toBe(false);
+    const byKey = new Map(official.pages.map((p) => [p.domain, p]));
+    expect(byKey.get('ilga.gov')).toMatchObject({ answers: 2, official: true, toWin: false });
+    expect(byKey.get('codelibrary.amlegal.com')).toMatchObject({ answers: 2, official: true, toWin: false });
+    expect(byKey.get('guide.example')).toMatchObject({ answers: 2, official: false, toWin: true });
+  });
+
+  it('marks official domains and says why a page check failed in the Markdown', () => {
+    const md = aiCitationsMarkdown(official, { date: '2026-11-26' });
+    expect(md).toContain('| ilga.gov (official) | 2 |');
+    expect(md).toContain('Government sites and official code publishers are left out');
+    expect(md).toContain('| https://guide.example/illinois-fees | 2 | OpenAI | failed (robots.txt blocks) | failed (robots.txt blocks) | no |');
+    expect(md).not.toContain('| https://www.ilga.gov/');
+    expect(md).not.toContain('| https://codelibrary.amlegal.com/');
   });
 });

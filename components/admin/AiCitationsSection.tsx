@@ -20,6 +20,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { AdminError, adminApi, when, type AiAnswerDetail, type AiCitations, type AiEngine, type CompetitorSource } from '@/lib/adminApi';
 import {
+  CHECK_ERROR_LABEL,
   ENGINES,
   ENGINE_LABEL,
   WIN_MIN_ANSWERS,
@@ -333,15 +334,8 @@ type OwnTableRow = Record<string, unknown> & OwnPageRow;
 type QuestionTableRow = Record<string, unknown> & QuestionRow & { key: string };
 type SearchTableRow = Record<string, unknown> & SearchCount;
 
-const CHECK_ERROR: Record<string, string> = {
-  robots_disallowed: 'robots.txt blocks',
-  not_html: 'not a web page',
-  too_large: 'too large',
-  upstream_error: 'could not read',
-};
-
 function checkBadge(value: boolean | null | undefined, error: string | null | undefined) {
-  if (error && value == null) return <Badge variant="warning" label={CHECK_ERROR[error] ?? error} />;
+  if (error && value == null) return <Badge variant="warning" label={CHECK_ERROR_LABEL[error] ?? error} />;
   if (value === true) return <Badge variant="success" label="yes" />;
   if (value === false) return <Badge variant="neutral" label="no" />;
   return <Badge variant="neutral" label="not checked" />;
@@ -366,7 +360,8 @@ function PagesTab({
       <Text type="supporting" color="secondary">
         Pages other sites publish that the engines cited in the latest run, most cited first. A page to win is cited by {WIN_MIN_ANSWERS} or more
         answers and does not mention FeeState (the server reads each cited page once a week, under its robots.txt, and keeps only whether it mentions
-        or links to FeeState). What to do about one (a correction, a guest article, a listing) is the owner’s call; “Watch” adds it to the competitor
+        or links to FeeState). Pages on government sites and official code publishers are marked “official” and are never pages to win: they will
+        not mention FeeState. What to do about one (a correction, a guest article, a listing) is the owner’s call; “Watch” adds it to the competitor
         pages read for Page ideas.
       </Text>
       <Switch label="Only pages to win" value={onlyWin} onChange={(x) => setOnlyWin(x)} />
@@ -385,9 +380,12 @@ function PagesTab({
                 width: proportional(4),
                 renderCell: (r) => (
                   <VStack gap={0} hAlign="start">
-                    <Link href={r.url} isExternalLink>
-                      {r.title || r.key}
-                    </Link>
+                    <HStack gap={2} vAlign="center" wrap="wrap">
+                      <Link href={r.url} isExternalLink>
+                        {r.title || r.key}
+                      </Link>
+                      {r.official ? <Badge variant="neutral" label="official" /> : null}
+                    </HStack>
                     <Text type="supporting" color="secondary">
                       {r.key} · questions: {r.questionIds.join(', ')}
                     </Text>
@@ -488,7 +486,8 @@ function DomainsTab({ domains, hasPrevious }: { domains: DomainRow[]; hasPreviou
     <Card padding={4}>
       <VStack gap={3}>
         <Text type="supporting" color="secondary">
-          Every domain the latest run cited, ranked by the number of answers citing it (equal counts share a rank).
+          Every domain the latest run cited, ranked by the number of answers citing it (equal counts share a rank). “official” marks government sites
+          and official code publishers.
         </Text>
         <Table<DomainTableRow>
           data={domains as DomainTableRow[]}
@@ -497,7 +496,22 @@ function DomainsTab({ domains, hasPrevious }: { domains: DomainRow[]; hasPreviou
           textOverflow="truncate"
           columns={[
             { key: 'rank', header: 'Rank', width: pixel(64), align: 'end' },
-            { key: 'domain', header: 'Domain', width: proportional(3), renderCell: (r) => (r.own ? <Badge variant="success" label={r.domain} /> : r.domain) },
+            {
+              key: 'domain',
+              header: 'Domain',
+              width: proportional(3),
+              renderCell: (r) =>
+                r.own ? (
+                  <Badge variant="success" label={r.domain} />
+                ) : r.official ? (
+                  <HStack gap={2} vAlign="center">
+                    <span>{r.domain}</span>
+                    <Badge variant="neutral" label="official" />
+                  </HStack>
+                ) : (
+                  r.domain
+                ),
+            },
             { key: 'answers', header: 'Answers', width: pixel(90), align: 'end' },
             { key: 'citations', header: 'Citations', width: pixel(90), align: 'end' },
             { key: 'engines', header: 'Engines', width: proportional(2), renderCell: (r) => engineList(r.engines) },

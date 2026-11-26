@@ -13,6 +13,28 @@ export const WIN_MIN_ANSWERS = 2;
 
 export const isOwnDomain = (domain: string) => domain === OWN_DOMAIN || domain.endsWith(`.${OWN_DOMAIN}`);
 
+/** Publishers that host governments' own codes (the statute or ordinance text, not commentary). */
+export const OFFICIAL_CODE_HOSTS = ['amlegal.com', 'municode.com', 'ecode360.com', 'codepublishing.com'];
+
+/**
+ * Government sites (`.gov`, `.mil`, `.gov.<country>`, US locality names such as `ci.evanston.il.us`)
+ * and the publishers of official codes. They are counted like any other cited domain, but none of
+ * their pages is a page to win: they will not mention FeeState.
+ */
+export function isOfficialSource(domain: string): boolean {
+  const d = domain.toLowerCase();
+  if (/\.(gov|mil)$/.test(d) || /(^|\.)gov\.[a-z]{2}$/.test(d) || /\.[a-z]{2}\.us$/.test(d)) return true;
+  return OFFICIAL_CODE_HOSTS.some((h) => d === h || d.endsWith(`.${h}`));
+}
+
+/** What the backend's cited-page check reports when it could not read a page. */
+export const CHECK_ERROR_LABEL: Record<string, string> = {
+  robots_disallowed: 'robots.txt blocks',
+  not_html: 'not a web page',
+  too_large: 'too large',
+  upstream_error: 'could not read',
+};
+
 /** A site path in the inventory's form: trailing slash, no index.html. */
 export function sitePath(path: string): string {
   const p = path.replace(/\/index\.html?$/i, '/');
@@ -161,6 +183,8 @@ export interface DomainRow {
   citations: number;
   engines: AiEngine[];
   own: boolean;
+  /** A government site or an official code publisher (see `isOfficialSource`). */
+  official: boolean;
   /** 1-based; equal counts share a rank. */
   rank: number;
   previousRank: number | null;
@@ -197,6 +221,7 @@ export function rankDomains(latest: AiRun, previous: AiRun | null): DomainRow[] 
     citations: r.citations,
     engines: ENGINES.filter((e) => r.engines.has(e)),
     own: isOwnDomain(domain),
+    official: isOfficialSource(domain),
     rank: now.ranks.get(domain)!,
     previousRank: before?.get(domain) ?? null,
   }));
@@ -216,6 +241,9 @@ export interface PageRow {
   check: AiCitedPage | null;
   /** The competitor source already watching this page, if any. */
   watched: CompetitorSource | null;
+  /** On a government site or an official code publisher; never a page to win. */
+  official: boolean;
+  /** Cited by `WIN_MIN_ANSWERS` or more answers, not known to mention FeeState, not official. */
   toWin: boolean;
 }
 
@@ -244,6 +272,7 @@ export function rankPages(latest: AiRun, previous: AiRun | null, checks: AiCited
   return [...pageCounts(latest)]
     .map(([key, r]) => {
       const check = checkByKey.get(key) ?? null;
+      const official = isOfficialSource(r.domain);
       return {
         key,
         url: r.url,
@@ -255,7 +284,8 @@ export function rankPages(latest: AiRun, previous: AiRun | null, checks: AiCited
         previousAnswers: before ? (before.get(key)?.answers.size ?? 0) : null,
         check,
         watched: watchedByKey.get(key) ?? null,
-        toWin: r.answers.size >= WIN_MIN_ANSWERS && check?.mentions !== true,
+        official,
+        toWin: !official && r.answers.size >= WIN_MIN_ANSWERS && check?.mentions !== true,
       };
     })
     .sort((x, y) => y.answers - x.answers || x.key.localeCompare(y.key));
@@ -424,7 +454,9 @@ export function buildAiReport(data: AiCitations, competitors: CompetitorSource[]
 
 const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/\s+/g, ' ').trim();
 const of = (n: number, d: number) => `${n}/${d}`;
-const yesNo = (v: boolean | null | undefined) => (v === true ? 'yes' : v === false ? 'no' : 'not checked');
+/** A cited-page check as text: yes / no, why it could not be read, or not checked yet. */
+const checked = (v: boolean | null | undefined, error: string | null | undefined) =>
+  v === true ? 'yes' : v === false ? 'no' : error ? `failed (${CHECK_ERROR_LABEL[error] ?? error})` : 'not checked';
 
 /** A plain report of the latest run, to keep or to paste into a review. */
 export function aiCitationsMarkdown(report: AiReport, meta: { date: string }): string {
@@ -456,14 +488,24 @@ export function aiCitationsMarkdown(report: AiReport, meta: { date: string }): s
 
   lines.push('## Cited domains', '', '| Rank | Domain | Answers | Citations | Engines | Previous rank |', '|---|---|---|---|---|---|');
   for (const d of report.domains.slice(0, 25))
-    lines.push(`| ${d.rank} | ${d.own ? `**${d.domain}**` : d.domain} | ${d.answers} | ${d.citations} | ${d.engines.map((e) => ENGINE_LABEL[e]).join(', ')} | ${d.previousRank ?? '—'} |`);
+    lines.push(
+      `| ${d.rank} | ${d.own ? `**${d.domain}**` : d.official ? `${d.domain} (official)` : d.domain} | ${d.answers} | ${d.citations} | ${d.engines.map((e) => ENGINE_LABEL[e]).join(', ')} | ${d.previousRank ?? '—'} |`,
+    );
 
   const win = report.pages.filter((p) => p.toWin);
-  lines.push('', `## Pages to win (cited by ${WIN_MIN_ANSWERS} or more answers, not mentioning FeeState)`, '');
+  lines.push(
+    '',
+    `## Pages to win (cited by ${WIN_MIN_ANSWERS} or more answers, not mentioning FeeState)`,
+    '',
+    'Government sites and official code publishers are left out: they will not mention FeeState.',
+    '',
+  );
   if (win.length) {
     lines.push('| Page | Answers | Engines | Mentions FeeState | Links to FeeState | Watched |', '|---|---|---|---|---|---|');
     for (const p of win)
-      lines.push(`| ${cell(p.url)} | ${p.answers} | ${p.engines.map((e) => ENGINE_LABEL[e]).join(', ')} | ${yesNo(p.check?.mentions)} | ${yesNo(p.check?.links)} | ${p.watched ? 'yes' : 'no'} |`);
+      lines.push(
+        `| ${cell(p.url)} | ${p.answers} | ${p.engines.map((e) => ENGINE_LABEL[e]).join(', ')} | ${checked(p.check?.mentions, p.check?.error)} | ${checked(p.check?.links, p.check?.error)} | ${p.watched ? 'yes' : 'no'} |`,
+      );
   } else lines.push('None.');
 
   lines.push('', '## FeeState pages cited', '');
