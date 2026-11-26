@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import { money } from '@/engine/format';
-import { EXAMPLE_RENT, cookDepositMonths, feePageExcerpt, lateCap, lateCurves, pestBranches, type FeePageFocus } from '@/content/il/fee-figures';
+import { EXAMPLE_RENT, cookDepositMonths, feePageExcerpt, lateCap, lateCurves, moveInLocal, pestBranches, type FeePageFocus } from '@/content/il/fee-figures';
 import { DocBlocks } from './DocBlocks';
 import { LoopFigure } from './LoopFigure';
 
@@ -341,6 +341,48 @@ export function ComplianceSteps() {
                   <span className="steps-tool">{s.tool}</span>
                   <span className="steps-cite">{s.cite}</span>
                 </span>
+              </li>
+            ))}
+          </ol>
+        </LoopFigure>
+      }
+    />
+  );
+}
+
+// ---------- move-in fees: the state rule and what each local layer adds (rules/il/local.json) ----------
+
+export function MoveInRules() {
+  const local = moveInLocal();
+  const cards = [
+    {
+      head: 'Statewide',
+      sub: '765 ILCS 705/35',
+      lines: [
+        'Not on the prohibited list, and no cap.',
+        'May be charged together with a security deposit.',
+        'A non-optional one goes on the first page of the lease and in the listing.',
+      ],
+    },
+    { head: 'Suburban Cook County', sub: local.cook.source, lines: local.cook.items },
+    { head: 'Chicago', sub: 'Chicago Municipal Code ch. 5-12', lines: [local.chicago] },
+  ];
+  return (
+    <Figure
+      wide
+      caption="What the state fee section and the two local ordinances FeeState checks say about a move-in fee, as the fee checker applies them. Each ordinance has its own coverage and exclusions; other municipalities may have their own rules, which FeeState does not check."
+      drawing={
+        <LoopFigure label={`Move-in fee rules. ${cards.map((c) => `${c.head} (${c.sub}): ${c.lines.join(' ')}`).join(' ')}`}>
+          <ol className="layers layers-apart">
+            {cards.map((c) => (
+              <li key={c.head}>
+                <strong>{c.head}</strong>
+                <span className="layers-sub">{c.sub}</span>
+                <ul className="layers-lines">
+                  {c.lines.map((l) => (
+                    <li key={l}>{l}</li>
+                  ))}
+                </ul>
               </li>
             ))}
           </ol>

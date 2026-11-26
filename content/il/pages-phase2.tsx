@@ -250,7 +250,8 @@ function LocalBody({ location }: { location: Extract<Location, 'chicago' | 'cook
         </>
       )}
       <p>
-        Under the state law a move-in fee is not prohibited, but a non-optional one must be disclosed
+        Under the state law a <Link href="/il/move-in-fee/">move-in fee</Link> is not prohibited, but a
+        non-optional one must be disclosed
         on the first page of the lease and in the listing. A fee for an in-person move-in or
         move-out walk-through is a different matter: see{' '}
         <Link href="/il/move-in-move-out-inspection-fee/">walk-through fees</Link>.
@@ -321,7 +322,7 @@ export const chicagoPage: ContentPage = {
   h1: 'Chicago: the RLTO on top of the state fee law',
   lede: 'Chicago landlords have to meet both the state fee section and the city’s Residential Landlord and Tenant Ordinance. The state law caps application fees and prohibits ten kinds of fees; the RLTO is where the late fee limit and the deposit rules are.',
   short: 'Chicago RLTO',
-  updated: '2026-11-24',
+  updated: '2026-11-26',
   aboutLaws: [
     {
       name: 'Chicago Residential Landlord and Tenant Ordinance',
@@ -343,7 +344,7 @@ export const cookPage: ContentPage = {
   h1: 'Suburban Cook County: the RTLO on top of the state fee law',
   lede: 'Outside Chicago, most Cook County rentals are covered by the county’s Residential Tenant and Landlord Ordinance as well as the state fee section. The RTLO caps late fees and deposits and sets conditions on move-in fees.',
   short: 'Cook County RTLO',
-  updated: '2026-11-24',
+  updated: '2026-11-26',
   aboutLaws: [
     {
       name: 'Cook County Residential Tenant and Landlord Ordinance',
@@ -481,7 +482,7 @@ export const tenantsPage: ContentPage = {
   h1: 'For tenants: fees you may not owe under the 2027 Illinois law',
   lede: 'This site is written for landlords, but the law it explains gives tenants specific protections. Here is what it says, in plain terms, and what it does not cover.',
   short: 'For tenants',
-  updated: '2026-11-24',
+  updated: '2026-11-26',
   Body: () => (
     <>
       <h2 id="applies">First: does it apply to your lease?</h2>
@@ -539,7 +540,9 @@ export const tenantsPage: ContentPage = {
 
       <h2 id="not-covered">What this law does not do</h2>
       <p>
-        It does not cap late fees, security deposits or move-in fees, and it does not ban them.
+        It does not cap <Link href="/il/late-fee/">late fees</Link>,{' '}
+        <Link href="/il/security-deposit/">security deposits</Link> or{' '}
+        <Link href="/il/move-in-fee/">move-in fees</Link>, and it does not ban them.
         Other laws may: local ordinances such as <Link href="/il/chicago-rlto/">Chicago</Link>’s and{' '}
         <Link href="/il/cook-county-rtlo/">suburban Cook County</Link>’s, and, for a deposit in a
         mobile home park it covers, the Mobile Home Landlord and Tenant Rights Act (one month’s

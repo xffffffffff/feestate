@@ -4192,3 +4192,36 @@ table.data th {
     transform: translateX(-50%);
   }
 }
+
+/* Move-in fee rules (components/FeeFigures.tsx MoveInRules): places side by side, not added up,
+   so no "+" between them; each card lists its points. */
+.prose .layers.layers-apart,
+.layers.layers-apart {
+  gap: 14px;
+}
+.layers.layers-apart > li + li::before {
+  content: none;
+}
+.prose .layers .layers-lines,
+.layers .layers-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding-left: 1.1em;
+  list-style: disc;
+}
+.layers .layers-lines li {
+  display: list-item;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-size: 0.84rem;
+}
+.layers .layers-lines li::before {
+  content: none;
+}
+.loop .layers .layers-lines li {
+  animation: none;
+}

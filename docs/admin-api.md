@@ -1,4 +1,4 @@
-# Admin console and runtime settings — contract (v1.8, 2026-11-26: AI citations can reach OpenAI through a compatible relay (`AI_CITATIONS_OPENAI_BASE_URL`), official sources are never pages to win; v1.7, 2026-11-26: AI citations (58 questions), owner-added competitor pages; v1.6, 2026-11-23: Bing keyword research fixed (`country=us`, dates, last 4 weeks, failure log); v1.5, 2026-11-20: IndexNow; v1.4, 2026-11-20: Google index status; v1.3, 2026-11-20: search data, competitor pages and page ideas; v1.2, 2026-11-19: banner end, refunds apart from revokes, new events)
+# Admin console and runtime settings — contract (v1.8, 2026-11-26: AI citations can reach OpenAI through a compatible relay (`AI_CITATIONS_OPENAI_BASE_URL`), official sources are never pages to win, three questions target new pages (`pet-fee`, `move-in-fee`, `utility-fee`); v1.7, 2026-11-26: AI citations (58 questions), owner-added competitor pages; v1.6, 2026-11-23: Bing keyword research fixed (`country=us`, dates, last 4 weeks, failure log); v1.5, 2026-11-20: IndexNow; v1.4, 2026-11-20: Google index status; v1.3, 2026-11-20: search data, competitor pages and page ideas; v1.2, 2026-11-19: banner end, refunds apart from revokes, new events)
 
 The admin console is a static page at `/admin/` (same site, `noindex`) that talks to the backend
 under `/api/admin/`. This document is the contract between the page (Claude) and the backend
@@ -494,7 +494,7 @@ comparisons only ever compare the same text (the console also compares the store
 | `inspection-fee` | Can a landlord charge a move-in or move-out inspection fee in Illinois? | `/il/move-in-move-out-inspection-fee/` |
 | `maintenance-fee` | Can Illinois landlords charge a fee for maintenance visits? | `/il/maintenance-trip-fee/` |
 | `eviction-notice-fee` | Can a landlord charge a fee for an eviction notice in Illinois? | `/il/eviction-notice-fee/` |
-| `pet-fee` | Can Illinois landlords charge pet fees or pet rent? | `null` |
+| `pet-fee` | Can Illinois landlords charge pet fees or pet rent? | `/il/pet-fee/` |
 | `tenants` | As a tenant in Illinois, what fees can my landlord no longer charge? | `/il/tenants/` |
 | `checklist` | Is there a checklist for Illinois landlords reviewing lease fees for 2027? | `/il/compliance-checklist/` |
 | `checker` | Is there a tool to check my Illinois rental fees against the new law? | `/il/` |
@@ -507,7 +507,7 @@ comparisons only ever compare the same text (the console also compares the store
 | `non-optional-fee` | What counts as a non-optional fee in an Illinois lease? | `/il/first-page-disclosure/` |
 | `disclosure-template` | Is there a template for the Illinois lease fee disclosure? | `/il/landlord-pack/` |
 | `tenant-remedies` | What can an Illinois tenant do if a landlord charges a prohibited fee? | `/il/tenants/` |
-| `move-in-fee` | Are move-in fees allowed in Illinois? | `/il/faq/` |
+| `move-in-fee` | Are move-in fees allowed in Illinois? | `/il/move-in-fee/` |
 | `screening-fee` | Can an Illinois landlord charge a separate fee for a credit or background check? | `/il/application-add-on-fee/` |
 | `reusable-screening` | Do Illinois landlords have to accept a reusable tenant screening report? | `/il/faq/` |
 | `pest-control-fee` | Can Illinois landlords charge tenants for pest control? | `/il/pest-control-fee/` |
@@ -518,7 +518,7 @@ comparisons only ever compare the same text (the console also compares the store
 | `chicago-late-fee` | How much can a Chicago landlord charge for a late fee? | `/il/chicago-rlto/` |
 | `cook-deposit` | Is there a security deposit limit in Cook County, Illinois? | `/il/cook-county-rtlo/` |
 | `parking-fee` | Can Illinois landlords charge a separate parking fee? | `null` |
-| `utility-fee` | Can Illinois landlords charge tenants for trash, water or other utilities on top of rent? | `null` |
+| `utility-fee` | Can Illinois landlords charge tenants for trash, water or other utilities on top of rent? | `/il/utility-fee/` |
 | `payment-fee` | Can an Illinois landlord charge a fee for paying rent online or by credit card? | `null` |
 | `lease-break-fee` | Can an Illinois landlord charge an early lease termination fee? | `null` |
 | `zillow-listings` | Do Zillow listings for Illinois rentals have to show all fees? | `/il/listing-disclosure/` |

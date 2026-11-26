@@ -18,8 +18,11 @@ export const ilMenu: SiteMenu = {
       items: [
         { slug: 'late-fee', label: 'Late fees' },
         { slug: 'security-deposit', label: 'Security deposits' },
+        { slug: 'move-in-fee', label: 'Move-in fees' },
         { slug: 'admin-fee', label: 'Administrative fees' },
         { slug: 'amenity-fee', label: 'Amenity fees' },
+        { slug: 'utility-fee', label: 'Utility charges' },
+        { slug: 'pet-fee', label: 'Pet fees' },
       ],
     },
     {

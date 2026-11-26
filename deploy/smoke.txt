@@ -19,6 +19,9 @@
 /il/security-deposit/ 200
 /il/admin-fee/ 200
 /il/amenity-fee/ 200
+/il/move-in-fee/ 200
+/il/utility-fee/ 200
+/il/pet-fee/ 200
 /il/compliance-checklist/ 200
 /il/tenants/ 200
 /il/landlord-pack/ 200

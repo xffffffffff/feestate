@@ -13,7 +13,7 @@ export const firstPagePage: ContentPage = {
   h1: 'Fees on the first page of the lease',
   lede: 'For Illinois residential leases entered into after January 1, 2027, every non-optional fee has to be stated on the first page of the lease. A fee left off that page is one the tenant does not have to pay.',
   short: 'First-page fee disclosure',
-  updated: '2026-11-23',
+  updated: '2026-11-26',
   printToolOnly: true,
   Tool: () => <FirstPageGenerator slug="il" policy={IL_FIRST_PAGE_POLICY} />,
   Body: () => (
@@ -32,8 +32,9 @@ export const firstPagePage: ContentPage = {
           take or leave is optional.
         </li>
         <li>
-          <strong>One-time and recurring</strong> fees are both covered: a move-in fee, a monthly pet
-          fee.
+          <strong>One-time and recurring</strong> fees are both covered: a{' '}
+          <Link href="/il/move-in-fee/">move-in fee</Link>, a monthly{' '}
+          <Link href="/il/pet-fee/">pet fee</Link>.
         </li>
         <li>
           <strong>Fees charged only when something happens</strong>, such as a late fee the lease
@@ -162,7 +163,7 @@ export const listingPage: ContentPage = {
   h1: 'Fee disclosure in Illinois rental listings',
   lede: 'For Illinois residential leases entered into after January 1, 2027, non-optional fees have to be disclosed clearly and conspicuously in the listing or on a web page it links to, when the unit is listed. The lease disclosure or the listing has to say whether rent includes utilities. Paste your ad below to see what is missing.',
   short: 'Listing disclosure check',
-  updated: '2026-11-21',
+  updated: '2026-11-26',
   Tool: () => <ListingChecker slug="il" />,
   Body: () => (
     <>
@@ -182,8 +183,9 @@ export const listingPage: ContentPage = {
           listed, not later in the process.
         </li>
         <li>
-          <strong>Utilities.</strong> The lease disclosure or the listing must say whether utilities
-          are included in the rent. <Cite>§35(b)(2)</Cite>
+          <strong>Utilities.</strong> The lease disclosure or the listing must say{' '}
+          <Link href="/il/utility-fee/">whether utilities are included in the rent</Link>.{' '}
+          <Cite>§35(b)(2)</Cite>
         </li>
         <li>
           <strong>Application fees.</strong> (b)(1) makes no exception for them. If your

@@ -61,10 +61,10 @@ const search: Search = {
     configured: true,
     dataThrough: '2026-11-17',
     rows: [
-      { query: 'can illinois landlords charge pet fees', page: 'https://feestate.com/il/banned-fees/', clicks: 2, impressions: 120, ctr: 0.017, position: 9 },
+      { query: 'can illinois landlords charge parking fees', page: 'https://feestate.com/il/banned-fees/', clicks: 2, impressions: 120, ctr: 0.017, position: 9 },
       { query: 'illinois application fee cap', page: '/il/application-fee/', clicks: 1, impressions: 300, ctr: 0.003, position: 8 },
       { query: 'how long does a landlord have to give an application fee receipt', page: '/il/application-fee/', clicks: 0, impressions: 15, ctr: 0, position: 12 },
-      { query: 'does illinois cap move in fees', page: '/il/faq/', clicks: 0, impressions: 40, ctr: 0, position: 14 },
+      { query: 'can a landlord charge for lost keys in illinois', page: '/il/faq/', clicks: 0, impressions: 40, ctr: 0, position: 14 },
       { query: 'feestate', page: '/', clicks: 5, impressions: 6, ctr: 0.8, position: 1 },
       { query: 'weather chicago', page: '/il/chicago-rlto/', clicks: 0, impressions: 3, ctr: 0, position: 60 },
     ],
@@ -76,7 +76,7 @@ const search: Search = {
     rows: [
       { query: 'evanston landlord fees', clicks: 0, impressions: 20, position: 30 },
       { query: 'california junk fee law', clicks: 0, impressions: 50, position: null },
-      { query: 'illinois pet fee', clicks: 0, impressions: 2, position: 40 },
+      { query: 'illinois parking fee', clicks: 0, impressions: 2, position: 40 },
     ],
   },
 };
@@ -92,7 +92,7 @@ const competitors: CompetitorSource[] = [
     headings: [
       { level: 1, text: 'Illinois fee law' },
       { level: 2, text: 'Key takeaways' },
-      { level: 2, text: 'Are pet fees allowed?' },
+      { level: 2, text: 'Are parking fees allowed?' },
     ],
     questions: ['Who enforces the law?'],
   },
@@ -107,7 +107,7 @@ const landingPages: LandingPageRow[] = [
 const result = buildIdeas({
   inventory,
   search,
-  keywords: [{ keyword: 'illinois pet fee', impressions: 400, weeks: 12, related: [{ keyword: 'pet rent illinois', impressions: 90 }], fetchedAt: null, pending: false, error: null }],
+  keywords: [{ keyword: 'illinois parking fee', impressions: 400, weeks: 12, related: [{ keyword: 'parking fees illinois', impressions: 90 }], fetchedAt: null, pending: false, error: null }],
   competitors,
   landingPages,
   decisions: [{ key: 'local:evanston', status: 'later', note: 'after Jan 1', updatedAt: '2026-11-20T00:00:00Z' }],
@@ -116,25 +116,27 @@ const byKey = (key: string) => result.ideas.find((i) => i.key === key) as Idea;
 
 describe('page ideas', () => {
   it('suggests a fee page from Google, Bing, keyword research and competitors, with the name-only warning', () => {
-    const pet = byKey('fee:pet-fee');
-    expect(pet.kind).toBe('new-page');
-    expect(pet.flags).toContain('name-only');
-    expect(pet.page).toBe('/il/banned-fees/');
-    expect(pet.totals.google).toBe(120);
-    expect(pet.totals.bing).toBe(2);
-    expect(pet.totals.keyword).toBe(490);
-    expect(pet.totals.competitors).toBe(1);
-    expect(new Set(pet.evidence.map((e) => e.source))).toEqual(new Set(['google', 'bing', 'bing-keyword', 'competitor']));
-    expect(pet.title).not.toMatch(/\b(legal|illegal|banned|allowed)\b/i);
-    expect(pet.watch).toBe(false);
+    // Parking fees have no page of their own (pet fees got one on 2026-11-26).
+    const parking = byKey('fee:parking-fee');
+    expect(parking.kind).toBe('new-page');
+    expect(parking.flags).toContain('name-only');
+    expect(parking.page).toBe('/il/banned-fees/');
+    expect(parking.totals.google).toBe(120);
+    expect(parking.totals.bing).toBe(2);
+    expect(parking.totals.keyword).toBe(490);
+    expect(parking.totals.competitors).toBe(1);
+    expect(new Set(parking.evidence.map((e) => e.source))).toEqual(new Set(['google', 'bing', 'bing-keyword', 'competitor']));
+    expect(parking.title).not.toMatch(/\b(legal|illegal|banned|allowed)\b/i);
+    expect(parking.watch).toBe(false);
   });
 
   it('marks a subject the FAQ already touches as partly covered', () => {
-    // Move-in fees have no page of their own; the FAQ answers questions about them.
-    const moveIn = byKey('fee:move-in-fee');
-    expect(moveIn.flags).toContain('partly-covered');
-    expect(moveIn.coveredBy).toContain('/il/faq/');
-    expect(moveIn.parts.opportunity).toBe(0.7);
+    // Key and lockout fees have no page of their own; the Landlord Pack page mentions them.
+    // (Move-in fees, the earlier example, got a page on 2026-11-26.)
+    const keys = byKey('fee:key-fee');
+    expect(keys.flags).toContain('partly-covered');
+    expect(keys.coveredBy).toContain('/il/landlord-pack/');
+    expect(keys.parts.opportunity).toBe(0.7);
   });
 
   it('sends local searches without a page to research first, and keeps the decision', () => {
@@ -178,10 +180,10 @@ describe('page ideas', () => {
   it('writes a Markdown report with the evidence, flags and decisions', () => {
     const md = ideasMarkdown(result.ideas, { date: '2026-11-20', range: '28 days', sources: [{ label: 'Google', state: 'connected' }] });
     expect(md).toContain('## New page');
-    expect(md).toContain('`fee:pet-fee`');
+    expect(md).toContain('`fee:parking-fee`');
     expect(md).toContain('A fee’s name does not decide the result');
     expect(md).toContain('**later**: after Jan 1');
-    expect(md).toContain('“can illinois landlords charge pet fees” — Google, 120 impressions, 2 clicks, position 9, on /il/banned-fees/');
+    expect(md).toContain('“can illinois landlords charge parking fees” — Google, 120 impressions, 2 clicks, position 9, on /il/banned-fees/');
   });
 });
 
@@ -209,7 +211,7 @@ describe('v1.4: rising searches, index status, competitor page chrome', () => {
       ...base,
       previous: [
         { query: 'illinois application fee cap', clicks: 1, impressions: 100, position: 9 },
-        { query: 'can illinois landlords charge pet fees', clicks: 0, impressions: 30, position: 15 },
+        { query: 'can illinois landlords charge parking fees', clicks: 0, impressions: 30, position: 15 },
       ],
     },
   };
@@ -242,15 +244,15 @@ describe('v1.4: rising searches, index status, competitor page chrome', () => {
     // Sorted by the gain: 300 vs 100, 120 vs 30, then the two new ones.
     expect(r.rising.map((q) => q.query)).toEqual([
       'illinois application fee cap',
-      'can illinois landlords charge pet fees',
-      'does illinois cap move in fees',
+      'can illinois landlords charge parking fees',
+      'can a landlord charge for lost keys in illinois',
       'how long does a landlord have to give an application fee receipt',
     ]);
     expect(r.rising[1]).toMatchObject({ now: 120, before: 30, page: '/il/banned-fees/' });
-    const pet = key('fee:pet-fee')!;
-    expect(pet.parts.trend).toBe(2); // 120 now vs 30 before: growth capped at +1
-    expect(pet.evidence.find((e) => e.source === 'google')?.previous).toBe(30);
-    expect(key('fee:move-in-fee')!.parts.trend).toBe(2); // new query
+    const parking = key('fee:parking-fee')!;
+    expect(parking.parts.trend).toBe(2); // 120 now vs 30 before: growth capped at +1
+    expect(parking.evidence.find((e) => e.source === 'google')?.previous).toBe(30);
+    expect(key('fee:key-fee')!.parts.trend).toBe(2); // new query
   });
 
   it('has no trend while Google has no earlier period', () => {
@@ -278,7 +280,7 @@ describe('v1.4: rising searches, index status, competitor page chrome', () => {
   it('puts rising searches and the trend factor in the Markdown report', () => {
     const md = ideasMarkdown(r.ideas, { date: '2026-12-20', range: '28 days', sources: [], rising: r.rising, trendAvailable: r.trendAvailable });
     expect(md).toContain('## Rising searches (4)');
-    expect(md).toContain('“can illinois landlords charge pet fees” — 120 impressions, 30 the period before');
+    expect(md).toContain('“can illinois landlords charge parking fees” — 120 impressions, 30 the period before');
     expect(md).toMatch(/Score \d+ = [\d.]+ × [\d.]+ × [\d.]+ × 2 × 1/);
     const none = ideasMarkdown([], { date: 'x', range: 'y', sources: [], rising: [], trendAvailable: false });
     expect(none).toContain('No earlier period to compare yet');
@@ -294,7 +296,7 @@ describe('Google searches tab', () => {
     expect(row('feestate').route).toEqual({ kind: 'brand' });
     expect(row('weather chicago').route).toEqual({ kind: 'unrelated' });
     expect(row('illinois application fee cap').route).toEqual({ kind: 'has-page', page: '/il/application-fee/' });
-    expect(row('does illinois cap move in fees').route).toEqual({ kind: 'idea', key: 'fee:move-in-fee' });
+    expect(row('can a landlord charge for lost keys in illinois').route).toEqual({ kind: 'idea', key: 'fee:key-fee' });
     // The same decision as the idea tabs: the idea the route names exists.
     for (const r of result.searches)
       if (r.route.kind === 'idea') expect(result.ideas.some((i) => i.key === (r.route as { key: string }).key), r.query).toBe(true);
@@ -304,8 +306,8 @@ describe('Google searches tab', () => {
     expect(row('feestate').verdict).toBe('skip');
     expect(row('weather chicago').verdict).toBe('skip');
     // No page of its own yet.
-    expect(row('does illinois cap move in fees').verdict).toBe('needs-page');
-    expect(row('can illinois landlords charge pet fees').verdict).toBe('needs-page');
+    expect(row('can a landlord charge for lost keys in illinois').verdict).toBe('needs-page');
+    expect(row('can illinois landlords charge parking fees').verdict).toBe('needs-page');
     // 300 impressions at position 8, 0.3% clicked where about 3% is usual.
     expect(row('illinois application fee cap').verdict).toBe('snippet');
     expect(row('illinois application fee cap').note).toContain('0.3%');

@@ -42,7 +42,7 @@ export const complianceStepsPage: ContentPage = {
   h1: 'Illinois HB 3564 compliance for landlords: what to do, step by step',
   lede: `HB 3564 added Section 35 to the Illinois Landlord and Tenant Act. It limits some rental fees and says where every non-optional fee has to be disclosed. ${SCOPE} Here is the work in the order it comes up, with the free tool for each step.`,
   short: 'HB 3564 steps for landlords',
-  updated: UPDATED,
+  updated: '2026-11-26',
   published: UPDATED,
   faqs: FAQS,
   Body: () => (
@@ -103,7 +103,8 @@ export const complianceStepsPage: ContentPage = {
       <p>
         Non-optional fees must be disclosed clearly and conspicuously in the listing for the unit, or on
         a web page the listing links to, when the unit is listed. <Cite>§35(b)(1)</Cite> The lease
-        disclosure or the listing must also state whether utilities are included in the rent.{' '}
+        disclosure or the listing must also state{' '}
+        <Link href="/il/utility-fee/">whether utilities are included in the rent</Link>.{' '}
         <Cite>§35(b)(2)</Cite> Paste the ad text into the{' '}
         <Link href="/il/listing-disclosure/">listing check</Link> to see which fee and utility wording it
         finds; check a linked page and the published layout yourself.

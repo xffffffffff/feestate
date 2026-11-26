@@ -11,18 +11,21 @@ import { IL_FIRST_PAGE_POLICY } from '@/rules/il/firstPagePolicy';
  * the template does. The late fee curves are read from the local rules, like the checker.
  */
 
-export type FeePageFocus = 'per-use' | 'deposit' | 'optional';
+export type FeePageFocus = 'per-use' | 'deposit' | 'optional' | 'one-time' | 'recurring' | 'utilities';
 
-/** Section headings, as the document writes them (prefix match). */
-const FOCUS: Record<FeePageFocus, string> = {
-  'per-use': 'Non-optional fees charged only',
-  deposit: 'Refundable security deposit',
-  optional: 'Optional fees',
-};
-const SHOWN: Record<FeePageFocus, string[]> = {
-  'per-use': ['Recurring', 'Non-optional fees charged only'],
-  deposit: ['One-time', 'Refundable security deposit'],
-  optional: ['One-time', 'Recurring', 'Optional fees'],
+/** The utilities line (a callout in the document, not a section). */
+const UTILITIES = 'Utilities';
+/**
+ * What each figure shows, in order: section headings as the document writes them (prefix match), or
+ * the utilities line. `focus` is the part the figure points at.
+ */
+const SHOWN: Record<FeePageFocus, { parts: string[]; focus: string }> = {
+  'per-use': { parts: ['Recurring', 'Non-optional fees charged only'], focus: 'Non-optional fees charged only' },
+  deposit: { parts: ['One-time', 'Refundable security deposit'], focus: 'Refundable security deposit' },
+  optional: { parts: ['One-time', 'Recurring', 'Optional fees'], focus: 'Optional fees' },
+  'one-time': { parts: ['One-time', 'Refundable security deposit'], focus: 'One-time' },
+  recurring: { parts: ['One-time', 'Recurring'], focus: 'Recurring' },
+  utilities: { parts: ['Recurring', UTILITIES], focus: UTILITIES },
 };
 
 export interface FeePageExcerpt {
@@ -54,15 +57,20 @@ export function feePageExcerpt(focus: FeePageFocus): FeePageExcerpt {
   }
   const keep = (list: Block[]) => list.filter((b) => b.t === 'title' || b.t === 'summary' || b.t === 'h' || b.t === 'table' || b.t === 'p');
   const head = keep(sections[0]!).filter((b) => b.t === 'title' || b.t === 'summary');
-  const picked = SHOWN[focus].map((prefix) => {
+  const { parts, focus: pointed } = SHOWN[focus];
+  const picked = parts.map((prefix) => {
+    if (prefix === UTILITIES) {
+      const line = doc.blocks.find((b) => b.t === 'callout' && b.label === UTILITIES);
+      if (!line) throw new Error('fee page excerpt: no utilities line');
+      return [line];
+    }
     const s = sections.find((x) => x[0]?.t === 'h' && x[0].text.startsWith(prefix));
     if (!s) throw new Error(`fee page excerpt: no section starting "${prefix}"`);
     return keep(s);
   });
-  const segments = [head, ...picked];
-  const index = segments.findIndex((s) => s[0]?.t === 'h' && s[0].text.startsWith(FOCUS[focus]));
-  if (index < 0) throw new Error(`fee page excerpt: no focus section for ${focus}`);
-  return { segments, focus: index };
+  const index = parts.indexOf(pointed);
+  if (index < 0) throw new Error(`fee page excerpt: no focus part for ${focus}`);
+  return { segments: [head, ...picked], focus: index + 1 };
 }
 
 /** The example's monthly rent, for figures that need one. */
@@ -93,6 +101,18 @@ export function lateCurves(): LateCurve[] {
 
 export function lateCap(c: LateCurve, rent: number): number {
   return Math.round((c.base + c.rate * Math.max(0, rent - c.threshold)) * 100) / 100;
+}
+
+/**
+ * What each local layer says about a move-in fee, as the checker and the local pages show it
+ * (rules/il/local.json): suburban Cook County's steps, Chicago's note.
+ */
+export function moveInLocal(): { cook: { source: string; items: string[] }; chicago: string } {
+  const cook = (rs.local?.layers.cook as LocalLayer).limits.move_in!;
+  const chicago = (rs.local?.layers.chicago as LocalLayer).limits.move_in!;
+  if (cook.kind !== 'actions') throw new Error('move-in figure: Cook County has no move-in steps');
+  if (chicago.kind !== 'note' || !chicago.note) throw new Error('move-in figure: Chicago has no move-in note');
+  return { cook: { source: cook.source ?? '', items: [...(cook.actions ?? []), ...(cook.confirm ?? [])] }, chicago: chicago.note };
 }
 
 /** Suburban Cook County's deposit cap, in months of rent. */

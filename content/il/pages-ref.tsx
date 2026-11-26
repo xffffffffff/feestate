@@ -44,7 +44,8 @@ export const IL_FAQS: Faq[] = [
     short: 'No. Section 35 does not ban or cap move-in fees.',
     a: (
       <>
-        They are not on its prohibited list. A ban or cap appeared in earlier drafts and was removed. A non-optional move-in fee must be disclosed
+        They are not on its prohibited list. A ban or cap appeared in earlier drafts and was removed. A non-optional{' '}
+        <Link href="/il/move-in-fee/">move-in fee</Link> must be disclosed
         under <Cite>§35(b)</Cite>. {SCOPE}
       </>
     ),
@@ -262,7 +263,7 @@ export const faqPage: ContentPage = {
   h1: 'Illinois 2027 rental fee law: questions landlords ask',
   lede: 'Much of what is written about this law describes early drafts. These answers follow the enacted text. Each one says where an earlier draft differed.',
   short: 'FAQ and myths',
-  updated: '2026-11-24',
+  updated: '2026-11-26',
   // The answers as the page shows them: the bold first sentence, then the rest.
   faqs: IL_FAQS.map((f) => ({ q: f.q, a: inlineText(<><strong>{f.short}</strong> {f.a}</>) })),
   Body: () => (

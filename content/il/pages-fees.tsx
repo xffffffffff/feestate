@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { money } from '@/engine/format';
 import type { LocalLayer, Location } from '@/engine/types';
 import { ilRuleset } from '@/rules/il';
-import { AdminSplitDemo, AmenityDecision, DepositLimits, FeePageDemo, LateFeeChart } from '@/components/FeeFigures';
+import { AdminSplitDemo, AmenityDecision, DepositLimits, FeePageDemo, LateFeeChart, MoveInRules } from '@/components/FeeFigures';
 import { CheckerCta } from '@/components/CheckerCta';
 import { checkerHref } from '@/lib/checkerPrefill';
 import type { ContentPage } from '../types';
@@ -356,6 +356,12 @@ function DepositBody() {
           which §35 does prohibit.
         </li>
         <li>
+          <Link href="/il/move-in-fee/">Move-in fees</Link>, which can be charged together with a deposit.
+        </li>
+        <li>
+          <Link href="/il/pet-fee/">Pet fees</Link>, including pet deposits.
+        </li>
+        <li>
           <Link href="/il/faq/">FAQ</Link>: move-in fees, deposits and the limits that were proposed but
           not enacted.
         </li>
@@ -373,7 +379,7 @@ export const securityDepositPage: ContentPage = {
   h1: 'Security deposits under the 2027 Illinois rental fee law',
   lede: `Section 35 sets no cap on security deposits and does not prohibit charging a deposit together with a move-in fee; both limits were proposed in versions of the bill and are not in the enacted text. It does not expressly say whether a refundable deposit is a fee, and other laws still regulate deposits. ${LEDE_SCOPE}`,
   short: 'Security deposits',
-  updated: UPDATED,
+  updated: '2026-11-26',
   published: UPDATED,
   faqs: DEPOSIT_FAQS,
   aboutLaws: [
@@ -662,8 +668,9 @@ function AmenityBody() {
 
       <h2 id="utilities">Utilities are a separate question</h2>
       <p>
-        Separately from any fee, the lease disclosure or the listing must state whether utilities are
-        included in the rent. <Cite>§35(b)(2)</Cite>
+        Separately from any fee, the lease disclosure or the listing must state{' '}
+        <Link href="/il/utility-fee/">whether utilities are included in the rent</Link>.{' '}
+        <Cite>§35(b)(2)</Cite>
       </p>
 
       <h2 id="do">What to do</h2>
@@ -686,6 +693,10 @@ function AmenityBody() {
           <Link href="/il/admin-fee/">Administrative fees</Link>, checked part by part the same way.
         </li>
         <li>
+          <Link href="/il/pet-fee/">Pet fees</Link> and <Link href="/il/utility-fee/">utility charges</Link>,
+          two common kinds.
+        </li>
+        <li>
           <Link href="/il/listing-disclosure/">Listings</Link>: what the ad has to show.
         </li>
         <li>
@@ -705,10 +716,450 @@ export const amenityFeePage: ContentPage = {
   h1: 'Amenity fees under the 2027 Illinois rental fee law',
   lede: `Amenity fees, for a gym, a pool, parking or storage, are not among the fees §35 prohibits. What the section asks depends on whether the tenant can decline the fee, and on what it actually pays for. ${LEDE_SCOPE}`,
   short: 'Amenity fees',
-  updated: UPDATED,
+  updated: '2026-11-26',
   published: UPDATED,
   faqs: AMENITY_FAQS,
   Body: AmenityBody,
 };
 
-export const feeGuidePages: ContentPage[] = [lateFeePage, securityDepositPage, adminFeePage, amenityFeePage];
+// ---------- pages added on 2026-11-26, after that day's whole-site review ----------
+// Move-in fees, utility charges and pet fees. Written from the same rules data (il-not-prohibited-
+// disclose, il-705-35-b-*, il-705-35-c-9, il-705-35-c-11, il-705-35-e-substance, purposes.json,
+// local.json move_in and deposit) and the wording the FAQ, the guides above and the Cook County page
+// already use. The attorney's review of November 26, 2026 did not cover them: changelog.ts
+// PUBLISHED_AFTER_REVIEW keeps the review line off their tops.
+
+const ADDED = '2026-11-26';
+
+const MOVE_IN_FAQS = [
+  {
+    q: 'Are move-in fees banned in Illinois in 2027?',
+    a: 'No. Section 35 of 765 ILCS 705/35 does not list move-in fees among the fees it prohibits in §35(c)(2)–(11), and it sets no cap on them; a ban or cap appeared in earlier drafts and was removed. Section 35 applies to Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units. A non-optional move-in fee must be stated on the first page of the lease and in the listing.',
+  },
+  {
+    q: 'Can I charge a move-in fee and a security deposit?',
+    a: 'Section 35 of 765 ILCS 705/35 does not prohibit charging both; several Senate amendments to the bill proposed that bar, and the enacted text contains none. Section 35 applies to Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units. In suburban Cook County, a move-in fee needs an itemized list of its estimated costs and cannot be a security deposit under another name.',
+  },
+  {
+    q: 'Is a move-in fee the same as a move-in inspection fee?',
+    a: 'No. Section 35(c)(11) of 765 ILCS 705/35 prohibits a fee or fine for an in-person move-in or move-out walk-through, and §35(e) bars renaming a fee to avoid the section, so a “move-in fee” that pays for that walk-through is prohibited. Section 35 applies to Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units. A move-in fee for other costs is not on the prohibited list.',
+  },
+];
+
+function MoveInBody() {
+  const cook = layer('cook').limits.move_in!;
+  const chicago = layer('chicago').limits.move_in!;
+  return (
+    <>
+      <h2 id="rule">What §35 says about move-in fees</h2>
+      <p>
+        A move-in fee is not one of the ten fees §35(c)(2)–(11) prohibits, and the section sets no cap on
+        its amount. It does not prohibit charging a move-in fee together with a security deposit. A ban or
+        cap on move-in fees appeared in earlier drafts, and several Senate amendments proposed barring a
+        deposit and a move-in fee together; none of these is in the enacted text. <Cite>§35(c)</Cite>
+      </p>
+      <p>
+        What the section does require is disclosure. Every non-optional fee, one-time or recurring, must
+        be explicitly stated on the first page of the lease, and a tenant is not liable for a fee that is
+        not stated there. <Cite>§35(b)</Cite> Non-optional fees must also be disclosed clearly and
+        conspicuously in the listing for the unit, or on a web page the listing links to, when the unit is
+        listed. <Cite>§35(b)(1)</Cite>
+      </p>
+      <p>
+        Section 35 does not define “non-optional”. A move-in fee every new tenant must pay is one the
+        tenant cannot decline while still renting the unit on the same terms, so FeeState treats it as
+        non-optional.
+      </p>
+
+      <CheckerCta state="il" slug="move-in-fee" />
+
+      <h2 id="pays-for">What it pays for still matters</h2>
+      <p>
+        A landlord may not rename a fee to avoid the section; what the fee actually covers decides, not
+        what it is called. <Cite>§35(e)</Cite> So a charge called a move-in fee is a prohibited fee under
+        another name if it pays for an item on the prohibited list, such as:
+      </p>
+      <ul>
+        <li>
+          An in-person move-in or move-out walk-through. <Cite>§35(c)(11)</Cite> See{' '}
+          <Link href="/il/move-in-move-out-inspection-fee/">walk-through fees</Link>.
+        </li>
+        <li>
+          Routine maintenance and upkeep of the unit. <Cite>§35(c)(9)</Cite> See{' '}
+          <Link href="/il/routine-maintenance-fee/">routine maintenance fees</Link>.
+        </li>
+      </ul>
+      <p>
+        Section 35 does not say how to split a fee that covers several things. Our reading, as for
+        administrative and amenity fees: the part that pays for a prohibited item is prohibited, whatever
+        the rest pays for. In the <Link href={checkerHref('il', 'move-in-fee')}>fee checker</Link>, enter
+        that part as a fee of its own, under what it pays for.
+      </p>
+
+      <h2 id="first-page">How FeeState lists it on the fee page</h2>
+      <p>
+        The <Link href="/il/first-page-disclosure/">first-page generator</Link> lists a non-optional
+        move-in fee with the other one-time fees, with its amount, and counts it in their total. A
+        refundable security deposit goes on its own line, outside the fee totals. Section 35 does not
+        prescribe this layout; it is FeeState’s. Where the fee page goes in the lease is explained in{' '}
+        <Link href="/il/first-page-disclosure/#conflict">the fee page and the Safer Homes summary</Link>.
+      </p>
+      <FeePageDemo
+        focus="one-time"
+        tag="With the one-time fees"
+        label="Fictional example of a fee page from FeeState’s first-page generator. A summary shows one-time fees of $425, recurring fees of $55 a month, one fee charged only when it applies, and a $1,450 refundable deposit. The one-time fees table lists a $350 move-in fee and a $75 key and fob fee, with a total of $425. That section is highlighted: With the one-time fees. Below it, the refundable security deposit of $1,450 has a section of its own, outside every fee total."
+        caption="Fictional example, made by FeeState’s first-page generator from made-up fees. The $350 move-in fee is listed with the one-time fees and counted in their $425 total; the $1,450 refundable deposit has its own section, outside the totals."
+      />
+
+      <h2 id="local">Local rules</h2>
+      <p>
+        Under §35(d), home rule units, non-home rule municipalities and, for unincorporated areas,
+        non-home rule counties may regulate rental fees, as long as their rules are no less strict than
+        the section. <Cite>§35(d)</Cite>
+      </p>
+      <MoveInRules />
+      <h3>Suburban Cook County</h3>
+      <p>
+        Move-in fees are allowed only within these conditions. <Cite>{cook.source ?? ''}</Cite>
+      </p>
+      <ul>
+        {[...(cook.actions ?? []), ...(cook.confirm ?? [])].map((x) => (
+          <li key={x}>{x}</li>
+        ))}
+      </ul>
+      <p>
+        The county ordinance does not apply in a municipality with its own qualifying ordinance, and it
+        has its own exclusions: see the <Link href="/il/cook-county-rtlo/#move-in">Cook County page</Link>.
+      </p>
+      <h3>Chicago</h3>
+      <p>
+        {chicago.note} The <Link href="/il/chicago-rlto/">Chicago page</Link> says what FeeState checks
+        there.
+      </p>
+      <p>Other municipalities may have their own rules, which FeeState does not check.</p>
+
+      <h2 id="do">What to do</h2>
+      <ul>
+        <li>
+          Write down what the move-in fee pays for, and take out any part that pays for a walk-through or
+          for routine upkeep of the unit.
+        </li>
+        <li>
+          For each lease §35 covers, state a non-optional move-in fee on the first page with its amount,
+          and in the listing or on a page the listing links to.
+        </li>
+        <li>Keep a refundable security deposit apart from it: on its own line, outside the fee totals.</li>
+        <li>
+          In suburban Cook County, give the tenant the itemized list of estimated costs, keep the fee within
+          the reasonable cost of the move-in expenses, and keep deposits within 1.5 months’ rent, whatever
+          they are called.
+        </li>
+      </ul>
+
+      <Questions faqs={MOVE_IN_FAQS} />
+
+      <h2 id="related">Related pages</h2>
+      <ul>
+        <li>
+          <Link href="/il/security-deposit/">Security deposits</Link>, which can be charged with a move-in fee.
+        </li>
+        <li>
+          <Link href="/il/move-in-move-out-inspection-fee/">Move-in and move-out walk-through fees</Link>, which
+          §35 does prohibit.
+        </li>
+        <li>
+          <Link href="/il/first-page-disclosure/">First page of the lease</Link>: what goes on it and in which
+          order.
+        </li>
+      </ul>
+    </>
+  );
+}
+
+export const moveInFeePage: ContentPage = {
+  slug: 'move-in-fee',
+  group: 'more',
+  title: 'Illinois Move-In Fees Under the 2027 Rental Fee Law',
+  description:
+    'Illinois §35 does not ban or cap move-in fees or bar charging one with a deposit. A non-optional move-in fee goes on the first page and in the listing.',
+  h1: 'Move-in fees under the 2027 Illinois rental fee law',
+  lede: `Section 35 of the Illinois Landlord and Tenant Act does not ban or cap move-in fees, and it does not prohibit charging one together with a security deposit. A non-optional move-in fee must be on the first page of the lease and in the listing, and what it pays for still matters. ${LEDE_SCOPE}`,
+  short: 'Move-in fees',
+  updated: ADDED,
+  published: ADDED,
+  faqs: MOVE_IN_FAQS,
+  aboutLaws: [cookLaw, chicagoLaw],
+  Body: MoveInBody,
+};
+
+const UTILITY_FAQS = [
+  {
+    q: 'Can Illinois landlords charge tenants for utilities in 2027?',
+    a: 'Section 35 of 765 ILCS 705/35 does not list utility charges among the fees it prohibits in §35(c)(2)–(11), and it sets no amount for them. Section 35 applies to Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units. The lease disclosure or the listing must state whether utilities are included in the rent, and a non-optional utility fee goes on the first page of the lease.',
+  },
+  {
+    q: 'Does the lease have to say whether rent includes utilities?',
+    a: 'Section 35(b)(2) of 765 ILCS 705/35 requires the lease disclosure or the listing to state whether utilities are included in the rent. Section 35 applies to Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units. FeeState’s first-page generator adds a utilities line naming what the rent includes and what the tenant pays, and its listing check looks for that statement in the ad.',
+  },
+  {
+    q: 'Can a utility fee include maintenance costs?',
+    a: 'Section 35(c)(9) of 765 ILCS 705/35 bars a fee for routine, ordinary maintenance and upkeep, and §35(e) bars renaming a fee to avoid the section. Section 35 applies to Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units. For a utility charge that also pays for that upkeep, FeeState treats the upkeep part as prohibited and checks the rest as a utility charge.',
+  },
+];
+
+function UtilityBody() {
+  return (
+    <>
+      <h2 id="rule">What §35 says about utilities</h2>
+      <p>Section 35 asks two separate things about utilities.</p>
+      <ul>
+        <li>
+          <strong>Whether the rent includes utilities.</strong> The lease disclosure or the listing must
+          state whether utilities are included in the rent. <Cite>§35(b)(2)</Cite> The statement is
+          required separately from any utility fee.
+        </li>
+        <li>
+          <strong>A utility fee you charge.</strong> A charge for utilities is not one of the fees
+          §35(c)(2)–(11) prohibits, and the section sets no amount for it. <Cite>§35(c)</Cite> Like any
+          non-optional fee, a non-optional one must be explicitly stated on the first page of the lease,
+          and a tenant is not liable for a fee that is not stated there. <Cite>§35(b)</Cite> Non-optional
+          fees must also be disclosed clearly and conspicuously in the listing, or on a web page the
+          listing links to, when the unit is listed. <Cite>§35(b)(1)</Cite>
+        </li>
+      </ul>
+      <p>
+        Section 35 does not define “non-optional”. A utility charge billed to every unit, such as a monthly
+        trash or water and sewer charge, is one the tenant cannot decline while still renting the unit on
+        the same terms, so FeeState treats it as non-optional.
+      </p>
+      <p>
+        Section 35 does not say how utility costs may be measured, divided among units or billed, or what
+        they may cost. Other laws and local ordinances may deal with utility billing; FeeState does not
+        check them.
+      </p>
+
+      <CheckerCta state="il" slug="utility-fee" />
+
+      <h2 id="first-page">How FeeState shows utilities on the fee page</h2>
+      <p>
+        The <Link href="/il/first-page-disclosure/">first-page generator</Link> does both things. It lists a
+        non-optional utility charge, such as a monthly trash charge, with the recurring fees and counts it
+        in their total, and it adds a utilities line saying what the rent includes and what the tenant
+        pays. Section 35 does not prescribe this format; it is FeeState’s.
+      </p>
+      <FeePageDemo
+        focus="utilities"
+        tag="Utilities line"
+        label="Fictional example of a fee page from FeeState’s first-page generator. A summary shows one-time fees of $425, recurring fees of $55 a month, one fee charged only when it applies, and a $1,450 refundable deposit. The recurring fees table lists a $35 pet fee and $20 a month for trash and recycling, with a total of $55 a month. Below it, a utilities line reads: Rent includes: water, sewer. Tenant pays: electric, gas, internet. That line is highlighted: Utilities line."
+        caption="Fictional example, made by FeeState’s first-page generator from made-up fees. The $20 monthly trash and recycling charge is listed with the recurring fees; the utilities line says what the rent includes and what the tenant pays."
+      />
+
+      <h2 id="listing">In the listing</h2>
+      <p>
+        When the unit is listed, a non-optional utility fee goes in the listing or on a page it links to.{' '}
+        <Cite>§35(b)(1)</Cite> The lease disclosure or the listing must say whether utilities are
+        included in the rent. <Cite>§35(b)(2)</Cite> The{' '}
+        <Link href="/il/listing-disclosure/">listing check</Link> looks for a statement about utilities in
+        the ad text and says so when it finds none; it cannot tell whether the statement is complete.
+      </p>
+
+      <h2 id="name">The name does not decide</h2>
+      <p>
+        A landlord may not rename a fee to avoid the section. <Cite>§35(e)</Cite> A “utility” or “service”
+        charge that pays for routine, ordinary maintenance and upkeep is a prohibited fee under another
+        name. <Cite>§35(c)(9)</Cite> Section 35 does not say how to split a charge that covers several
+        things; our reading is that the part paying for a prohibited item is prohibited. See{' '}
+        <Link href="/il/routine-maintenance-fee/">routine maintenance fees</Link>.
+      </p>
+
+      <h2 id="do">What to do</h2>
+      <ul>
+        <li>
+          Decide what the rent includes, and state it in the lease disclosure or the listing. FeeState’s
+          first-page generator puts it on the fee page; the listing check looks for it in the ad.
+        </li>
+        <li>For each utility charge you bill, write down what it covers and whether every tenant must pay it.</li>
+        <li>
+          State each non-optional one on the first page of each lease §35 covers, with its amount and how
+          often it is charged, and in the listing or a page it links to.
+        </li>
+        <li>Take out any part of a utility charge that pays for routine upkeep.</li>
+        <li>Check the other laws and local rules on utility billing that apply to your property.</li>
+      </ul>
+
+      <Questions faqs={UTILITY_FAQS} />
+
+      <h2 id="related">Related pages</h2>
+      <ul>
+        <li>
+          <Link href="/il/listing-disclosure/">Listings</Link>: what the ad has to show.
+        </li>
+        <li>
+          <Link href="/il/first-page-disclosure/">First page of the lease</Link>, with the utilities line.
+        </li>
+        <li>
+          <Link href="/il/amenity-fee/">Amenity fees</Link>, such as parking and storage.
+        </li>
+      </ul>
+    </>
+  );
+}
+
+export const utilityFeePage: ContentPage = {
+  slug: 'utility-fee',
+  group: 'more',
+  title: 'Illinois Utility Charges Under the 2027 Rental Fee Law',
+  description:
+    'Illinois §35 does not ban utility charges, but the lease or listing must say if rent includes utilities, and a non-optional utility fee goes on the first page.',
+  h1: 'Utility charges under the 2027 Illinois rental fee law',
+  lede: `Section 35 does not prohibit charging tenants for utilities, and it sets no amount. It does require the lease disclosure or the listing to state whether utilities are included in the rent, and a non-optional utility fee must be on the first page of the lease. ${LEDE_SCOPE}`,
+  short: 'Utility charges',
+  updated: ADDED,
+  published: ADDED,
+  faqs: UTILITY_FAQS,
+  Body: UtilityBody,
+};
+
+const PET_FAQS = [
+  {
+    q: 'Can Illinois landlords charge pet fees or pet rent in 2027?',
+    a: 'Section 35 of 765 ILCS 705/35 does not list pet fees or monthly pet rent among the fees it prohibits in §35(c)(2)–(11), and it sets no cap on them. Section 35 applies to Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units. A non-optional pet fee must be stated on the first page of the lease and in the listing. Other laws govern charges for assistance animals.',
+  },
+  {
+    q: 'Does a pet fee have to be on the first page of the lease?',
+    a: 'Section 35(b) of 765 ILCS 705/35 requires every non-optional fee on the first page of the lease, and a tenant is not liable for a fee not stated there; the section does not define non-optional. Section 35 applies to Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units. FeeState treats a pet fee or pet rent the lease charges a tenant who keeps a pet as non-optional for that tenant.',
+  },
+  {
+    q: 'Is a pet deposit a fee?',
+    a: 'Section 35 of 765 ILCS 705/35 does not expressly say whether a refundable deposit is a fee, and §35(e) bars renaming a fee to avoid the section. Section 35 applies to Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units. FeeState shows a refundable pet deposit like a security deposit, outside the fee totals, treats a non-refundable one as a fee, and counts pet deposits toward suburban Cook County’s deposit cap.',
+  },
+];
+
+function PetBody() {
+  const cook = layer('cook').limits.deposit!;
+  return (
+    <>
+      <h2 id="rule">What §35 says about pet fees</h2>
+      <p>
+        Pet fees and monthly pet rent are not among the prohibited fees in §35(c)(2)–(11), and the section
+        sets no cap on them. <Cite>§35(c)</Cite> What it asks is disclosure. Every non-optional fee,
+        one-time or recurring, must be explicitly stated on the first page of the lease, and a tenant is not
+        liable for a fee that is not stated there. <Cite>§35(b)</Cite> Non-optional fees must also be
+        disclosed clearly and conspicuously in the listing, or on a web page the listing links to, when the
+        unit is listed. <Cite>§35(b)(1)</Cite>
+      </p>
+      <p>
+        <strong>Non-optional</strong> is not defined in the statute. This site reads it as a fee the tenant
+        cannot decline while still renting the unit on the same terms. A tenant who keeps a pet cannot
+        decline the pet fee or pet rent the lease sets for it, so FeeState treats that charge as
+        non-optional for that tenant and lists it on the first page of that tenant’s lease. In the listing,
+        FeeState recommends showing it with what it applies to, for example $35 a month per pet.
+      </p>
+
+      <CheckerCta state="il" slug="pet-fee" />
+
+      <h2 id="first-page">How FeeState lists it on the fee page</h2>
+      <p>
+        The <Link href="/il/first-page-disclosure/">first-page generator</Link> lists monthly pet rent with
+        the recurring fees, and a one-time pet fee with the one-time fees, and counts each in its total.
+        Section 35 does not prescribe this layout; it is FeeState’s.
+      </p>
+      <FeePageDemo
+        focus="recurring"
+        tag="Pet fee, per month"
+        label="Fictional example of a fee page from FeeState’s first-page generator. A summary shows one-time fees of $425, recurring fees of $55 a month, one fee charged only when it applies, and a $1,450 refundable deposit. The one-time fees table lists a $350 move-in fee and a $75 key and fob fee. The recurring fees table lists a $35 pet fee and $20 a month for trash and recycling, with a total of $55 a month. That section is highlighted: Pet fee, per month."
+        caption="Fictional example, made by FeeState’s first-page generator from made-up fees. The $35 monthly pet fee is listed with the recurring non-optional fees and counted in their $55 monthly total."
+      />
+
+      <h2 id="deposit">Pet deposits</h2>
+      <p>
+        Section 35 does not expressly say whether a refundable deposit is a fee, and a landlord may not
+        rename a fee to avoid the section. <Cite>§35(e)</Cite> So FeeState treats a refundable pet deposit
+        like a security deposit, on its own line outside the fee totals, and treats a non-refundable charge
+        called a pet deposit as a fee, checked by what it pays for. See{' '}
+        <Link href="/il/security-deposit/">security deposits</Link>.
+      </p>
+      <p>
+        In suburban Cook County, a security deposit may not be more than {cook.months} times the monthly
+        rent, whatever it is called. <Cite>{cook.source ?? ''}</Cite> FeeState counts a pet deposit and the
+        security deposit together against that cap.
+      </p>
+
+      <h2 id="name">The name does not decide</h2>
+      <p>
+        A landlord may not rename a fee to avoid the section. <Cite>§35(e)</Cite> If a pet charge pays for
+        an item on the prohibited list, such as routine, ordinary maintenance and upkeep, that part is a
+        prohibited fee under another name. <Cite>§35(c)(9)</Cite> A charge for pest treatment is checked
+        under §35(c)(10), by whether the tenant contributed to the infestation: see{' '}
+        <Link href="/il/pest-control-fee/">pest control fees</Link>.
+      </p>
+
+      <h2 id="assistance">Assistance animals</h2>
+      <p>
+        This page is about pets. Charges for assistance animals, including service animals, are governed by
+        other laws, such as fair housing laws. This page does not cover them, and FeeState does not check
+        them.
+      </p>
+      <p>
+        Local ordinances may have their own rules on pets and pet charges. Apart from counting pet deposits
+        toward suburban Cook County’s deposit cap, FeeState does not check them.
+      </p>
+
+      <h2 id="do">What to do</h2>
+      <ul>
+        <li>List each pet charge: a one-time pet fee, monthly pet rent, or a refundable or non-refundable deposit.</li>
+        <li>
+          For each lease §35 covers where the tenant keeps a pet, state the pet fee or pet rent on the first
+          page, with its amount and how often it is charged.
+        </li>
+        <li>FeeState recommends showing it in the listing, or a page the listing links to, with what it applies to.</li>
+        <li>
+          Show a refundable pet deposit on its own line, outside the fee totals; in suburban Cook County, keep
+          all deposits together within {cook.months} months’ rent.
+        </li>
+        <li>For an assistance animal, check the laws that govern it before charging anything.</li>
+      </ul>
+
+      <Questions faqs={PET_FAQS} />
+
+      <h2 id="related">Related pages</h2>
+      <ul>
+        <li>
+          <Link href="/il/amenity-fee/">Amenity fees</Link>: required or optional, and what each pays for.
+        </li>
+        <li>
+          <Link href="/il/security-deposit/">Security deposits</Link>, and the laws that cap them.
+        </li>
+        <li>
+          <Link href="/il/listing-disclosure/">Listings</Link>: what the ad has to show.
+        </li>
+      </ul>
+    </>
+  );
+}
+
+export const petFeePage: ContentPage = {
+  slug: 'pet-fee',
+  group: 'more',
+  title: 'Illinois Pet Fees and Pet Rent Under the 2027 Fee Law',
+  description:
+    'Illinois §35 does not ban pet fees or pet rent. A non-optional pet fee goes on the lease’s first page and in the listing; a refundable deposit stays apart.',
+  h1: 'Pet fees and pet rent under the 2027 Illinois rental fee law',
+  lede: `Pet fees and monthly pet rent are not among the fees §35 prohibits, and the section sets no cap on them. What it asks is disclosure: a non-optional pet fee goes on the first page of the lease and in the listing. Charges for assistance animals are governed by other laws. ${LEDE_SCOPE}`,
+  short: 'Pet fees',
+  updated: ADDED,
+  published: ADDED,
+  faqs: PET_FAQS,
+  aboutLaws: [cookLaw],
+  Body: PetBody,
+};
+
+export const feeGuidePages: ContentPage[] = [
+  lateFeePage,
+  securityDepositPage,
+  moveInFeePage,
+  adminFeePage,
+  amenityFeePage,
+  utilityFeePage,
+  petFeePage,
+];

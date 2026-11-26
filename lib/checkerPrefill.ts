@@ -46,9 +46,16 @@ const IL: Record<string, CheckerPrefill> = {
     label: 'Security deposit',
     patch: { name: 'Security deposit', frequency: 'one_time', purpose: 'deposit_movein_late', subPurpose: 'deposit' },
   },
+  'move-in-fee': {
+    label: 'Move-in fee',
+    patch: { name: 'Move-in fee', frequency: 'one_time', purpose: 'deposit_movein_late', subPurpose: 'move_in' },
+  },
   // An administrative fee can pay for anything: no purpose, as in the checker's preset.
   'admin-fee': { label: 'Administrative fee', patch: { name: 'Administrative fee' } },
   'amenity-fee': { label: 'Amenity fee', patch: { name: 'Amenity fee', purpose: 'amenities' } },
+  // Added 2026-11-26. Utility charges have no checker preset; the group is all the page settles.
+  'utility-fee': { label: 'Utility charge', patch: { name: 'Utility charge', frequency: 'monthly', purpose: 'utilities' } },
+  'pet-fee': { label: 'Pet fee', patch: { name: 'Pet fee', frequency: 'monthly', purpose: 'amenities' } },
 };
 
 export const CHECKER_PREFILL: Record<string, Record<string, CheckerPrefill>> = { il: IL };

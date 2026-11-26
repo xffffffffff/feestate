@@ -14,6 +14,14 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: '2026-11-26',
     version: '2026-11-23.1',
     changes: [
+      'Rules unchanged; no result changed. Three new guides: move-in fees, utility charges, and pet fees and pet rent. Each restates what the rules data, the fee checker and the existing guides already say (what §35 asks of the fee, how FeeState lists it on the fee page, and the Chicago and Cook County rules FeeState checks), with a figure, and each has a button that opens the fee checker with that fee in the list. They went live after the Illinois-licensed attorney’s review of November 26, 2026, which did not cover them, so their pages do not name that review.',
+      'Links to the three new guides, added after that review: the guide to HB 3564, the steps for landlords, the FAQ, the first-page and listing guides, the security deposit and amenity fee guides, the Chicago and Cook County pages and the tenants page now link existing words such as “move-in fees” or “whether utilities are included in the rent” to them, and the deposit and amenity guides list them under related pages. No other wording changed.',
+    ],
+  },
+  {
+    date: '2026-11-26',
+    version: '2026-11-23.1',
+    changes: [
       'Rules unchanged; no result changed. On November 26, 2026, an Illinois-licensed attorney reviewed the whole site as published that day, at rules version 2026-11-23.1, including every change listed below, and requested no changes. The line at the top of each page now says “Reviewed by an Illinois-licensed attorney” with that date.',
     ],
   },
@@ -394,6 +402,15 @@ export function siteIllinoisReview(steps: ReviewStep[] = REVIEW_STEPS): ReviewSt
  */
 export type PageIllinoisReview = { kind: 'whole'; date: string; updatedAfter: string | null } | { kind: 'part'; date: string };
 
+/**
+ * Pages published on the day of a whole-site review but after it, by review date. The review covered
+ * the site as published before it, so these pages do not inherit it, though their `published` date is
+ * the review's date.
+ */
+export const PUBLISHED_AFTER_REVIEW: Record<string, string[]> = {
+  '2026-11-26': ['move-in-fee', 'utility-fee', 'pet-fee'],
+};
+
 export function pageIllinoisReview(
   slug: string,
   published: string,
@@ -402,6 +419,7 @@ export function pageIllinoisReview(
 ): PageIllinoisReview | null {
   const whole = steps
     .filter((s) => s.by === 'attorney_il' && s.state === 'done' && s.wholeSite && s.date && s.date >= published)
+    .filter((s) => !PUBLISHED_AFTER_REVIEW[s.date!]?.includes(slug))
     .map((s) => s.date!)
     .sort()
     .at(-1);

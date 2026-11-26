@@ -76,7 +76,7 @@ test('all engines start together, ask the fixed questions serially, and retain o
   assert.deepEqual(state.engines.find(e => e.id === 'openai'), { id: 'openai', configured: true, model: 'custom-model' });
   assert.equal(state.nextDueAt, iso(initial + week));
   assert.deepEqual(state.questions, aiQuestions);
-  assert.equal(state.questions.find(q => q.id === 'pet-fee').target, null);
+  assert.equal(state.questions.find(q => q.id === 'parking-fee').target, null);
   for (const texts of calls.values()) assert.deepEqual(texts, aiQuestions.map(q => q.text));
   assert.deepEqual(delays, Array(engineCount * (aiQuestions.length - 1)).fill(2000));
   const answers = state.runs[0].answers;

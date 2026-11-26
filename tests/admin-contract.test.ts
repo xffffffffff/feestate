@@ -72,7 +72,7 @@ describe.skipIf(!existsSync(SERVER))('admin console client against the backend (
       if (body.dimensions.includes('page'))
         return Response.json({
           rows: [
-            { keys: ['can illinois landlords charge pet fees', 'https://feestate.com/il/banned-fees/'], clicks: 1, impressions: 80, ctr: 0.0125, position: 11.2 },
+            { keys: ['can illinois landlords charge parking fees', 'https://feestate.com/il/banned-fees/'], clicks: 1, impressions: 80, ctr: 0.0125, position: 11.2 },
             { keys: ['illinois application fee cap', 'https://feestate.com/il/application-fee/'], clicks: 9, impressions: 150, ctr: 0.06, position: 4.1 },
           ],
         });
@@ -100,10 +100,10 @@ describe.skipIf(!existsSync(SERVER))('admin console client against the backend (
     if (url.includes('ssl.bing.com/webmaster/api.svc/json/')) {
       const method = new URL(url).pathname.split('/').pop();
       if (method === 'GetQueryStats')
-        return Response.json({ d: [{ Query: 'illinois pet fee', Impressions: 14, Clicks: 0, AvgImpressionPosition: 18, AvgClickPosition: -1, Date: week(recent(10)) }] });
+        return Response.json({ d: [{ Query: 'illinois parking fee', Impressions: 14, Clicks: 0, AvgImpressionPosition: 18, AvgClickPosition: -1, Date: week(recent(10)) }] });
       if (method === 'GetKeywordStats')
         return Response.json({ d: [{ Query: new URL(url).searchParams.get('q'), Impressions: 30, BroadImpressions: 90, Date: week(recent(14)) }] });
-      if (method === 'GetRelatedKeywords') return Response.json({ d: [{ Query: 'pet rent illinois', Impressions: 12 }] });
+      if (method === 'GetRelatedKeywords') return Response.json({ d: [{ Query: 'parking fees illinois', Impressions: 12 }] });
     }
     // v1.7: the three AI engines, answering at once with one citation each.
     if (url.startsWith('https://api.perplexity.ai/') || url.startsWith('https://api.openai.com/') || url.startsWith('https://generativelanguage.googleapis.com/')) {
@@ -184,7 +184,7 @@ describe.skipIf(!existsSync(SERVER))('admin console client against the backend (
     expect(gscBodies.some((b) => b.dimensions.join() === 'query,page')).toBe(true);
     const b = search.bing;
     if (!b.configured || b.error) throw new Error('bing not ok');
-    expect(b.rows).toEqual([{ query: 'illinois pet fee', clicks: 0, impressions: 14, position: 18 }]);
+    expect(b.rows).toEqual([{ query: 'illinois parking fee', clicks: 0, impressions: 14, position: 18 }]);
   });
 
   // Three seeds keep the test quick: the server spaces Bing calls 300 ms apart. The full seed list's
@@ -198,7 +198,7 @@ describe.skipIf(!existsSync(SERVER))('admin console client against the backend (
     for (let i = 0; i < 5 && res.configured && res.results.some((r) => r.pending); i += 1) res = await api.adminApi.keywords(seeds);
     if (!res.configured) throw new Error('keywords not configured');
     expect(res.results.every((r) => !r.pending && r.impressions === 30 && r.weeks === 1)).toBe(true);
-    expect(res.results[0]?.related).toEqual([{ keyword: 'pet rent illinois', impressions: 12 }]);
+    expect(res.results[0]?.related).toEqual([{ keyword: 'parking fees illinois', impressions: 12 }]);
   }, 60000);
 
   it('reads competitor outlines, not their text', async () => {
@@ -318,10 +318,11 @@ describe.skipIf(!existsSync(SERVER))('admin console client against the backend (
       inspections: ins.configured ? ins.results : [],
     });
     expect(ideas.find((i) => i.key === 'improve:/il/tenants/:not-indexed')?.note).toMatch(/Discovered - currently not indexed/);
-    const pet = ideas.find((i) => i.key === 'fee:pet-fee');
-    expect(pet?.totals.google).toBe(80);
-    expect(pet?.totals.bing).toBe(14);
-    expect(pet?.totals.competitors).toBe(c.sources.length); // every fake competitor page asks about pet fees
-    expect(ideas.find((i) => i.key === 'fee:parking-fee')).toBeDefined();
+    // Parking fees have no page of their own (pet fees got one on 2026-11-26).
+    const parking = ideas.find((i) => i.key === 'fee:parking-fee');
+    expect(parking?.totals.google).toBe(80);
+    expect(parking?.totals.bing).toBe(14);
+    expect(parking?.totals.competitors).toBe(c.sources.length); // every fake competitor page asks about parking fees
+    expect(ideas.find((i) => i.key === 'fee:pet-fee')).toBeUndefined();
   });
 });

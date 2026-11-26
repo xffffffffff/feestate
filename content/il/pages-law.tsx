@@ -27,7 +27,7 @@ export const lawPage: ContentPage = {
   h1: 'Illinois HB 3564: what the 2027 rental fee law requires of landlords',
   lede: 'HB 3564 adds a new Section 35 to the Landlord and Tenant Act. It applies to residential lease agreements entered into after the January 1, 2027 effective date. Here is what it requires, who it covers, and what it leaves alone.',
   short: 'HB 3564 explained',
-  updated: '2026-11-23',
+  updated: '2026-11-26',
   Body: () => (
     <>
       <h2 id="summary">The short version</h2>
@@ -162,7 +162,8 @@ export const lawPage: ContentPage = {
         Section 35(b) covers <em>non-optional</em> fees, both one-time and recurring. They must be
         explicitly stated on the first page of the lease, and disclosed clearly and conspicuously in
         the listing or on a web page the listing links to, from the time the unit is listed. The
-        lease disclosure or the listing must also say whether utilities are included in the rent.
+        lease disclosure or the listing must also say{' '}
+        <Link href="/il/utility-fee/">whether utilities are included in the rent</Link>.
       </p>
       <p>
         The statute does not define “non-optional”. This site reads it as a fee a tenant cannot
@@ -190,7 +191,9 @@ export const lawPage: ContentPage = {
 
       <h2 id="not-banned">What the law leaves alone</h2>
       <p>
-        Security deposits, move-in fees and late fees are not on the prohibited list. This section
+        <Link href="/il/security-deposit/">Security deposits</Link>,{' '}
+        <Link href="/il/move-in-fee/">move-in fees</Link> and <Link href="/il/late-fee/">late fees</Link> are
+        not on the prohibited list. This section
         sets no cap on any of them and does not stop a landlord from charging a deposit and a
         move-in fee together. Earlier drafts did; those provisions were removed. Non-optional
         move-in and late fees still have to be disclosed under (b). Section 35 does not expressly

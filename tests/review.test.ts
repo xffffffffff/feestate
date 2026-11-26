@@ -7,6 +7,7 @@ import {
   illinoisReviewDates,
   pageIllinoisReview,
   pageIllinoisReviewDate,
+  PUBLISHED_AFTER_REVIEW,
   REVIEW_STEPS,
   siteIllinoisReview,
   type ReviewStep,
@@ -52,8 +53,22 @@ describe('line at the top of a page, and the review table', () => {
     });
   });
 
-  it('every page on the site says it was reviewed by an Illinois-licensed attorney, and none says "in part"', () => {
-    const pages = getPages('il');
+  it('pages published on the review day but after it do not name the review', () => {
+    const later = PUBLISHED_AFTER_REVIEW['2026-11-26']!;
+    expect(later).toEqual(['move-in-fee', 'utility-fee', 'pet-fee']);
+    for (const slug of later) {
+      const page = getPage('il', slug)!;
+      expect(page.published, slug).toBe('2026-11-26');
+      expect(pageIllinoisReview(slug, page.published!, page.updated), slug).toBeNull();
+      expect(pageBylineText('il', page), slug).toBe('Published November 26, 2026');
+    }
+    // Any other page published that day is covered.
+    expect(pageIllinoisReview('anything', '2026-11-26', '2026-11-26')).toMatchObject({ kind: 'whole' });
+  });
+
+  it('every page published before the review says it was reviewed by an Illinois-licensed attorney, and none says "in part"', () => {
+    const later = new Set(PUBLISHED_AFTER_REVIEW['2026-11-26']);
+    const pages = getPages('il').filter((p) => !later.has(p.slug));
     expect(pages.length).toBeGreaterThan(20);
     for (const page of pages) {
       const line = pageBylineText('il', page);
