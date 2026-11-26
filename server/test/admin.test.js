@@ -319,14 +319,15 @@ test('traffic upstream failure uses 502 without leaking credentials',async t=>{
 });
 test('monitor baseline, change, failures, review, and alert',async t=>{
   let content='First paragraph'; const source={id:'one',label:'Test law',url:'https://example.com/law',kind:'html'};
-  const fetchSource=async()=> content===null ? {ok:false} : {ok:true,async arrayBuffer(){ return Buffer.from(`<html><nav>noise</nav><main><p>${content}</p></main></html>`); }};
+  const fetchSource=async()=> content===null ? {ok:false,status:503} : {ok:true,async arrayBuffer(){ return Buffer.from(`<html><nav>noise</nav><main><p>${content}</p></main></html>`); }};
   const f=await fixture(t,{env:{MONITOR_ALERT_EMAIL:'owner@example.com'},fetchSource,monitorSources:[source]});
   assert.equal((await f.call('/api/admin/monitor/check','POST')).body.events.length,0);
   content='Changed paragraph'; const changed=await f.call('/api/admin/monitor/check','POST'); assert.equal(changed.body.events.length,1); assert.equal(f.mails.length,1); assert.doesNotMatch(f.mails[0].text,/Changed paragraph/);
   const id=changed.body.events[0].id; const detail=await f.call(`/api/admin/monitor/events/${id}`); assert.match(detail.body.diff,/Changed paragraph/);
   assert.equal((await f.call(`/api/admin/monitor/events/${id}/review`,'POST',{note:'Checked'})).body.status,'reviewed');
   content=null; for(let i=0;i<3;i++) await f.call('/api/admin/monitor/check','POST');
-  assert.equal((await f.call('/api/admin/monitor')).body.sources[0].failures,3);
+  const failed=(await f.call('/api/admin/monitor')).body.sources[0];
+  assert.equal(failed.failures,3); assert.equal(failed.lastError,'HTTP 503');
 });
 test('monitor rejects concurrent checks as busy',async t=>{
   let release; const hold=new Promise(resolve=>release=resolve);
@@ -364,7 +365,7 @@ test('JSON monitor keeps its baseline on parse failure and diffs the next valid 
   body = '[{"MatterFile":';
   const failed = await check();
   assert.equal(failed.sources[0].failures, 1);
-  assert.equal(failed.sources[0].lastError, 'Source fetch failed');
+  assert.equal(failed.sources[0].lastError, 'Invalid response');
   assert.equal(failed.events.length, 0);
   assert.equal(f.mails.length, 0);
   assert.deepEqual(baseline.get(source.id), original);
@@ -431,7 +432,7 @@ test('Chicago eLMS monitor compares complete, sorted projections and exposes onl
     payload = response;
     const failed = await check();
     assert.equal(failed.sources[0].failures, index + 1);
-    assert.equal(failed.sources[0].lastError, 'Source fetch failed');
+    assert.equal(failed.sources[0].lastError, 'Invalid response');
     assert.equal(failed.events.length, 0);
     assert.deepEqual(baseline.get(source.id), original);
   }
@@ -514,7 +515,10 @@ test('failure email delivery errors log only the status code and preserve the fa
   });
   for (let i = 0; i < 4; i++) await f.call('/api/admin/monitor/check', 'POST');
   assert.equal((await f.call('/api/admin/monitor')).body.sources[0].failures, 4);
-  assert.deepEqual(log.mock.calls.map(call => call.arguments), [['monitor alert failed', 503]]);
+  const fetchFailure = ['monitor fetch failed', source.id, 'HTTP 403'];
+  assert.deepEqual(log.mock.calls.map(call => call.arguments), [
+    fetchFailure, fetchFailure, fetchFailure, ['monitor alert failed', 503], fetchFailure,
+  ]);
 });
 test('legacy refunded orders migrate once from schema versions one and two', t => {
   const created = '2026-11-01T00:00:00.000Z', paid = '2026-11-02T00:00:00.000Z';

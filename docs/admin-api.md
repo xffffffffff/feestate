@@ -196,19 +196,36 @@ Behaviour:
 - A check fetches each source with a 30 s timeout, a User-Agent naming the site, and no cookies.
   For HTML it hashes the extracted text after stripping markup and scripts, decoding entities,
   and normalising whitespace. For PDFs it hashes the response bytes.
+- Only `UNABLE_TO_VERIFY_LEAF_SIGNATURE` and `UNABLE_TO_GET_ISSUER_CERT_LOCALLY` trigger
+  chain completion. A separate TLS connection reads the peer certificate and closes before
+  sending any HTTP. The monitor can fetch up to two intermediate certificates from HTTP or
+  HTTPS CA Issuers URIs in the certificates' Authority Information Access (AIA) extensions.
+  Each download has a 10 s timeout and a 64 KB limit and must contain a DER or PEM certificate.
+- Each intermediate must be a currently valid, non-self-signed CA. The monitor checks the
+  issuer relationship and the signature at each link, up to a root in Node's default trust
+  store. All HTTPS content requests verify the certificate chain and hostname. The retry adds
+  only the verified intermediates to its own CA list and follows up to five HTTPS redirects.
+  After a successful TLS retry, the monitor caches the intermediates in memory by fingerprint.
+  It reuses each cached intermediate only for hostnames that needed it. Other sources continue
+  to use the regular fetch path.
 - For JSON the monitor decodes UTF-8 and parses the response. If configured, it selects the
   `list` array, sorts records by the string value of `sortBy` in ascending order, and keeps
   the requested `fields` in the configured order, filling missing fields with `null`.
   It stores, hashes, and diffs the result of `JSON.stringify(value, null, 2)`. Without projection
   options, `value` is the full parsed response. Formatting whitespace is ignored. Reordering
   keys can trigger an event if it changes the serialized text.
-- Invalid JSON, a missing or non-array `list`, or a top-level `meta.count` greater than the
-  number of records in the selected list counts as a fetch failure and preserves the last
-  successful baseline.
+- Invalid UTF-8 in JSON, malformed JSON, a missing or non-array `list`, or a
+  top-level `meta.count` greater than the number of records in the selected list gives
+  `Invalid response`.
 - First successful check stores a baseline. A different hash later creates a **change event**
   with a line diff (unified, ≤ 200 lines, ≤ 20 KB) for HTML and JSON sources, and the size/hash for PDFs.
-- Fetch failures update the source's error state and consecutive failure count without creating
-  a change event. The admin console shows **Failing** from the third consecutive failure.
+- Fetch failures preserve the last successful baseline, skip change events, and increment the
+  consecutive failure count. Both `lastError` and the server log report
+  `HTTP <status>` for an unsuccessful HTTP response, `Timed out` for the 30 s deadline,
+  `TLS error: <CODE>` for TLS errors, `TLS error: <CODE> (chain completion failed)` if a
+  repair fails, `Network error: <CODE>` for network errors, `Invalid response` for content errors,
+  and `Fetch failed` for other failures. Codes must match `^[A-Z][A-Z0-9_]{1,63}$`.
+  The admin console shows **Failing** from the third consecutive failure.
   When `MONITOR_ALERT_EMAIL` is set, the monitor emails on the third failure and every seven
   further consecutive failures (10, 17, 24, …). The email contains the source label, failure
   count, and admin link. A successful check resets the count to zero.

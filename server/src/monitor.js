@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { createMonitorFetch, failureReason, InvalidResponse } from './monitor-fetch.js';
 import { monitorSources } from './monitor-sources.js';
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -11,8 +12,8 @@ function htmlText(html) {
     .replace(/&(amp|lt|gt|quot|apos|nbsp);/gi, (_, n) => ({ amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:' ' })[n.toLowerCase()])
     .split('\n').map(line => line.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
 }
-function jsonText(bytes, { list, fields, sortBy }) {
-  const parsed = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+function jsonText(text, { list, fields, sortBy }) {
+  const parsed = JSON.parse(text);
   let records = parsed;
   if (list !== undefined) {
     records = parsed?.[list];
@@ -33,6 +34,16 @@ function jsonText(bytes, { list, fields, sortBy }) {
   }
   return JSON.stringify(records, null, 2);
 }
+function sourceText(bytes, source) {
+  try {
+    if (source.kind === 'html') return htmlText(bytes.toString('utf8'));
+    if (source.kind !== 'json') return null;
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+    return jsonText(text, source);
+  } catch {
+    throw new InvalidResponse();
+  }
+}
 function diff(oldText, newText) {
   const a = oldText.split('\n'), b = newText.split('\n');
   const lines = ['--- previous', '+++ current'];
@@ -51,7 +62,8 @@ function diff(oldText, newText) {
   while (Buffer.byteLength(result) > 20480) result = result.slice(0, -100);
   return result;
 }
-export function createMonitor({ db, env, clock = () => Date.now(), fetchSource = fetch, mailer, sources = monitorSources }) {
+export function createMonitor({ db, env, clock = () => Date.now(), fetchSource, chainOptions, mailer, sources = monitorSources }) {
+  const fetchBytes = createMonitorFetch({ ...chainOptions, fetchSource });
   const insert = db.prepare('INSERT OR IGNORE INTO monitor_sources (id) VALUES (?)');
   for (const source of sources) insert.run(source.id);
   let running = false, timer;
@@ -93,15 +105,8 @@ export function createMonitor({ db, env, clock = () => Date.now(), fetchSource =
     try {
       for (const source of sources) {
         try {
-          const response = await fetchSource(source.url, { headers: { 'User-Agent': 'FeeState law monitor (https://feestate.com)' }, signal: AbortSignal.timeout(30000) });
-          if (!response.ok) throw new Error('fetch failed');
-          const bytes = Buffer.from(await response.arrayBuffer());
-          let content = null;
-          if (source.kind === 'html') {
-            content = htmlText(bytes.toString('utf8'));
-          } else if (source.kind === 'json') {
-            content = jsonText(bytes, source);
-          }
+          const bytes = await fetchBytes(source.url);
+          const content = sourceText(bytes, source);
           const value = hash(content ?? bytes);
           const previous = db.prepare('SELECT hash,content,size FROM monitor_sources WHERE id=?').get(source.id);
           const changed = previous.hash !== null && previous.hash !== value;
@@ -112,9 +117,11 @@ export function createMonitor({ db, env, clock = () => Date.now(), fetchSource =
             db.prepare("INSERT INTO monitor_events (source_id,detected_at,status,note,reviewed_at,diff,old_hash,new_hash) VALUES (?,?,'new',NULL,NULL,?,?,?)").run(source.id,time,details,previous.hash,value);
             await sendAlert(source.label);
           }
-        } catch {
+        } catch (error) {
+          const reason = failureReason(error);
+          console.error('monitor fetch failed', source.id, reason);
           const time = now();
-          const { failures } = db.prepare('UPDATE monitor_sources SET last_checked_at=?,last_error=?,last_error_at=?,failures=failures+1 WHERE id=? RETURNING failures').get(time,'Source fetch failed',time,source.id);
+          const { failures } = db.prepare('UPDATE monitor_sources SET last_checked_at=?,last_error=?,last_error_at=?,failures=failures+1 WHERE id=? RETURNING failures').get(time,reason,time,source.id);
           if (failures >= 3 && (failures - 3) % 7 === 0) await sendAlert(source.label, failures);
         }
       }
