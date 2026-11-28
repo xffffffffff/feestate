@@ -22,6 +22,7 @@
 /il/move-in-fee/ 200
 /il/utility-fee/ 200
 /il/pet-fee/ 200
+/il/renters-insurance/ 200
 /il/compliance-checklist/ 200
 /il/tenants/ 200
 /il/landlord-pack/ 200

@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { money } from '@/engine/format';
 import type { LocalLayer, Location } from '@/engine/types';
 import { ilRuleset } from '@/rules/il';
-import { AdminSplitDemo, AmenityDecision, DepositLimits, FeePageDemo, LateFeeChart, MoveInRules } from '@/components/FeeFigures';
+import { AdminSplitDemo, AmenityDecision, DepositLimits, FeePageDemo, InsuranceDecision, LateFeeChart, MoveInRules } from '@/components/FeeFigures';
 import { CheckerCta } from '@/components/CheckerCta';
 import { checkerHref } from '@/lib/checkerPrefill';
 import type { ContentPage } from '../types';
@@ -1154,6 +1154,174 @@ export const petFeePage: ContentPage = {
   Body: PetBody,
 };
 
+// ---------- renters insurance, added on 2026-11-28 ----------
+// Section 35 does not mention insurance, and the rules data has no insurance category: the user chose
+// the page without a checker category (2026-11-28), so a charge for coverage can only be entered under
+// "Other, or not sure" and stays unchecked. The page says what §35 does not say, applies the general
+// fee rules the other guides already restate (il-705-35-b-*, the prohibited list, il-705-35-e-
+// substance) to a charge the landlord bills, and marks FeeState's recommendations as such. Published
+// after the review of November 26, 2026, which therefore does not cover it.
+
+const INSURANCE_ADDED = '2026-11-28';
+
+const INSURANCE_FAQS = [
+  {
+    q: 'Can an Illinois landlord require renters insurance?',
+    a: 'Section 35 of 765 ILCS 705/35, the 2027 rental fee law, does not mention renters insurance. It does not require tenants to carry it, it does not say whether a lease may require it, and insurance is not among the fees it prohibits in §35(c)(2)–(11). Section 35 applies to Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units. Other laws and local ordinances may bear on the question.',
+  },
+  {
+    q: 'Can a landlord charge tenants a fee for renters insurance?',
+    a: 'A charge the landlord bills for insurance coverage is not among the fees §35(c)(2)–(11) of 765 ILCS 705/35 prohibits, and Section 35 sets no cap on it. Section 35 applies to Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units. A non-optional one must be stated on the first page of the lease and in the listing; a tenant is not liable for a fee not stated there.',
+  },
+  {
+    q: 'Does a renters insurance requirement go on the first page of the lease?',
+    a: 'Section 35(b) of 765 ILCS 705/35 requires every non-optional fee on the first page of the lease, but it does not say whether a premium the tenant pays an insurance company is a fee. Section 35 applies to Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units. FeeState treats a charge the landlord bills for coverage as a fee and recommends stating it there, with its amount.',
+  },
+];
+
+function InsuranceBody() {
+  return (
+    <>
+      <h2 id="rule">What §35 says about renters insurance</h2>
+      <p>
+        Section 35 does not mention renters insurance. It does not require tenants to carry a policy, and it
+        does not say whether a lease may require one. Insurance is not among the ten fees §35(c)(2)–(11)
+        prohibits. <Cite>§35(c)</Cite>
+      </p>
+      <p>
+        What the section regulates is fees. Every non-optional fee, one-time or recurring, must be explicitly
+        stated on the first page of the lease, and a tenant is not liable for a fee that is not stated there.{' '}
+        <Cite>§35(b)</Cite> Non-optional fees must also be disclosed clearly and conspicuously in the listing
+        for the unit, or on a web page the listing links to, when the unit is listed. <Cite>§35(b)(1)</Cite> A
+        landlord may not rename a fee to avoid the section; what the fee actually covers decides.{' '}
+        <Cite>§35(e)</Cite>
+      </p>
+      <p>
+        So what §35 asks depends on who bills the tenant for the coverage, and on whether the tenant can
+        decline the charge.
+      </p>
+      <InsuranceDecision />
+
+      <h2 id="tenant-policy">A policy the tenant buys</h2>
+      <p>
+        A lease may require the tenant to buy a renters policy from an insurance company and show proof of
+        it. Section 35 does not mention a lease term like this. It does not say whether the premium a tenant
+        pays an insurance company is a fee under the section, and it neither prohibits nor caps such a
+        premium. FeeState’s tools check the fees a landlord charges; they do not check an insurance
+        requirement.
+      </p>
+      <p>
+        Other laws and local ordinances may bear on what a lease can require. FeeState does not check them.
+      </p>
+
+      <h2 id="landlord-charge">A charge the landlord bills for coverage</h2>
+      <p>
+        A landlord may instead bill tenants for coverage it arranges: a monthly charge for a policy or program
+        the landlord provides, sometimes only for tenants who do not show a policy of their own. FeeState
+        treats a charge like this as a fee. It is not one of the fees §35(c)(2)–(11) prohibits, and the
+        section sets no amount for it. <Cite>§35(c)</Cite>
+      </p>
+      <p>
+        <strong>Non-optional</strong> is not defined in the statute. This site reads it as a fee the tenant
+        cannot decline while still renting the unit on the same terms.
+      </p>
+      <ul>
+        <li>
+          <strong>Charged to every tenant.</strong> FeeState treats it as non-optional. For a lease §35
+          covers, state it on the first page with its amount and how often it is charged, and put it in the
+          listing or on a page the listing links to. <Cite>§35(b)</Cite> <Cite>§35(b)(1)</Cite>
+        </li>
+        <li>
+          <strong>Avoidable by showing a policy of their own.</strong> Section 35 does not say whether a
+          charge like this is non-optional. The second sentence of §35(b)
+          says a tenant is not liable for “a fee” not stated on the first page, so whether a charge left off
+          the first page can be collected is not assured. FeeState recommends treating it as non-optional:
+          state it on the first page with its amount and how the tenant can avoid it, and put it in the
+          listing.
+        </li>
+        <li>
+          <strong>Truly optional</strong> (coverage offered to a tenant whose lease does not require any):
+          Section 35 does not say how optional fees are set out. FeeState recommends listing it, with its price,
+          in a separate, clearly labelled section of the fee page if the tenant takes it, as for{' '}
+          <Link href="/il/amenity-fee/#required">optional amenity fees</Link>.
+        </li>
+      </ul>
+
+      <h2 id="name">The name does not decide</h2>
+      <p>
+        A landlord may not rename a fee to avoid the section. <Cite>§35(e)</Cite> A charge called insurance is
+        checked by what it actually pays for. If part of it pays for an item on the prohibited list, such as
+        routine, ordinary maintenance and upkeep, that part is a prohibited fee under another name.{' '}
+        <Cite>§35(c)(9)</Cite> Section 35 does not say how to split a charge that covers several things; our
+        reading, as for <Link href="/il/admin-fee/">administrative fees</Link>, is that the part paying for a
+        prohibited item is prohibited.
+      </p>
+
+      <h2 id="checker">In the fee checker</h2>
+      <p>
+        The fee checker sorts fees by what they pay for, and it has no category for insurance. A charge for
+        coverage entered under “Other, or not sure” is shown as not enough information. The first-page
+        generator leaves a charge the checker holds off the fee page, and while any fee is held it states no
+        totals. So FeeState cannot check a charge for coverage or put it on the fee page for you. The checker
+        still checks the other fees on the list: take the insurance charge out before you make the fee page,
+        then add it, with its amount in the totals, yourself.
+      </p>
+
+      <CheckerCta state="il" slug="renters-insurance" />
+
+      <h2 id="do">What to do</h2>
+      <ul>
+        <li>Decide whether the lease requires insurance, and whether the tenant buys it or you bill for it.</li>
+        <li>For a policy the tenant buys, write the requirement in the lease; FeeState does not check it.</li>
+        <li>
+          For a charge you bill, write down what it pays for, and take out any part that pays for an item on
+          the prohibited list.
+        </li>
+        <li>
+          For each lease §35 covers, state a non-optional charge on the first page with its amount and how
+          often it is charged, and in the listing or a page it links to. FeeState recommends doing the same for
+          a charge the tenant can avoid only by showing a policy of their own.
+        </li>
+        <li>Check the other laws and local rules that apply to your property.</li>
+      </ul>
+
+      <Questions faqs={INSURANCE_FAQS} />
+
+      <h2 id="related">Related pages</h2>
+      <ul>
+        <li>
+          <Link href="/il/amenity-fee/">Amenity fees</Link>: required or optional, and what each pays for.
+        </li>
+        <li>
+          <Link href="/il/first-page-disclosure/">First page of the lease</Link>: what goes on it and in which
+          order.
+        </li>
+        <li>
+          <Link href="/il/listing-disclosure/">Listings</Link>: what the ad has to show.
+        </li>
+        <li>
+          <Link href="/il/banned-fees/">The ten prohibited fees</Link>.
+        </li>
+      </ul>
+    </>
+  );
+}
+
+export const rentersInsurancePage: ContentPage = {
+  slug: 'renters-insurance',
+  group: 'more',
+  title: 'Illinois Renters Insurance Requirements and the 2027 Fee Law',
+  description:
+    'Illinois §35 does not mention renters insurance. A charge the landlord bills for coverage is checked like any fee: a non-optional one goes on the first page.',
+  h1: 'Renters insurance and the 2027 Illinois rental fee law',
+  lede: `Section 35 of the Illinois Landlord and Tenant Act does not mention renters insurance: it does not require tenants to carry it or say whether a lease may require it, and insurance is not among the fees it prohibits. What it regulates is fees, so a charge the landlord bills for coverage is checked like any other fee. ${LEDE_SCOPE}`,
+  short: 'Renters insurance',
+  updated: INSURANCE_ADDED,
+  published: INSURANCE_ADDED,
+  faqs: INSURANCE_FAQS,
+  Body: InsuranceBody,
+};
+
 export const feeGuidePages: ContentPage[] = [
   lateFeePage,
   securityDepositPage,
@@ -1162,4 +1330,5 @@ export const feeGuidePages: ContentPage[] = [
   amenityFeePage,
   utilityFeePage,
   petFeePage,
+  rentersInsurancePage,
 ];

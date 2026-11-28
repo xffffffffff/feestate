@@ -28,6 +28,7 @@ export const DEDICATED: Record<string, Partial<InventoryPage['dedicated']>> = {
   'move-in-fee': { fees: ['move-in-fee'] },
   'utility-fee': { fees: ['utility-fee', 'trash-fee'] },
   'pet-fee': { fees: ['pet-fee'] },
+  'renters-insurance': { fees: ['renters-insurance'] },
   'first-page-disclosure': { topics: ['first-page'] },
   'listing-disclosure': { topics: ['listing'] },
   'chicago-rlto': { places: ['chicago'] },

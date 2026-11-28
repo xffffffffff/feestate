@@ -11,6 +11,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-11-28',
+    version: '2026-11-23.1',
+    changes: [
+      'Rules unchanged; no result changed. New guide: renters insurance. It says that §35 does not mention renters insurance, applies the rules the other guides already restate (the prohibited list, first-page and listing disclosure, and the bar on renaming a fee) to a charge the landlord bills for coverage, marks FeeState’s recommendations as its own, and has a chart of the two questions. The fee checker has no category for insurance, and the guide says so. Not reviewed by an attorney.',
+    ],
+  },
+  {
     date: '2026-11-26',
     version: '2026-11-23.1',
     changes: [

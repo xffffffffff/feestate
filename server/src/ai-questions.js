@@ -45,7 +45,7 @@ export const aiQuestions = [
   { id: 'zillow-listings', text: 'Do Zillow listings for Illinois rentals have to show all fees?', target: '/il/listing-disclosure/' },
   { id: 'cleaning-fee', text: 'Can an Illinois landlord charge a move-out cleaning fee?', target: null },
   { id: 'key-fee', text: 'Can an Illinois landlord charge for lost keys or lockouts?', target: null },
-  { id: 'renters-insurance', text: 'Can an Illinois landlord require renters insurance or charge a fee for it?', target: null },
+  { id: 'renters-insurance', text: 'Can an Illinois landlord require renters insurance or charge a fee for it?', target: '/il/renters-insurance/' },
   { id: 'nsf-fee', text: 'Can an Illinois landlord charge a returned check (NSF) fee?', target: null },
   { id: 'technology-fee', text: 'Can an Illinois landlord charge a technology or smart home fee?', target: null },
   { id: 'sublet-fee', text: 'Can an Illinois landlord charge a fee to sublet or add a roommate?', target: null },

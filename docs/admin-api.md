@@ -1,4 +1,4 @@
-# Admin console and runtime settings — contract (v1.8, 2026-11-26: AI citations can reach OpenAI through a compatible relay (`AI_CITATIONS_OPENAI_BASE_URL`), official sources are never pages to win, three questions target new pages (`pet-fee`, `move-in-fee`, `utility-fee`); v1.7, 2026-11-26: AI citations (58 questions), owner-added competitor pages; v1.6, 2026-11-23: Bing keyword research fixed (`country=us`, dates, last 4 weeks, failure log); v1.5, 2026-11-20: IndexNow; v1.4, 2026-11-20: Google index status; v1.3, 2026-11-20: search data, competitor pages and page ideas; v1.2, 2026-11-19: banner end, refunds apart from revokes, new events)
+# Admin console and runtime settings — contract (v1.9, 2026-11-28: the `renters-insurance` question targets the new page; v1.8, 2026-11-26: AI citations can reach OpenAI through a compatible relay (`AI_CITATIONS_OPENAI_BASE_URL`), official sources are never pages to win, three questions target new pages (`pet-fee`, `move-in-fee`, `utility-fee`); v1.7, 2026-11-26: AI citations (58 questions), owner-added competitor pages; v1.6, 2026-11-23: Bing keyword research fixed (`country=us`, dates, last 4 weeks, failure log); v1.5, 2026-11-20: IndexNow; v1.4, 2026-11-20: Google index status; v1.3, 2026-11-20: search data, competitor pages and page ideas; v1.2, 2026-11-19: banner end, refunds apart from revokes, new events)
 
 The admin console is a static page at `/admin/` (same site, `noindex`) that talks to the backend
 under `/api/admin/`. This document is the contract between the page (Claude) and the backend
@@ -524,7 +524,7 @@ comparisons only ever compare the same text (the console also compares the store
 | `zillow-listings` | Do Zillow listings for Illinois rentals have to show all fees? | `/il/listing-disclosure/` |
 | `cleaning-fee` | Can an Illinois landlord charge a move-out cleaning fee? | `null` |
 | `key-fee` | Can an Illinois landlord charge for lost keys or lockouts? | `null` |
-| `renters-insurance` | Can an Illinois landlord require renters insurance or charge a fee for it? | `null` |
+| `renters-insurance` | Can an Illinois landlord require renters insurance or charge a fee for it? | `/il/renters-insurance/` |
 | `nsf-fee` | Can an Illinois landlord charge a returned check (NSF) fee? | `null` |
 | `technology-fee` | Can an Illinois landlord charge a technology or smart home fee? | `null` |
 | `sublet-fee` | Can an Illinois landlord charge a fee to sublet or add a roommate? | `null` |

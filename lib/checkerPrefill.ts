@@ -56,6 +56,9 @@ const IL: Record<string, CheckerPrefill> = {
   // Added 2026-11-26. Utility charges have no checker preset; the group is all the page settles.
   'utility-fee': { label: 'Utility charge', patch: { name: 'Utility charge', frequency: 'monthly', purpose: 'utilities' } },
   'pet-fee': { label: 'Pet fee', patch: { name: 'Pet fee', frequency: 'monthly', purpose: 'amenities' } },
+  // Added 2026-11-28. The rules have no insurance group (user's choice: page only), so no purpose:
+  // the charge stays unchecked, as the page says.
+  'renters-insurance': { label: 'Renters insurance charge', patch: { name: 'Renters insurance charge' } },
 };
 
 export const CHECKER_PREFILL: Record<string, Record<string, CheckerPrefill>> = { il: IL };

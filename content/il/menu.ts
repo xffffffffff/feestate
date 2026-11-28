@@ -23,6 +23,7 @@ export const ilMenu: SiteMenu = {
         { slug: 'amenity-fee', label: 'Amenity fees' },
         { slug: 'utility-fee', label: 'Utility charges' },
         { slug: 'pet-fee', label: 'Pet fees' },
+        { slug: 'renters-insurance', label: 'Renters insurance' },
       ],
     },
     {

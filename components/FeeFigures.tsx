@@ -242,6 +242,68 @@ export function AmenityDecision() {
   );
 }
 
+// ---------- renters insurance: who bills the tenant, then whether it can be declined ----------
+
+// Section 35 does not mention insurance and the checker has no insurance category (purposes.json),
+// so the second step restates the general fee rules and marks what is FeeState's recommendation.
+// No "FeeState lists it": the generator holds a charge the checker cannot classify.
+export function InsuranceDecision() {
+  return (
+    <Figure
+      caption="Two questions decide which part of §35 bears on an insurance charge. Section 35 does not mention insurance; the recommendations are FeeState’s. For a charge that pays partly for an item on the prohibited list, FeeState treats that part as prohibited."
+      drawing={
+        <div
+          className="flow"
+          role="img"
+          aria-label="Decision chart. Question 1: who bills the tenant for the coverage? If an insurance company, for a policy in the tenant’s name: Section 35 does not mention it. It does not say whether a lease may require a policy, or whether the premium is a fee, and FeeState does not check it. If the landlord, question 2: can the tenant decline the charge and still rent the unit on the same terms? If no, it is a non-optional fee: state it on the first page of the lease and in the listing or a page it links to, §35(b) and (b)(1). If only by showing a policy of their own: Section 35 does not settle whether that is non-optional; FeeState recommends the same, on the first page with how to avoid it, and in the listing. If yes: optional; FeeState recommends listing it separately, with its price, if the tenant takes it."
+        >
+          <div className="flow-step" aria-hidden="true">
+            <p className="flow-q">
+              <span className="flow-n">1</span>Who bills the tenant for the coverage?
+            </p>
+            <div className="flow-outs">
+              <div className="flow-out flow-out-gray">
+                <span className="flow-ans">An insurance company</span>
+                <strong>Not mentioned in §35</strong>
+                <span>
+                  A policy in the tenant’s name. Section 35 does not say whether a lease may require one, or whether the premium is a fee.
+                  FeeState does not check it.
+                </span>
+              </div>
+            </div>
+          </div>
+          <div className="flow-down" aria-hidden="true">
+            <span>The landlord</span>
+          </div>
+          <div className="flow-step" aria-hidden="true">
+            <p className="flow-q">
+              <span className="flow-n">2</span>Can the tenant decline the charge and still rent the unit on the same terms?
+            </p>
+            <div className="flow-outs three">
+              <div className="flow-out flow-out-brand">
+                <span className="flow-ans">No</span>
+                <strong>Non-optional fee</strong>
+                <span>First page of the lease, and the listing or a page it links to.</span>
+                <span className="flow-cite">§35(b), (b)(1)</span>
+              </div>
+              <div className="flow-out flow-out-amber">
+                <span className="flow-ans">Only by showing their own policy</span>
+                <strong>Not settled by §35</strong>
+                <span>FeeState recommends the same: first page, with how to avoid it, and the listing.</span>
+              </div>
+              <div className="flow-out flow-out-gray">
+                <span className="flow-ans">Yes</span>
+                <strong>Optional</strong>
+                <span>FeeState recommends listing it separately, with its price, if the tenant takes it.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      }
+    />
+  );
+}
+
 // ---------- pest control fees: what is known about the tenant's part ----------
 
 // The heads are FeeState's wording; the details come from the rules data. What FeeState recommends

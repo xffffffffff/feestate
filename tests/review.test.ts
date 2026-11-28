@@ -68,8 +68,10 @@ describe('line at the top of a page, and the review table', () => {
 
   it('every page published before the review says it was reviewed by an Illinois-licensed attorney, and none says "in part"', () => {
     const later = new Set(PUBLISHED_AFTER_REVIEW['2026-11-26']);
-    const pages = getPages('il').filter((p) => !later.has(p.slug));
+    const pages = getPages('il').filter((p) => !later.has(p.slug) && (p.published ?? '') <= '2026-11-26');
     expect(pages.length).toBeGreaterThan(20);
+    // A page published on a later day does not name the review (CLAUDE.md, rule 1).
+    expect(pageBylineText('il', getPage('il', 'renters-insurance')!)).toBe('Published November 28, 2026');
     for (const page of pages) {
       const line = pageBylineText('il', page);
       expect(line, page.slug).toContain(' · Reviewed by an Illinois-licensed attorney on November 26, 2026');
