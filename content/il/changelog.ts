@@ -11,18 +11,25 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-12-03',
+    version: '2026-11-23.1',
+    changes: [
+      'Rules unchanged; no result changed. On December 3, 2026, an Illinois-licensed attorney reviewed the four guides published after the whole-site review of November 26, 2026 (move-in fees, utility charges, pet fees and pet rent, and renters insurance) as published that day, at rules version 2026-11-23.1, together with the links to the first three that were added to existing pages on November 26, and requested no changes. The line at the top of those four guides now gives that date; every other page keeps the date of the November 26 review.',
+    ],
+  },
+  {
     date: '2026-11-28',
     version: '2026-11-23.1',
     changes: [
-      'Rules unchanged; no result changed. New guide: renters insurance. It says that §35 does not mention renters insurance, applies the rules the other guides already restate (the prohibited list, first-page and listing disclosure, and the bar on renaming a fee) to a charge the landlord bills for coverage, marks FeeState’s recommendations as its own, and has a chart of the two questions. The fee checker has no category for insurance, and the guide says so. Not reviewed by an attorney.',
+      'Rules unchanged; no result changed. New guide: renters insurance. It says that §35 does not mention renters insurance, applies the rules the other guides already restate (the prohibited list, first-page and listing disclosure, and the bar on renaming a fee) to a charge the landlord bills for coverage, marks FeeState’s recommendations as its own, and has a chart of the two questions. The fee checker has no category for insurance, and the guide says so. Reviewed by an Illinois-licensed attorney on December 3, 2026.',
     ],
   },
   {
     date: '2026-11-26',
     version: '2026-11-23.1',
     changes: [
-      'Rules unchanged; no result changed. Three new guides: move-in fees, utility charges, and pet fees and pet rent. Each restates what the rules data, the fee checker and the existing guides already say (what §35 asks of the fee, how FeeState lists it on the fee page, and the Chicago and Cook County rules FeeState checks), with a figure, and each has a button that opens the fee checker with that fee in the list. They went live after the Illinois-licensed attorney’s review of November 26, 2026, which did not cover them, so their pages do not name that review.',
-      'Links to the three new guides, added after that review: the guide to HB 3564, the steps for landlords, the FAQ, the first-page and listing guides, the security deposit and amenity fee guides, the Chicago and Cook County pages and the tenants page now link existing words such as “move-in fees” or “whether utilities are included in the rent” to them, and the deposit and amenity guides list them under related pages. No other wording changed.',
+      'Rules unchanged; no result changed. Three new guides: move-in fees, utility charges, and pet fees and pet rent. Each restates what the rules data, the fee checker and the existing guides already say (what §35 asks of the fee, how FeeState lists it on the fee page, and the Chicago and Cook County rules FeeState checks), with a figure, and each has a button that opens the fee checker with that fee in the list. They went live after the Illinois-licensed attorney’s review of November 26, 2026, which did not cover them; an Illinois-licensed attorney reviewed them on December 3, 2026.',
+      'Links to the three new guides, added after that review: the guide to HB 3564, the steps for landlords, the FAQ, the first-page and listing guides, the security deposit and amenity fee guides, the Chicago and Cook County pages and the tenants page now link existing words such as “move-in fees” or “whether utilities are included in the rent” to them, and the deposit and amenity guides list them under related pages. No other wording changed. Reviewed by an Illinois-licensed attorney on December 3, 2026.',
     ],
   },
   {
@@ -190,6 +197,11 @@ export interface ReviewStep {
    * later says so.
    */
   wholeSite?: boolean;
+  /**
+   * The review covered these pages in full, as published on its date, and not the rest of the site.
+   * The line at the top of each names it, as for a whole-site review; other pages keep theirs.
+   */
+  pages?: string[];
   /** Rules version the review was made against. */
   rulesVersion?: string;
 }
@@ -288,6 +300,15 @@ export const REVIEW_STEPS: ReviewStep[] = [
     wholeSite: true,
     rulesVersion: '2026-11-23.1',
     note: 'Every page as published on November 26, 2026, at rules version 2026-11-23.1, including the changes made on the earlier answers and after them, the fee checker and its result wording, the terms of sale and the privacy page. No changes were requested.',
+  },
+  {
+    step: 'Review of the four guides published after the whole-site review, by an Illinois-licensed attorney',
+    state: 'done',
+    date: '2026-12-03',
+    by: 'attorney_il',
+    pages: ['move-in-fee', 'utility-fee', 'pet-fee', 'renters-insurance'],
+    rulesVersion: '2026-11-23.1',
+    note: 'Move-in fees, utility charges, pet fees and pet rent, and renters insurance, each as published on December 3, 2026, at rules version 2026-11-23.1, and the links to the first three added to existing pages on November 26, 2026. No changes were requested. Other pages keep the date of the whole-site review.',
   },
 ];
 
@@ -403,8 +424,9 @@ export function siteIllinoisReview(steps: ReviewStep[] = REVIEW_STEPS): ReviewSt
 
 /**
  * What the line at the top of a page says about the Illinois-licensed attorney's review.
- * 'whole': a whole-site review dated on or after the day the page was published; `updatedAfter` is
- * the page's `updated` date when the page changed after that review.
+ * 'whole': a whole-site review dated on or after the day the page was published, or a review that
+ * named the page (`pages`); `updatedAfter` is the page's `updated` date when the page changed after
+ * that review.
  * 'part': no whole-site review covers the page, but written answers covered part of it.
  */
 export type PageIllinoisReview = { kind: 'whole'; date: string; updatedAfter: string | null } | { kind: 'part'; date: string };
@@ -418,6 +440,13 @@ export const PUBLISHED_AFTER_REVIEW: Record<string, string[]> = {
   '2026-11-26': ['move-in-fee', 'utility-fee', 'pet-fee'],
 };
 
+/** A completed review by the Illinois-licensed attorney that covered the whole of this page. */
+function coversWholePage(s: ReviewStep, slug: string, published: string): boolean {
+  if (s.by !== 'attorney_il' || s.state !== 'done' || !s.date || s.date < published) return false;
+  if (s.wholeSite) return !PUBLISHED_AFTER_REVIEW[s.date]?.includes(slug);
+  return !!s.pages?.includes(slug);
+}
+
 export function pageIllinoisReview(
   slug: string,
   published: string,
@@ -425,14 +454,25 @@ export function pageIllinoisReview(
   steps: ReviewStep[] = REVIEW_STEPS,
 ): PageIllinoisReview | null {
   const whole = steps
-    .filter((s) => s.by === 'attorney_il' && s.state === 'done' && s.wholeSite && s.date && s.date >= published)
-    .filter((s) => !PUBLISHED_AFTER_REVIEW[s.date!]?.includes(slug))
+    .filter((s) => coversWholePage(s, slug, published))
     .map((s) => s.date!)
     .sort()
     .at(-1);
   if (whole) return { kind: 'whole', date: whole, updatedAfter: updated > whole ? updated : null };
   const part = pageIllinoisReviewDate(slug, steps);
   return part ? { kind: 'part', date: part } : null;
+}
+
+/**
+ * Reviews by the Illinois-licensed attorney that covered only the pages they name, made after the
+ * latest whole-site review, oldest first (the methodology and About pages).
+ */
+export function laterPageReviews(steps: ReviewStep[] = REVIEW_STEPS): ReviewStep[] {
+  const site = siteIllinoisReview(steps);
+  return steps
+    .filter((s) => s.by === 'attorney_il' && s.state === 'done' && s.date && !s.wholeSite && s.pages?.length)
+    .filter((s) => !site || s.date! > site.date!)
+    .sort((a, b) => a.date!.localeCompare(b.date!));
 }
 
 /** Dates of the Illinois-licensed attorney's completed reviews, oldest first (the About page). */

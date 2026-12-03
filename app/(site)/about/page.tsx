@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { SiteFooter, SiteHeader } from '@/components/SiteChrome';
-import { illinoisReviewDates, REVIEW_STEPS, siteIllinoisReview, type ReviewStep } from '@/content/il/changelog';
+import { getPage } from '@/content';
+import { illinoisReviewDates, laterPageReviews, REVIEW_STEPS, siteIllinoisReview, type ReviewStep } from '@/content/il/changelog';
 import { longDate } from '@/engine/format';
 import {
   BRAND,
@@ -32,6 +33,8 @@ export default function About() {
   const site = siteIllinoisReview();
   // Written answers before the whole-site review (the whole-site review is named on its own).
   const illinois = illinoisReviewDates().filter((d) => !site || d < site.date!);
+  // Reviews of the pages published after the whole-site review (named on those pages only).
+  const later = site ? laterPageReviews() : [];
   // "November 19 and November 21, 2026": one year, so it is said once.
   const sameYear = illinois.length > 1 && illinois.every((d) => d.slice(0, 4) === illinois[0]!.slice(0, 4));
   const ilDates = illinois
@@ -79,6 +82,20 @@ export default function About() {
                 {illinois.length ? <>, after answering written questions on some topics on {ilDates}</> : null}.
                 The line at the top of each page gives the date of that review; a page changed after
                 it says so there, and a page published after it does not name it.
+                {later.map((r) => (
+                  <span key={r.date}>
+                    {' '}
+                    On {longDate(r.date!)}, an Illinois-licensed attorney reviewed pages published after
+                    it (
+                    {r.pages!.map((slug, i) => (
+                      <span key={slug}>
+                        {i === 0 ? '' : i === r.pages!.length - 1 ? ' and ' : ', '}
+                        <Link href={`/il/${slug}/`}>{getPage('il', slug)?.short ?? slug}</Link>
+                      </span>
+                    ))}
+                    ); those pages give that date.
+                  </span>
+                ))}
               </>
             ) : illinois.length ? (
               <>

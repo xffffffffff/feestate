@@ -726,8 +726,9 @@ export const amenityFeePage: ContentPage = {
 // Move-in fees, utility charges and pet fees. Written from the same rules data (il-not-prohibited-
 // disclose, il-705-35-b-*, il-705-35-c-9, il-705-35-c-11, il-705-35-e-substance, purposes.json,
 // local.json move_in and deposit) and the wording the FAQ, the guides above and the Cook County page
-// already use. The attorney's review of November 26, 2026 did not cover them: changelog.ts
-// PUBLISHED_AFTER_REVIEW keeps the review line off their tops.
+// already use. The attorney's review of November 26, 2026 did not cover them (changelog.ts
+// PUBLISHED_AFTER_REVIEW); an Illinois-licensed attorney reviewed them on 2026-12-03 (REVIEW_STEPS
+// `pages`), and their tops give that date.
 
 const ADDED = '2026-11-26';
 
@@ -1160,7 +1161,8 @@ export const petFeePage: ContentPage = {
 // "Other, or not sure" and stays unchecked. The page says what §35 does not say, applies the general
 // fee rules the other guides already restate (il-705-35-b-*, the prohibited list, il-705-35-e-
 // substance) to a charge the landlord bills, and marks FeeState's recommendations as such. Published
-// after the review of November 26, 2026, which therefore does not cover it.
+// after the review of November 26, 2026, which therefore does not cover it; reviewed by an Illinois-
+// licensed attorney on 2026-12-03 with the three guides above (REVIEW_STEPS `pages`).
 
 const INSURANCE_ADDED = '2026-11-28';
 

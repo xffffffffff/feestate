@@ -3,8 +3,9 @@ import { longDate, STATUS_LABEL } from '@/engine/format';
 import { STATUS_ORDER } from '@/engine/types';
 import { ilRuleset } from '@/rules/il';
 import type { ContentPage } from '../types';
-import { attorneyReviewRows, CHANGELOG, REVIEW_STEPS, siteIllinoisReview } from './changelog';
+import { attorneyReviewRows, CHANGELOG, laterPageReviews, REVIEW_STEPS, siteIllinoisReview } from './changelog';
 import { firstPagePage, listingPage } from './pages-disclosure';
+import { feeGuidePages } from './pages-fees';
 import { applicationPage, Cite, lawPage } from './pages-law';
 import { checklistPage, chicagoPage, cookPage, itemPages, packPage, tenantsPage } from './pages-phase2';
 import { inlineText } from '@/lib/plainText';
@@ -303,10 +304,18 @@ export const methodologyPage: ContentPage = {
     const site = siteIllinoisReview();
     const rulesChanged = !!site?.rulesVersion && site.rulesVersion !== rs.meta.version;
     const reviewedLabel: Record<string, string> = Object.fromEntries(
-      [firstPagePage, packPage, applicationPage, chicagoPage, cookPage, lawPage, faqPage, tenantsPage, listingPage, checklistPage, ...itemPages].map(
+      [firstPagePage, packPage, applicationPage, chicagoPage, cookPage, lawPage, faqPage, tenantsPage, listingPage, checklistPage, ...itemPages, ...feeGuidePages].map(
         (p) => [p.slug, p.short],
       ),
     );
+    const later = laterPageReviews();
+    const pageLinks = (slugs: string[]) =>
+      slugs.map((slug, i) => (
+        <span key={slug}>
+          {i === 0 ? '' : i === slugs.length - 1 ? ' and ' : ', '}
+          <Link href={`/il/${slug}/`}>{reviewedLabel[slug] ?? slug}</Link>
+        </span>
+      ));
     return (
       <>
         <h2 id="sources">Sources</h2>
@@ -372,6 +381,14 @@ export const methodologyPage: ContentPage = {
             Before that, the same attorney answered written questions on parts of the pages below, and
             an attorney not licensed in Illinois reviewed some topics. This table records what those
             reviews covered and what changed between them.
+            {later.map((r) => (
+              <span key={r.date}>
+                {' '}
+                On {longDate(r.date!)}, an Illinois-licensed attorney reviewed pages published after
+                the whole-site review ({pageLinks(r.pages!)}) and requested no changes; the line at the
+                top of those pages gives that date.
+              </span>
+            ))}
           </p>
         ) : (
           <p>
