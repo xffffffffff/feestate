@@ -1,4 +1,5 @@
 import { longDate } from '@/engine/format';
+import { depositLimit, lateFeeLimit } from '@/engine/localLimits';
 import type { LocalLayer } from '@/engine/types';
 import { ilRuleset as rs } from '@/rules/il';
 
@@ -17,16 +18,13 @@ export const IL_KEY_FACTS: string[] = [
 /** Chicago and Cook County limits at one monthly rent, computed from rules/il/local.json. */
 export function localLimitsAt(rent: number) {
   const layer = (id: 'chicago' | 'cook') => rs.local?.layers[id] as LocalLayer;
-  const lateCap = (id: 'chicago' | 'cook') => {
-    const late = layer(id).limits.late!;
-    return Math.round(((late.base ?? 0) + (late.rate ?? 0) * Math.max(0, rent - (late.threshold ?? 0))) * 100) / 100;
-  };
+  const lateCap = (id: 'chicago' | 'cook') => lateFeeLimit(layer(id).limits.late!, rent);
   const cookDepositMonths = layer('cook').limits.deposit?.months ?? null;
   return {
     rent,
     chicagoLateFee: lateCap('chicago'),
     cookLateFee: lateCap('cook'),
     cookDepositMonths,
-    cookDepositCap: cookDepositMonths === null ? null : Math.round(rent * cookDepositMonths * 100) / 100,
+    cookDepositCap: cookDepositMonths === null ? null : depositLimit({ months: cookDepositMonths }, rent),
   };
 }

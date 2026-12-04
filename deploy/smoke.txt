@@ -15,6 +15,8 @@
 /il/methodology/ 200
 /il/chicago-rlto/ 200
 /il/cook-county-rtlo/ 200
+/il/cook-county-security-deposit/ 200
+/il/late-fee-calculator/ 200
 /il/late-fee/ 200
 /il/security-deposit/ 200
 /il/admin-fee/ 200
@@ -24,6 +26,7 @@
 /il/pet-fee/ 200
 /il/renters-insurance/ 200
 /il/compliance-checklist/ 200
+/il/rental-fee-glossary/ 200
 /il/tenants/ 200
 /il/landlord-pack/ 200
 /il/portfolio/ 200

@@ -1,5 +1,6 @@
 import { EXAMPLE_GROUPS, EXAMPLE_PARTY, EXAMPLE_UTILITIES } from '@/components/docs/examples';
 import { buildFirstPage, type Block, type PageOrder } from '@/engine';
+import { lateFeeLimit } from '@/engine/localLimits';
 import type { LocalLayer, Location } from '@/engine/types';
 import { ilRuleset as rs } from '@/rules/il';
 import { IL_FIRST_PAGE_POLICY } from '@/rules/il/firstPagePolicy';
@@ -100,7 +101,7 @@ export function lateCurves(): LateCurve[] {
 }
 
 export function lateCap(c: LateCurve, rent: number): number {
-  return Math.round((c.base + c.rate * Math.max(0, rent - c.threshold)) * 100) / 100;
+  return lateFeeLimit(c, rent);
 }
 
 /**

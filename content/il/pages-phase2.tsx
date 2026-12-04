@@ -7,6 +7,7 @@ import { BuyLink } from '@/components/CheckoutHost';
 import { IL_ITEM_DETAIL } from './items-detail';
 import { PACK_INCLUDES, PORTFOLIO_INCLUDES } from '@/lib/products';
 import { longDate, money } from '@/engine/format';
+import { lateFeeLimit } from '@/engine/localLimits';
 import type { LocalLayer, Location } from '@/engine/types';
 import { PRODUCTS } from '@/lib/site';
 import { AlertsLink } from '@/components/FormLinks';
@@ -168,7 +169,7 @@ function LocalBody({ location }: { location: Extract<Location, 'chicago' | 'cook
   const late = layer.limits.late!;
   const deposit = layer.limits.deposit!;
   const moveIn = layer.limits.move_in!;
-  const cap = (rent: number) => Math.round(((late.base ?? 0) + (late.rate ?? 0) * Math.max(0, rent - (late.threshold ?? 0))) * 100) / 100;
+  const cap = (rent: number) => lateFeeLimit(late, rent);
   return (
     <>
       <h2 id="stack">How it fits with the state law</h2>

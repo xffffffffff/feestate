@@ -46,6 +46,16 @@ const IL: Record<string, CheckerPrefill> = {
     label: 'Security deposit',
     patch: { name: 'Security deposit', frequency: 'one_time', purpose: 'deposit_movein_late', subPurpose: 'deposit' },
   },
+  // Calculators (2026-12-04): the same fee as their guide; the Cook County deposit page also chooses
+  // the place (LOCAL_PREFILL). The late fee calculator's own button adds the place the visitor picked.
+  'late-fee-calculator': {
+    label: 'Late fee',
+    patch: { name: 'Late fee', frequency: 'per_occurrence', purpose: 'deposit_movein_late', subPurpose: 'late' },
+  },
+  'cook-county-security-deposit': {
+    label: 'Security deposit',
+    patch: { name: 'Security deposit', frequency: 'one_time', purpose: 'deposit_movein_late', subPurpose: 'deposit' },
+  },
   'move-in-fee': {
     label: 'Move-in fee',
     patch: { name: 'Move-in fee', frequency: 'one_time', purpose: 'deposit_movein_late', subPurpose: 'move_in' },
@@ -107,15 +117,30 @@ export const LOCAL_PREFILL: Record<string, Record<string, LocalPrefill>> = {
   il: {
     'chicago-rlto': { location: 'chicago', label: 'Chicago' },
     'cook-county-rtlo': { location: 'cook', label: 'suburban Cook County' },
+    'cook-county-security-deposit': { location: 'cook', label: 'suburban Cook County' },
   },
 };
 
-/** The checker link for a page: with the page's fee, or the page's place, when it has one. */
+/**
+ * A checker link with a fee (a CHECKER_PREFILL slug) and/or a place (a location a local page links
+ * to). The checker reads both (components/checker/Checker.tsx); unknown values are ignored there.
+ */
+export function checkerLink(state: string, { fee, loc }: { fee?: string; loc?: Location }): string {
+  const q = new URLSearchParams();
+  if (fee) q.set('fee', fee);
+  if (loc) q.set('loc', loc);
+  const search = q.toString();
+  return `/${state}/${search ? `?${search}` : ''}#checker`;
+}
+
+/**
+ * The checker link for a page: with the page's fee, the page's place, or both (a local page about one
+ * fee, such as the Cook County security deposit page).
+ */
 export function checkerHref(state: string, slug?: string): string {
-  if (slug && CHECKER_PREFILL[state]?.[slug]) return `/${state}/?fee=${encodeURIComponent(slug)}#checker`;
+  const fee = slug && CHECKER_PREFILL[state]?.[slug] ? slug : undefined;
   const place = slug ? LOCAL_PREFILL[state]?.[slug] : undefined;
-  if (place) return `/${state}/?loc=${encodeURIComponent(place.location)}#checker`;
-  return `/${state}/#checker`;
+  return checkerLink(state, { fee, loc: place?.location });
 }
 
 /** The place a checker URL asks for (`?loc=<location>`), or null. Only places a local page links to. */

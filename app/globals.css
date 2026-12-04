@@ -3700,6 +3700,12 @@ table.data th {
   font-size: 0.8rem;
   color: var(--ink-2);
 }
+.split-kind {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 400;
+  color: var(--ink-3);
+}
 
 /* Late fee limits by rent (SVG) */
 .fig-chart {
@@ -3827,6 +3833,94 @@ table.data th {
 @media (max-width: 560px) {
   .limits-row {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Suburban Cook County: the deposit cap and the installments above one month */
+.plan {
+  padding: 18px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-family: var(--sans);
+}
+.plan-bar {
+  display: flex;
+  min-height: 92px;
+  border: 2px solid var(--brand);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.plan-month,
+.plan-above {
+  flex-basis: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 12px;
+}
+.plan-month {
+  background: var(--brand-soft);
+  border-right: 2px dashed var(--brand);
+}
+.plan-month span {
+  font-size: 0.8rem;
+  color: var(--ink-2);
+}
+.plan-above {
+  justify-content: space-between;
+  background: var(--surface-2);
+}
+.plan-parts {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 3px;
+}
+.plan-part {
+  display: grid;
+  place-items: center;
+  height: 26px;
+  border-radius: 4px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.plan-above-text {
+  margin-top: 6px;
+  font-size: 0.8rem;
+  color: var(--ink-2);
+}
+.plan-scale {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+  font-size: 0.78rem;
+  color: var(--ink-3);
+}
+.plan-note {
+  margin: 10px 0 0;
+  font-size: 0.8rem;
+  color: var(--ink-2);
+}
+@media (max-width: 560px) {
+  .plan-bar {
+    flex-direction: column;
+  }
+  .plan-month {
+    border-right: 0;
+    border-bottom: 2px dashed var(--brand);
+  }
+  .plan-scale {
+    flex-direction: column;
+    gap: 2px;
+  }
+  /* The "$0" end of the scale means nothing once the bar is stacked. */
+  .plan-scale span:first-child {
+    display: none;
   }
 }
 
@@ -4224,4 +4318,189 @@ table.data th {
 }
 .loop .layers .layers-lines li {
   animation: none;
+}
+
+/* ---------- Calculators (components/LateFeeCalculator.tsx, CookDepositCalculator.tsx) ----------
+   Inputs on the left, the result on the right; one column on a phone. */
+
+.calc {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+.calc-field {
+  max-width: 320px;
+  margin-bottom: 22px;
+}
+.calc-charges {
+  margin-bottom: 0;
+}
+.calc-charges .hint {
+  margin-bottom: 10px;
+}
+.calc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 16px;
+}
+.unit-input {
+  position: relative;
+}
+.unit-input::after {
+  content: attr(data-unit);
+  position: absolute;
+  right: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ink-3);
+  pointer-events: none;
+}
+.unit-input input {
+  padding-right: 52px;
+}
+.calc-result {
+  position: sticky;
+  top: calc(var(--header-h) + 16px);
+  padding: 18px 20px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.calc-result > :first-child {
+  margin-top: 0;
+}
+.calc-result p {
+  margin: 0 0 0.8em;
+}
+.calc-empty {
+  color: var(--ink-3);
+}
+.calc-headline {
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+.calc-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.calc-result .calc-label {
+  margin-bottom: 2px;
+}
+.calc-figure {
+  font-family: var(--serif);
+  font-size: 2.4rem;
+  line-height: 1.1;
+  font-weight: 700;
+  color: var(--brand-ink);
+  font-variant-numeric: tabular-nums;
+}
+.calc-verdict {
+  margin-top: 4px;
+}
+.calc-verdict strong:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-bottom: 0.5em;
+}
+.calc-verdict p:last-child {
+  margin-bottom: 0;
+}
+.calc-breakdown {
+  font-variant-numeric: tabular-nums;
+}
+.calc-split {
+  margin: 0 0 0.8em;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.calc-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 14px !important;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 820px) {
+  .calc {
+    grid-template-columns: 1fr;
+  }
+  .calc-result {
+    position: static;
+  }
+}
+@media (max-width: 420px) {
+  .calc-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Fee name glossary (content/il/pages-glossary.tsx) ---------- */
+
+.glossary-toc ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin: 0 0 1.5em;
+  padding: 0;
+  list-style: none;
+}
+.glossary-toc li {
+  margin: 0;
+}
+.glossary-toc a {
+  display: inline-block;
+  padding: 4px 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  font-family: var(--sans);
+  font-size: 0.82rem;
+  text-decoration: none;
+}
+.glossary-toc a:hover {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+.glossary-kind + .glossary-kind {
+  margin-top: 1.2em;
+}
+.prose .names,
+.names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 1.2em;
+  padding: 0;
+  list-style: none;
+}
+.names li {
+  display: inline-flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  font-family: var(--sans);
+  font-size: 0.86rem;
+  scroll-margin-top: calc(var(--header-h) + 16px);
+}
+.names li:target {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+}
+.names-name {
+  font-weight: 600;
+}
+.names-also {
+  font-size: 0.75rem;
+  color: var(--ink-3);
+}
+.glossary-q {
+  margin-top: 1.2em;
 }

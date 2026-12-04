@@ -33,7 +33,11 @@ export const DEDICATED: Record<string, Partial<InventoryPage['dedicated']>> = {
   'listing-disclosure': { topics: ['listing'] },
   'chicago-rlto': { places: ['chicago'] },
   'cook-county-rtlo': { places: ['cook-county'] },
+  // Not listed (2026-12-04): late-fee-calculator and cook-county-security-deposit. A query is sorted by
+  // place first, then fee (ideas.ts), so "late fee calculator" stays with /il/late-fee/ and "cook county
+  // security deposit" with /il/cook-county-rtlo/; neither page owns a term of its own.
   'compliance-checklist': { topics: ['checklist'] },
+  'rental-fee-glossary': { topics: ['glossary'] },
   'landlord-pack': { topics: ['lease-template'] },
   tenants: { audiences: ['tenants'], topics: ['penalty'] },
   portfolio: { audiences: ['property-managers'] },

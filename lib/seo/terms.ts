@@ -60,6 +60,8 @@ export const TOPIC_TERMS: Term[] = [
   // After the checklist: "compliance checklist" stays with the checklist page (2026-11-24).
   { id: 'compliance', label: 'what landlords need to do', re: /\b(compliance|comply|complying)\b/ },
   { id: 'lease-template', label: 'lease templates', re: /\b(lease template|lease form|template|sample lease|addendum)\b/ },
+  // Added 2026-12-04 with the fee name glossary. Before law-overview: "list of rental fees" is about names.
+  { id: 'glossary', label: 'rental fee names', re: /\b(glossary|(types?|kinds?|list) of (rental |apartment |landlord |tenant )?fees?|fee names?|names? (of|for) (rental |apartment )?fees?)\b/ },
   { id: 'law-overview', label: 'the 2027 rental fee law', re: /\b(hb ?3564|705 35|junk fee|fee transparency|rental fee law|public act 104 0479|landlord fee law)\b/ },
 ];
 

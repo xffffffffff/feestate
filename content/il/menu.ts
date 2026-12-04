@@ -31,12 +31,15 @@ export const ilMenu: SiteMenu = {
       items: [
         { slug: 'chicago-rlto', label: 'Chicago' },
         { slug: 'cook-county-rtlo', label: 'Cook County' },
+        { slug: 'cook-county-security-deposit', label: 'Cook County deposits' },
+        { slug: 'late-fee-calculator', label: 'Late fee calculator' },
       ],
     },
     {
       title: 'More',
       items: [
         { slug: 'compliance-checklist', label: 'Printable checklist' },
+        { slug: 'rental-fee-glossary', label: 'Fee name glossary' },
         { slug: 'tenants', label: 'For tenants' },
         { slug: 'sample-report', label: 'Sample report' },
         { slug: 'methodology', label: 'How we check' },

@@ -7,6 +7,8 @@ import { checklistPage, chicagoPage, cookPage, itemPages, packPage, portfolioPag
 import { samplePage } from './pages-sample';
 import { feeGuidePages } from './pages-fees';
 import { complianceStepsPage } from './pages-steps';
+import { toolPages } from './pages-tools';
+import { glossaryPage } from './pages-glossary';
 
 // Launch pages (with the checker at /il/ these seven make the eight), then phase 2.
 export const ilPages: ContentPage[] = [
@@ -20,9 +22,13 @@ export const ilPages: ContentPage[] = [
   methodologyPage,
   chicagoPage,
   cookPage,
+  // Calculators (2026-12-04): the local late fee limits, and the suburban Cook County deposit cap.
+  ...toolPages,
   // Common fees §35 does not prohibit by name (late fees, deposits, admin and amenity fees).
   ...feeGuidePages,
   checklistPage,
+  // Fee name glossary (2026-12-04): names sorted the way the checker sorts them.
+  glossaryPage,
   tenantsPage,
   samplePage,
   packPage,

@@ -11,6 +11,14 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-12-04',
+    version: '2026-11-23.1',
+    changes: [
+      'Rules unchanged; no result changed. Two calculators: a late fee calculator for Chicago and suburban Cook County, which works out the highest late fee per month from the rent and adds up a flat, percentage and daily charge on one month’s rent; and a page on security deposits in suburban Cook County, with a calculator for the 1.5-month cap and the six installments for the part above one month’s rent. Both use the same local rules and the same arithmetic as the fee checker, ask the checker’s question on whether the ordinance covers the unit, and each has a button that opens the fee checker with the fee and the place chosen.',
+      'A fee name glossary: 113 names for rental fees, each under the kind of charge the fee checker sorts it, with what the checker says about names like it and the question that decides it, all taken from the checker’s own rules data. It repeats that a name decides nothing under §35(e). The calculators and the glossary went live after the Illinois-licensed attorney’s reviews of November 26 and December 3, 2026, and have not been reviewed by an attorney.',
+    ],
+  },
+  {
     date: '2026-12-03',
     version: '2026-11-23.1',
     changes: [

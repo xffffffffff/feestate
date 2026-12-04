@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { money } from '@/engine/format';
+import { lateFeeLimit, lateFormulaText } from '@/engine/localLimits';
 import type { LocalLayer, Location } from '@/engine/types';
 import { ilRuleset } from '@/rules/il';
 import { AdminSplitDemo, AmenityDecision, DepositLimits, FeePageDemo, InsuranceDecision, LateFeeChart, MoveInRules } from '@/components/FeeFigures';
@@ -21,32 +22,29 @@ const UPDATED = '2026-11-23';
 const rs = ilRuleset;
 
 /** For answers that can be quoted alone (same sentence as the FAQ page). */
-const SCOPE =
+export const SCOPE =
   'Section 35 applies to Illinois residential leases entered into after January 1, 2027, except units in owner-occupied premises with six or fewer units.';
-const LEDE_SCOPE =
+export const LEDE_SCOPE =
   'This applies to Illinois residential leases entered into after January 1, 2027; units in owner-occupied premises with six or fewer units are exempt.';
 
 const layer = (location: Extract<Location, 'chicago' | 'cook'>) => rs.local?.layers[location] as LocalLayer;
 
 function lateLimit(location: Extract<Location, 'chicago' | 'cook'>) {
   const late = layer(location).limits.late!;
-  const base = late.base ?? 0;
-  const threshold = late.threshold ?? 0;
-  const rate = late.rate ?? 0;
   return {
-    text: `${money(base)} per month for the first ${money(threshold)} of monthly rent, plus ${rate * 100}% per month of the rent above ${money(threshold)}`,
-    cap: (rent: number) => Math.round((base + rate * Math.max(0, rent - threshold)) * 100) / 100,
+    text: lateFormulaText(late, money),
+    cap: (rent: number) => lateFeeLimit(late, rent),
     source: late.source,
   };
 }
 
-const chicagoLaw = {
+export const chicagoLaw = {
   name: 'Chicago Residential Landlord and Tenant Ordinance',
   identifier: 'Chicago Municipal Code ch. 5-12',
   url: citationUrl('Chicago Municipal Code ch. 5-12'),
   jurisdiction: 'Chicago, Illinois',
 };
-const cookLaw = {
+export const cookLaw = {
   name: 'Cook County Residential Tenant and Landlord Ordinance',
   identifier: 'Cook County Code ch. 42, art. IV',
   url: citationUrl('Cook County Code ch. 42, art. IV'),

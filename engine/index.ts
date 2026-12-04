@@ -1,8 +1,9 @@
 export * from './types';
 export * from './format';
 export { matchName, suggestedPurposes } from './names';
+export { depositInstallments, depositLimit, lastDayWithin, lateChargesTotal, lateFeeLimit, lateFormulaText, type LateCharges } from './localLimits';
 export { assessApplicability, leaseTimingFromDate, normalizeLeaseTiming } from './applicability';
-export { chargeGroups, evaluateFee, evaluateFees, groupWording, resolveOutcome, HEADLINE } from './evaluate';
+export { chargeGroups, evaluateFee, evaluateFees, groupWording, resolveOutcome, HEADLINE, LEASE_TERM_HEADLINE } from './evaluate';
 export { summarize, buildReportText, type Summary } from './summary';
 export { extractFeeCandidates, findFeesInText, parseFeeLine, type FeeCandidate, type FoundFee, type TypedFee } from './extract';
 export { checkListing, type ListingItem, type ListingReport } from './listing';

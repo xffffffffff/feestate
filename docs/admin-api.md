@@ -1,4 +1,4 @@
-# Admin console and runtime settings — contract (v1.9, 2026-11-28: the `renters-insurance` question targets the new page; v1.8, 2026-11-26: AI citations can reach OpenAI through a compatible relay (`AI_CITATIONS_OPENAI_BASE_URL`), official sources are never pages to win, three questions target new pages (`pet-fee`, `move-in-fee`, `utility-fee`); v1.7, 2026-11-26: AI citations (58 questions), owner-added competitor pages; v1.6, 2026-11-23: Bing keyword research fixed (`country=us`, dates, last 4 weeks, failure log); v1.5, 2026-11-20: IndexNow; v1.4, 2026-11-20: Google index status; v1.3, 2026-11-20: search data, competitor pages and page ideas; v1.2, 2026-11-19: banner end, refunds apart from revokes, new events)
+# Admin console and runtime settings — contract (v1.10, 2026-12-04: the `chicago-late-fee` and `cook-deposit` questions target the new late fee calculator and Cook County deposit pages; v1.9, 2026-11-28: the `renters-insurance` question targets the new page; v1.8, 2026-11-26: AI citations can reach OpenAI through a compatible relay (`AI_CITATIONS_OPENAI_BASE_URL`), official sources are never pages to win, three questions target new pages (`pet-fee`, `move-in-fee`, `utility-fee`); v1.7, 2026-11-26: AI citations (58 questions), owner-added competitor pages; v1.6, 2026-11-23: Bing keyword research fixed (`country=us`, dates, last 4 weeks, failure log); v1.5, 2026-11-20: IndexNow; v1.4, 2026-11-20: Google index status; v1.3, 2026-11-20: search data, competitor pages and page ideas; v1.2, 2026-11-19: banner end, refunds apart from revokes, new events)
 
 The admin console is a static page at `/admin/` (same site, `noindex`) that talks to the backend
 under `/api/admin/`. This document is the contract between the page (Claude) and the backend
@@ -515,8 +515,8 @@ comparisons only ever compare the same text (the console also compares the store
 | `hotline-fee` | Can an Illinois landlord charge tenants for a maintenance hotline? | `/il/maintenance-hotline-fee/` |
 | `contact-fee` | Can Illinois landlords charge a fee for contacting the landlord or property manager? | `/il/landlord-contact-fee/` |
 | `routine-maintenance-fee` | Can Illinois landlords charge a monthly maintenance fee? | `/il/routine-maintenance-fee/` |
-| `chicago-late-fee` | How much can a Chicago landlord charge for a late fee? | `/il/chicago-rlto/` |
-| `cook-deposit` | Is there a security deposit limit in Cook County, Illinois? | `/il/cook-county-rtlo/` |
+| `chicago-late-fee` | How much can a Chicago landlord charge for a late fee? | `/il/late-fee-calculator/` |
+| `cook-deposit` | Is there a security deposit limit in Cook County, Illinois? | `/il/cook-county-security-deposit/` |
 | `parking-fee` | Can Illinois landlords charge a separate parking fee? | `null` |
 | `utility-fee` | Can Illinois landlords charge tenants for trash, water or other utilities on top of rent? | `/il/utility-fee/` |
 | `payment-fee` | Can an Illinois landlord charge a fee for paying rent online or by credit card? | `null` |

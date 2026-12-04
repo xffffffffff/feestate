@@ -1,4 +1,5 @@
 import { longDate, money, ruleById, whenCharged } from './format';
+import { depositLimit, lateFeeLimit, lateFormulaText, round2 } from './localLimits';
 import { matchName } from './names';
 import type {
   ChargeGroup,
@@ -19,6 +20,9 @@ const SUBSTANCE_RULE = 'il-705-35-e-substance';
 const FIRST_PAGE_RULE = 'il-705-35-b-first-page';
 const LISTING_RULE = 'il-705-35-b-listing';
 const LOCAL_RULE = 'il-705-35-d-local';
+
+/** The headline for a repair claim that belongs in the lease, not on the fee page (purposes.json `lease_term`). */
+export const LEASE_TERM_HEADLINE = 'Not a fee for the fee page — set out damage liability in the lease';
 
 export const HEADLINE: Record<Status, string> = {
   prohibited: 'Prohibited — remove this fee',
@@ -43,7 +47,6 @@ interface Draft {
   citations?: string[];
 }
 
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /**
  * Local fee limits for deposits, move-in fees and late fees (Chicago RLTO, Cook County RTLO).
@@ -80,10 +83,7 @@ function applyLocal(
   };
 
   if (limit.kind === 'late_formula') {
-    const base = limit.base ?? 0;
-    const threshold = limit.threshold ?? 0;
-    const rate = limit.rate ?? 0;
-    const rule = `Under ${layer.name}, a late fee may not be more than ${money(base)} per month for the first ${money(threshold)} of monthly rent, plus ${rate * 100}% per month of the rent above ${money(threshold)}.`;
+    const rule = `Under ${layer.name}, a late fee may not be more than ${lateFormulaText(limit, money)}.`;
     if (rent === null) needRent('late fee limit', rule);
     else if (fee.amount === null) {
       out.status = 'unknown';
@@ -91,7 +91,7 @@ function applyLocal(
       out.explanation = rule;
       out.flags.push('amount_missing');
     } else {
-      const cap = round2(base + rate * Math.max(0, rent - threshold));
+      const cap = lateFeeLimit(limit, rent);
       if (fee.amount > cap) {
         out.status = 'conditional';
         out.headline = `Above the ${layer.shortName} late fee limit`;
@@ -113,7 +113,7 @@ function applyLocal(
       out.explanation = rule;
       out.flags.push('amount_missing');
     } else {
-      const cap = round2(months * rent);
+      const cap = depositLimit(limit, rent);
       if (fee.amount > cap) {
         out.status = 'conditional';
         out.headline = `Above the ${layer.shortName} deposit limit`;
@@ -529,7 +529,7 @@ export function evaluateFee(fee: FeeInput, ctx: EvalContext, rs: Ruleset): FeeRe
         // attorney, 2026-11-21). Kept out of the fee page, the addendum's fee lists and the listing.
         draft = {
           status: 'clear',
-          headline: 'Not a fee for the fee page — set out damage liability in the lease',
+          headline: LEASE_TERM_HEADLINE,
           explanation: outcome.note,
           ruleIds: [...(outcome.relatedRules ?? []), SUBSTANCE_RULE],
           actions: [
@@ -708,12 +708,12 @@ export function chargeGroups(fees: FeeInput[], ctx: EvalContext, rs: Ruleset): C
   if (layer && rent !== null) {
     const late = layer.limits.late;
     if (late?.kind === 'late_formula') {
-      const cap = round2((late.base ?? 0) + (late.rate ?? 0) * Math.max(0, rent - (late.threshold ?? 0)));
+      const cap = lateFeeLimit(late, rent);
       add('late', priced.filter((f) => f.purpose === 'deposit_movein_late' && f.subPurpose === 'late'), cap);
     }
     const deposit = layer.limits.deposit;
     if (deposit?.kind === 'months_cap') {
-      add('deposit', priced.filter((f) => f.purpose === 'deposit_movein_late' && f.subPurpose === 'deposit'), round2((deposit.months ?? 0) * rent));
+      add('deposit', priced.filter((f) => f.purpose === 'deposit_movein_late' && f.subPurpose === 'deposit'), depositLimit(deposit, rent));
     }
   }
   return out;

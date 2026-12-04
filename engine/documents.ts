@@ -1,4 +1,5 @@
 import { longDate, money, whenCharged } from './format';
+import { depositLimit, lateFeeLimit, lateFormulaText } from './localLimits';
 import type { ApplicabilityOutcome, FeeInput, FeeResult, Ruleset } from './types';
 
 // A small block model shared by the on-screen preview, the print view and the Word export.
@@ -724,20 +725,14 @@ export function buildLocalCard(args: { rs: Ruleset; location: 'chicago' | 'cook'
   const rows: string[][] = [];
   const late = layer.limits.late;
   if (late && late.kind === 'late_formula') {
-    const base = late.base ?? 0;
-    const threshold = late.threshold ?? 0;
-    const rate = late.rate ?? 0;
-    let rule = `${money(base)} per month for the first ${money(threshold)} of monthly rent, plus ${rate * 100}% per month of the rent above ${money(threshold)}.`;
-    if (monthlyRent !== null) {
-      const cap = Math.round((base + rate * Math.max(0, monthlyRent - threshold)) * 100) / 100;
-      rule += ` At ${money(monthlyRent)} rent: ${money(cap)} per month.`;
-    }
+    let rule = `${lateFormulaText(late, money)}.`;
+    if (monthlyRent !== null) rule += ` At ${money(monthlyRent)} rent: ${money(lateFeeLimit(late, monthlyRent))} per month.`;
     rows.push(['Late fee limit', rule, late.source ?? '']);
   }
   const deposit = layer.limits.deposit;
   if (deposit) {
     let rule = deposit.kind === 'months_cap' ? `Not more than ${deposit.months} times the monthly rent, whatever it is called.` : (deposit.note ?? '');
-    if (deposit.kind === 'months_cap' && monthlyRent !== null) rule += ` At ${money(monthlyRent)} rent: ${money((deposit.months ?? 0) * monthlyRent)}.`;
+    if (deposit.kind === 'months_cap' && monthlyRent !== null) rule += ` At ${money(monthlyRent)} rent: ${money(depositLimit(deposit, monthlyRent))}.`;
     rows.push(['Security deposit amount', rule, deposit.source ?? '']);
   }
   const moveIn = layer.limits.move_in;

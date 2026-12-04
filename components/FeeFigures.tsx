@@ -1,5 +1,8 @@
 import type { CSSProperties } from 'react';
 import { money } from '@/engine/format';
+import { depositInstallments, depositLimit } from '@/engine/localLimits';
+import { buildGlossary } from '@/content/il/glossary';
+import { ilRuleset } from '@/rules/il';
 import { EXAMPLE_RENT, cookDepositMonths, feePageExcerpt, lateCap, lateCurves, moveInLocal, pestBranches, type FeePageFocus } from '@/content/il/fee-figures';
 import { DocBlocks } from './DocBlocks';
 import { LoopFigure } from './LoopFigure';
@@ -186,6 +189,105 @@ export function DepositLimits() {
             </div>
           ))}
         </div>
+      }
+    />
+  );
+}
+
+// ---------- suburban Cook County: the deposit cap and the installments above one month ----------
+
+/** A made-up rent that splits evenly, for the Cook County deposit figure. */
+export const COOK_PLAN_RENT = 1200;
+
+export function CookDepositPlan({ installments }: { installments: number }) {
+  const rent = COOK_PLAN_RENT;
+  const months = cookDepositMonths();
+  const cap = depositLimit({ months }, rent);
+  const split = depositInstallments(cap, rent, installments)!;
+  const label = `Fictional example at ${money(rent)} monthly rent. The deposit cap in suburban Cook County is ${months} times the rent, ${money(cap)} (§ 42-111(a)). Of that, up to one month’s rent, ${money(rent)}, is paid as usual; the ${money(split.above)} above one month’s rent may be paid, at the tenant’s choice, in up to ${installments} equal installments of ${money(split.each)} within six months after the lease takes effect (§ 42-111(b)).`;
+  return (
+    <Figure
+      caption={`Fictional example at ${money(rent)} monthly rent, with the deposits at the cap. The tenant may also pay the part above one month’s rent with the rest of the deposit, or in fewer installments.`}
+      drawing={
+        <div className="plan" role="img" aria-label={label}>
+          <div className="plan-bar" aria-hidden="true">
+            <div className="plan-month" style={{ flexGrow: rent }}>
+              <strong>{money(rent)}</strong>
+              <span>Up to one month’s rent</span>
+            </div>
+            <div className="plan-above" style={{ flexGrow: split.above }}>
+              <div className="plan-parts">
+                {Array.from({ length: installments }, (_, i) => (
+                  <span key={i} className="plan-part">
+                    {i + 1}
+                  </span>
+                ))}
+              </div>
+              <span className="plan-above-text">
+                <strong>{money(split.above)}</strong> above it: {installments} × {money(split.each)}
+              </span>
+            </div>
+          </div>
+          <div className="plan-scale" aria-hidden="true">
+            <span>$0</span>
+            <span>
+              Cap: {money(cap)} ({months} × rent) · {'§\u00a042-111(a)'}
+            </span>
+          </div>
+          <p className="plan-note" aria-hidden="true">
+            Installments: at the tenant’s choice, paid in full within six months after the lease takes effect · {'§\u00a042-111(b)'}
+          </p>
+        </div>
+      }
+    />
+  );
+}
+
+// ---------- the fee name glossary: one name, two kinds of charge, the answer decides ----------
+
+/** The example name, and the two answers the figure follows (purposes.json option ids). */
+const NAME_EXAMPLE = { name: 'Move-in inspection fee', answers: [['maintenance', 'walkthrough'], ['deposit_movein_late', 'move_in']] as const };
+
+export function NameDecision() {
+  const { sections } = buildGlossary();
+  const rows = NAME_EXAMPLE.answers.map(([purpose, option]) => {
+    const s = sections.find((x) => x.purpose === purpose)!;
+    const optionLabel = ilRuleset.purposes.find((p) => p.id === purpose)!.options.find((o) => o.id === option)!.label;
+    const a = s.answers.find((x) => x.label === optionLabel)!;
+    return { kind: s.label, answer: a.label, result: a.result, status: a.status, source: a.source };
+  });
+  const label = `How FeeState’s checker handles the name “${NAME_EXAMPLE.name}”. The name matches two kinds of charge: ${rows
+    .map((r) => r.kind)
+    .join(', and ')}. What the fee pays for decides: ${rows
+    .map((r) => `if it pays for “${r.answer}”, the checker says: ${r.result}${r.source ? ` (${r.source})` : ''}`)
+    .join('; ')}. The name alone gives no result.`;
+  return (
+    <Figure
+      caption={`How the fee checker handles the name “${NAME_EXAMPLE.name}”: the name only suggests which kinds of charge to ask about, and the answer to what the fee pays for decides. An illustration, not a result for any lease.`}
+      drawing={
+        <LoopFigure label={label}>
+          <div className="split">
+            <div className="split-fee">
+              <span className="split-name">{NAME_EXAMPLE.name}</span>
+              <span className="split-amount">The name alone: no result</span>
+            </div>
+            <p className="split-q">What does it pay for?</p>
+            <ul className="split-parts">
+              {rows.map((r, i) => (
+                <li key={r.answer} style={{ '--i': i } as CSSProperties}>
+                  <span className="split-what">
+                    {r.answer}
+                    <span className="split-kind">{r.kind}</span>
+                  </span>
+                  <span className="split-result">
+                    {r.status ? <span className={`badge ${r.status}`}>{r.status === 'disclose' ? 'Disclose' : r.result}</span> : null}
+                    <span className="split-note">{r.status === 'disclose' ? r.result : (r.source ?? '')}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </LoopFigure>
       }
     />
   );
