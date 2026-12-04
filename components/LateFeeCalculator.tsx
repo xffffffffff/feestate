@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useId, useState } from 'react';
-import { lastDayWithin, lateChargesTotal, lateFeeLimit, lateFormulaText, money, type LateCharges } from '@/engine';
+import { lastDayWithin, lateChargesTotal, lateFeeLimit, lateFormulaText, money, round2, type LateCharges } from '@/engine';
 import { Choices, MoneyInput } from '@/components/ui/bits';
 import { checkerLink } from '@/lib/checkerPrefill';
 
@@ -140,31 +140,38 @@ function Result({
   elsewhere: string;
 }) {
   const entered = [charges.flat, charges.percent, charges.daily].some((v) => v !== null && v > 0);
-  const total = rent !== null ? lateChargesTotal(charges, rent) : null;
-  const breakdown = rent !== null && entered ? <Breakdown charges={charges} rent={rent} total={total!} /> : null;
+  // A percentage needs the rent; flat and daily charges add up without it.
+  const rentKnown = rent !== null && rent > 0;
+  const total = entered && (rentKnown || !charges.percent) ? lateChargesTotal(charges, rent ?? 0) : null;
 
   if (!where) return <p className="calc-empty">Choose where the property is and enter the monthly rent.</p>;
 
-  if (!place) {
+  // No local limit to compare with: the total of the late charges is the result.
+  if (!place || coverage === 'excluded' || coverage === 'own_ordinance') {
+    const headline = !place ? 'No local late fee limit is worked out here' : `The ${place.shortName} limit is not applied`;
+    const note = !place ? elsewhere : coverage === 'excluded' ? place.excluded.note : place.ownOrdinance!.note;
     return (
       <>
-        <p className="calc-headline">No local late fee limit is worked out here</p>
-        <p>{elsewhere}</p>
-        {breakdown}
+        {total !== null ? (
+          <>
+            <p className="calc-label">Your late charges on one month’s rent{rentKnown ? ` at ${money(rent!)} rent` : ''}</p>
+            <p className="calc-figure">{money(total)}</p>
+            <Parts charges={charges} rent={rent} />
+          </>
+        ) : null}
+        <div className={total !== null ? 'calc-note' : undefined}>
+          <p className="calc-headline">{headline}</p>
+          <p>{note}</p>
+        </div>
+        {total === null ? (
+          <p className="small muted">
+            {entered ? 'Enter the monthly rent to work out the percentage.' : 'Add your late charges to add them up.'}
+          </p>
+        ) : null}
       </>
     );
   }
-  if (coverage === 'excluded' || coverage === 'own_ordinance') {
-    const note = coverage === 'excluded' ? place.excluded.note : place.ownOrdinance!.note;
-    return (
-      <>
-        <p className="calc-headline">The {place.shortName} limit is not applied</p>
-        <p>{note}</p>
-        {breakdown}
-      </>
-    );
-  }
-  if (rent === null || rent <= 0) {
+  if (!rentKnown) {
     return (
       <>
         <p className="calc-headline">Enter the monthly rent to work out the {place.shortName} limit</p>
@@ -175,27 +182,45 @@ function Result({
     );
   }
 
-  const limit = lateFeeLimit(place, rent);
-  const over = entered && total! > limit;
-  const days = entered ? lastDayWithin(charges, rent, limit) : null;
+  const limit = lateFeeLimit(place, rent!);
+  const over = total !== null && total > limit;
+  const days = total !== null ? lastDayWithin(charges, rent!, limit) : null;
+  const limitLabel = `Highest late fee per month at ${money(rent!)} rent`;
   return (
     <>
-      <p className="calc-label">Highest late fee per month at {money(rent)} rent</p>
-      <p className="calc-figure">{money(limit)}</p>
+      {total !== null ? (
+        <div className="calc-pair">
+          <div>
+            <p className="calc-label">{limitLabel}</p>
+            <p className="calc-figure">{money(limit)}</p>
+          </div>
+          <div>
+            <p className="calc-label">Your late charges on one month’s rent</p>
+            <p className={`calc-figure ${over ? 'over' : 'within'}`}>{money(total)}</p>
+          </div>
+        </div>
+      ) : (
+        <>
+          <p className="calc-label">{limitLabel}</p>
+          <p className="calc-figure">{money(limit)}</p>
+        </>
+      )}
       <p className="small">
         {coverage === 'unsure' ? 'Worked out as if the ordinance covers this unit. ' : null}
         {capitalize(lateFormulaText(place, money))}, for all late charges on one month’s rent together.{' '}
         <span className="cite">{place.source}</span>
       </p>
-      {entered ? (
+      {total !== null ? (
         <div className={`panel ${over ? 'danger' : 'info'} calc-verdict`}>
           <strong>
             <span className={`badge ${over ? 'conditional' : 'clear'}`}>{over ? 'Over a limit' : 'No issue in this check'}</span>{' '}
             {over ? `Above the ${place.shortName} late fee limit` : `Within the ${place.shortName} late fee limit`}
           </strong>
-          {breakdown}
+          <Parts charges={charges} rent={rent} />
           {over ? (
-            <p>Reduce the late charges on one month’s rent to {money(limit)} or less.</p>
+            <p>
+              Late charges of {money(total)} are {money(round2(total - limit))} over. Reduce them to {money(limit)} or less.
+            </p>
           ) : (
             <p className="small">
               Based on your answers, this check found no issue under the provision listed above. It checks only the
@@ -223,16 +248,18 @@ function Result({
   );
 }
 
-function Breakdown({ charges, rent, total }: { charges: LateCharges; rent: number; total: number }) {
+/** How the total is made up: "$20.00 flat + 10% of $2,323.00 ($232.30) + $22.00 a day × 30 days ($660.00)". */
+function Parts({ charges, rent }: { charges: LateCharges; rent: number | null }) {
   const parts: string[] = [];
   if (charges.flat) parts.push(`${money(charges.flat)} flat`);
-  if (charges.percent) parts.push(`${charges.percent}% of ${money(rent)} (${money(Math.round(charges.percent * rent) / 100)})`);
-  if (charges.daily) parts.push(`${money(charges.daily)} a day × ${charges.days ?? 0} (${money(Math.round(charges.daily * (charges.days ?? 0) * 100) / 100)})`);
-  return (
-    <p className="calc-breakdown">
-      Your late charges on one month’s rent: {parts.join(' + ')} = <strong>{money(total)}</strong>
-    </p>
-  );
+  if (charges.percent && rent) parts.push(`${charges.percent}% of ${money(rent)} (${money(round2((charges.percent * rent) / 100))})`);
+  if (charges.daily) {
+    const n = charges.days ?? 0;
+    parts.push(`${money(charges.daily)} a day × ${n} day${n === 1 ? '' : 's'} (${money(round2(charges.daily * n))})`);
+  }
+  // A flat fee alone needs no working.
+  if (parts.length === 1 && charges.flat) return null;
+  return <p className="small calc-breakdown">{parts.join(' + ')}</p>;
 }
 
 function NumberInput({

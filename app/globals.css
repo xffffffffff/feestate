@@ -4396,6 +4396,37 @@ table.data th {
   color: var(--brand-ink);
   font-variant-numeric: tabular-nums;
 }
+.calc-result .calc-figure {
+  margin-bottom: 10px;
+}
+.calc-figure.over {
+  color: var(--red);
+}
+.calc-figure.within {
+  color: var(--green);
+}
+/* The limit and the late charges side by side, figures on one line whatever the labels' length. */
+.calc-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px 20px;
+  margin-bottom: 0.8em;
+}
+.calc-pair > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.calc-pair p:last-child {
+  margin-bottom: 0;
+}
+.calc-pair .calc-figure {
+  font-size: 2.1rem;
+}
+.calc-note {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
 .calc-verdict {
   margin-top: 4px;
 }

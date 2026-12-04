@@ -1,7 +1,7 @@
 export * from './types';
 export * from './format';
 export { matchName, suggestedPurposes } from './names';
-export { depositInstallments, depositLimit, lastDayWithin, lateChargesTotal, lateFeeLimit, lateFormulaText, type LateCharges } from './localLimits';
+export { depositInstallments, depositLimit, lastDayWithin, lateChargesTotal, lateFeeLimit, lateFormulaText, round2, type LateCharges } from './localLimits';
 export { assessApplicability, leaseTimingFromDate, normalizeLeaseTiming } from './applicability';
 export { chargeGroups, evaluateFee, evaluateFees, groupWording, resolveOutcome, HEADLINE, LEASE_TERM_HEADLINE } from './evaluate';
 export { summarize, buildReportText, type Summary } from './summary';
