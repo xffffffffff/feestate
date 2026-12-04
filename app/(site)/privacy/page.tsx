@@ -113,6 +113,15 @@ export default function Privacy() {
                 ? 'Payments are processed by Stripe. Card and wallet details are typed into Stripe’s own secure fields on the checkout page; they never reach our server and we never see card numbers. When you start a payment, our server stores the email address you give at checkout, the product, the amount, the payment status and Stripe’s payment reference. It keeps that record also when the payment is not completed, so that an interrupted payment can be checked instead of charged twice; your browser keeps a note of the order number until the purchase is unlocked. The email is used for your receipt, to send you a one-time link when you ask to restore the purchase on another browser, and to find your order if you contact us. It is not used for marketing. Restore links are delivered by Resend, an email service, which receives your address and the message for that purpose. Each time you open a paid tool, your browser sends a signed token to our server to confirm the purchase is still active; the token identifies the purchase and nothing else. Your fee list and documents are never sent.'
                 : 'Nothing on the site is on sale right now, and no payment service is loaded. When paid tools go on sale, payments will be processed by Stripe: card details will go to Stripe only, and our server will store your checkout email, the product, the amount and the payment status. The email will be used for the receipt and for one-time restore links (delivered by Resend), not for marketing. This section will be updated when that happens.'}
             </li>
+            <li id="videos">
+              <strong>Videos.</strong> Some pages show a {BRAND} video hosted on YouTube, a Google
+              service. Until you press play, the page shows a still image served by this site and
+              loads nothing from YouTube. When you press play or choose a chapter, the player loads
+              from youtube-nocookie.com, YouTube’s privacy-enhanced mode. From then on Google receives
+              your IP address, browser and device information and the address of this site, and
+              YouTube may store data in your browser; Google processes this under its own privacy
+              policy. The links under each video also open it on youtube.com.
+            </li>
             <li>
               <strong>Email alerts.</strong> Where the site offers an “email me when the rules
               change” form, it opens on a third-party email service. We do not send it your fee
@@ -133,7 +142,8 @@ export default function Privacy() {
             {GA_COOKIES}) for visitors outside the European Economic Area, the United Kingdom and
             Switzerland; for visitors in those regions it sets none. You can block or delete these
             cookies in your browser without affecting the tools. Cloudflare may set cookies that are
-            strictly necessary for security.
+            strictly necessary for security. If you play a video, YouTube may set its own cookies or
+            similar browser storage; until you press play, it sets none.
           </p>
 
           <h2 id="complaints">Questions and complaints</h2>
@@ -155,7 +165,7 @@ export default function Privacy() {
           <h2>Changes</h2>
           <p>
             If the data flows above change, this page changes first, with the date. Last updated
-            November 19, 2026.
+            December 4, 2026.
           </p>
         </article>
       </main>

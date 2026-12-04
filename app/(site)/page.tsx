@@ -10,14 +10,16 @@ import { HEADLINE, STATUS_SHORT } from '@/engine';
 import { ilRuleset as rs } from '@/rules/il';
 import { Price, PromoNote } from '@/components/Price';
 import { SiteFooter, SiteHeader } from '@/components/SiteChrome';
+import { VideoFigure } from '@/components/VideoFigure';
 import { IL_KEY_FACTS, localLimitsAt } from '@/content/il/facts';
 import { Cite } from '@/content/il/pages-law';
 import { IL_FAQS } from '@/content/il/pages-ref';
 import { sampleResult, shortCite } from '@/content/il/pages-sample';
+import { INTRO_VIDEO, INTRO_VIDEO_CAPTION } from '@/content/il/video';
 import { frequencyLabel, longDate, money, STATUS_LABEL } from '@/engine/format';
 import { PACK_INCLUDES } from '@/lib/products';
-import { BRAND, PRODUCTS, SELLER_NAME } from '@/lib/site';
-import { jsonLd, shareMetadata, siteGraph } from '@/lib/structuredData';
+import { BRAND, PRODUCTS, SELLER_NAME, SITE_URL } from '@/lib/site';
+import { jsonLd, shareMetadata, siteGraph, videoNode } from '@/lib/structuredData';
 
 const title = `${BRAND} | Rental fee checks and disclosure documents`;
 const description =
@@ -93,7 +95,10 @@ export default function Home() {
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(siteGraph()) }} />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: jsonLd([...siteGraph(), videoNode(INTRO_VIDEO, `${SITE_URL}/`)]) }}
+      />
       <SiteHeader />
       <main className="wrap home">
         {/* 1. What the product does, and one real result from the engine */}
@@ -178,6 +183,12 @@ export default function Home() {
             <Link href="/il/hb-3564/">HB 3564 explained</Link> ·{' '}
             <Link href="/il/">Illinois rules and tools</Link>
           </p>
+        </section>
+
+        {/* The overview video: the law and one fee checked, in 100 seconds */}
+        <section className="home-section" aria-labelledby="home-video">
+          <h2 id="home-video">Watch the 100-second overview</h2>
+          <VideoFigure video={INTRO_VIDEO} caption={INTRO_VIDEO_CAPTION} wide />
         </section>
 
         {/* 3. How a check works */}

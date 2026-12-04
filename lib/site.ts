@@ -8,6 +8,9 @@ export const SITE_LAUNCHED = '2026-11-17';
 
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://feestate.com').replace(/\/+$/, '');
 
+/** FeeState's YouTube channel (footer link, Organization sameAs). Videos: lib/video.ts. */
+export const YOUTUBE_CHANNEL_URL = 'https://www.youtube.com/@feestate_W';
+
 /**
  * Google Tag Manager container (Google Analytics is configured inside it). Set
  * NEXT_PUBLIC_GTM_ID to another id to change it, or to an empty string to load no analytics.

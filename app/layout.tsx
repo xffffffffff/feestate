@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { API_BASE, BRAND, GTM_ID, SITE_URL, STRIPE_PUBLISHABLE_KEY } from '@/lib/site';
+import { YOUTUBE_FRAME_ORIGIN } from '@/lib/video';
 
 // Root layout: only what every page needs, public site and admin console alike. The public
 // site's stylesheet, checkout dialog, banner and analytics live in app/(site)/layout.tsx; the
@@ -44,6 +45,8 @@ const gtmConnect = gtm
   : '';
 const gtmImg = gtm ? 'https://www.googletagmanager.com https://*.google-analytics.com' : '';
 const apiOrigin = origin(API_BASE); // empty when the API is same-origin (/api)
+// The YouTube player (youtube-nocookie.com), loaded only after a visitor presses play on a video
+// (lib/video.ts); the poster before that is served from this site. The privacy page says the same.
 // Stripe's own origins, allowed only in builds that can take payments.
 const stripe = Boolean(STRIPE_PUBLISHABLE_KEY);
 const list = (...parts: string[]) => parts.filter(Boolean).join(' ');
@@ -54,7 +57,7 @@ const CSP = [
   list("img-src 'self' data: blob:", gtmImg, stripe ? 'https://*.stripe.com' : ''),
   "font-src 'self' data:",
   list("connect-src 'self'", gtmConnect, apiOrigin, stripe ? 'https://api.stripe.com https://m.stripe.network' : ''),
-  list('frame-src', stripe ? 'https://js.stripe.com https://hooks.stripe.com https://m.stripe.network' : "'none'"),
+  list('frame-src', YOUTUBE_FRAME_ORIGIN, stripe ? 'https://js.stripe.com https://hooks.stripe.com https://m.stripe.network' : ''),
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

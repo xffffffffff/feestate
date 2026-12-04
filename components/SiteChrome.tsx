@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { longDate } from '@/engine/format';
 import { RestoreLink } from '@/components/RestoreLink';
-import { BRAND, SELLER_ADDRESS, SELLER_NAME, SELLER_REGISTRATION, STATES } from '@/lib/site';
+import { BRAND, SELLER_ADDRESS, SELLER_NAME, SELLER_REGISTRATION, STATES, YOUTUBE_CHANNEL_URL } from '@/lib/site';
 import { getRuleset } from '@/rules';
 import { getMenu, getPages } from '@/content';
 import { HeaderNav } from './HeaderNav';
@@ -121,6 +121,11 @@ export function SiteFooter({ state }: { state?: string }) {
               </li>
               <li>
                 <RestoreLink>Restore a purchase</RestoreLink>
+              </li>
+              <li>
+                <a href={YOUTUBE_CHANNEL_URL} rel="noopener noreferrer">
+                  Videos on YouTube
+                </a>
               </li>
             </ul>
           </div>

@@ -1,6 +1,7 @@
 import { isoToChicago } from './chicagoTime';
 import { parseBuildPrices } from './buildPrices';
-import { BRAND, PRODUCTS, SELLER_COMPANY_NUMBER, SELLER_NAME, SITE_URL, type ProductId } from './site';
+import { BRAND, PRODUCTS, SELLER_COMPANY_NUMBER, SELLER_NAME, SITE_URL, YOUTUBE_CHANNEL_URL, type ProductId } from './site';
+import { isoDuration, youtubeWatchUrl, type SiteVideo } from './video';
 
 // schema.org data shared by the page templates. Everything here has to match what the page shows.
 
@@ -45,6 +46,7 @@ export function siteGraph(): Node[] {
       ...organizationRef,
       legalName: SELLER_NAME,
       logo: `${SITE_URL}/icon.png`,
+      sameAs: [YOUTUBE_CHANNEL_URL],
       identifier: { '@type': 'PropertyValue', propertyID: 'UK Companies House number', value: SELLER_COMPANY_NUMBER },
       address: {
         '@type': 'PostalAddress',
@@ -107,4 +109,29 @@ export function legislationNode(name: string, identifier: string, url: string | 
 /** JSON for a <script type="application/ld+json">, safe to place in HTML. */
 export function jsonLd(graph: Node[]): string {
   return JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(/</g, '\\u003c');
+}
+
+/** schema.org VideoObject for a page that shows the video, with one Clip per chapter. */
+export function videoNode(video: SiteVideo, pageUrl: string): Node {
+  return {
+    '@type': 'VideoObject',
+    '@id': `${pageUrl}#video`,
+    name: video.title,
+    description: video.description,
+    thumbnailUrl: [`${SITE_URL}${video.poster.src}`, `https://i.ytimg.com/vi/${video.id}/maxresdefault.jpg`],
+    uploadDate: video.uploadDate,
+    duration: isoDuration(video.seconds),
+    embedUrl: `https://www.youtube.com/embed/${video.id}`,
+    url: youtubeWatchUrl(video.id),
+    inLanguage: 'en-US',
+    publisher: organizationRef,
+    creator: { '@type': 'Organization', name: BRAND, url: `${SITE_URL}/` },
+    hasPart: video.chapters.map((c, i) => ({
+      '@type': 'Clip',
+      name: c.label,
+      startOffset: c.start,
+      endOffset: video.chapters[i + 1]?.start ?? video.seconds,
+      url: youtubeWatchUrl(video.id, c.start),
+    })),
+  };
 }

@@ -1,9 +1,11 @@
 import Link from 'next/link';
 import { BannedFeesTable } from '@/components/BannedFeesTable';
 import { CheckerCta } from '@/components/CheckerCta';
+import { VideoFigure } from '@/components/VideoFigure';
 import { checkerHref } from '@/lib/checkerPrefill';
 import type { ContentPage } from '../types';
 import { citationUrl } from './citations';
+import { INTRO_VIDEO, INTRO_VIDEO_CAPTION } from './video';
 
 const UPDATED = '2026-11-18';
 
@@ -27,7 +29,8 @@ export const lawPage: ContentPage = {
   h1: 'Illinois HB 3564: what the 2027 rental fee law requires of landlords',
   lede: 'HB 3564 adds a new Section 35 to the Landlord and Tenant Act. It applies to residential lease agreements entered into after the January 1, 2027 effective date. Here is what it requires, who it covers, and what it leaves alone.',
   short: 'HB 3564 explained',
-  updated: '2026-11-26',
+  updated: '2026-12-04',
+  video: INTRO_VIDEO,
   Body: () => (
     <>
       <h2 id="summary">The short version</h2>
@@ -63,6 +66,7 @@ export const lawPage: ContentPage = {
           <Cite>§35(f)</Cite>
         </li>
       </ul>
+      <VideoFigure video={INTRO_VIDEO} caption={INTRO_VIDEO_CAPTION} />
 
       <h2 id="timeline">Timeline, and why you will see two effective dates</h2>
       <div className="table-scroll">

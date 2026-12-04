@@ -30,7 +30,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     }
   }
   entries.push({ url: `${SITE_URL}/about/`, lastModified: '2026-11-26', changeFrequency: 'yearly', priority: 0.3 });
-  entries.push({ url: `${SITE_URL}/privacy/`, lastModified: '2026-11-19', changeFrequency: 'yearly', priority: 0.2 });
+  entries.push({ url: `${SITE_URL}/privacy/`, lastModified: '2026-12-04', changeFrequency: 'yearly', priority: 0.2 });
   entries.push({ url: `${SITE_URL}/terms/`, lastModified: '2026-11-18', changeFrequency: 'yearly', priority: 0.2 });
   return entries;
 }

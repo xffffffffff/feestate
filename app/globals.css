@@ -4535,3 +4535,155 @@ table.data th {
 .glossary-q {
   margin-top: 1.2em;
 }
+
+/* ---------- Video (components/VideoBlock.tsx) ----------
+   A still from this site with a play button; the YouTube player replaces it only after a click.
+   Stacked in articles; on the home page (.wide) the chapters sit beside the player. */
+
+.video-figure {
+  margin: 1.6em 0 2em;
+}
+.home-section .video-figure {
+  margin: 0;
+}
+.video-figure figcaption {
+  margin-top: 10px;
+  font-size: 0.82rem;
+  color: var(--ink-3);
+  max-width: 72ch;
+}
+.video {
+  display: grid;
+  gap: 14px;
+}
+@media (min-width: 921px) {
+  .video.wide {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    gap: 28px;
+    align-items: start;
+  }
+}
+.video-stage {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface-2);
+  box-shadow: var(--shadow);
+}
+.video-stage iframe,
+.video-poster,
+.video-poster img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.video-poster img {
+  object-fit: cover;
+  transition: transform 0.5s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.video-poster:hover img {
+  transform: scale(1.015);
+}
+.video-poster:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+  border-radius: var(--radius);
+}
+/* Sized to the poster, so on a phone it covers as little of the still as on a desktop */
+.video-play {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: clamp(48px, 10%, 76px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--brand);
+  color: #fff;
+  box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.55), 0 10px 28px rgba(15, 52, 45, 0.35);
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+.video-play svg {
+  width: 42%;
+  height: 42%;
+  margin-left: 6%;
+  fill: currentColor;
+}
+.video-poster:hover .video-play,
+.video-poster:focus-visible .video-play {
+  transform: translate(-50%, -50%) scale(1.06);
+  background: var(--brand-ink);
+}
+/* The still has its own "Fictional example" label bottom right, so the length goes top right */
+.video-length {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(23, 32, 46, 0.82);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.video-chapters-title {
+  margin: 0 0 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.video .video-chapters {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+.video .video-chapters li {
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+}
+.video-chapters a {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  padding: 9px 6px;
+  color: var(--ink);
+  text-decoration: none;
+  line-height: 1.35;
+}
+.video-chapters a:hover {
+  color: var(--brand-ink);
+  background: var(--brand-soft);
+}
+.video-chapters time {
+  flex: none;
+  min-width: 2.6em;
+  color: var(--brand);
+  font-weight: 650;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+.video-note {
+  margin: 10px 0 0;
+  font-size: 0.82rem;
+  color: var(--ink-3);
+}
+@media (prefers-reduced-motion: reduce) {
+  .video-poster img,
+  .video-play {
+    transition: none;
+  }
+  .video-poster:hover img {
+    transform: none;
+  }
+}

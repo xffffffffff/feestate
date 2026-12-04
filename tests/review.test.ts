@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getPage, getPages, pageBylineText, pageLastModified } from '@/content';
+import { longDate } from '@/engine/format';
 import { IL_ITEMS } from '@/content/il/items-data';
 import {
   attorneyReviewRows,
@@ -121,9 +122,14 @@ describe('line at the top of a page, and the review table', () => {
       const line = pageBylineText('il', page);
       expect(line, page.slug).toContain(' · Reviewed by an Illinois-licensed attorney on November 26, 2026');
       expect(line, page.slug).not.toContain('in part');
-      expect(line, page.slug).not.toContain('after that review');
+      // A page whose text changed after the review says so, with the date (CLAUDE.md, rule 2).
+      if (page.updated > '2026-11-26') expect(line, page.slug).toContain(` · Updated ${longDate(page.updated)}, after that review`);
+      else expect(line, page.slug).not.toContain('after that review');
       expect(pageLastModified('il', page) >= '2026-11-26', page.slug).toBe(true);
     }
+    expect(pageBylineText('il', getPage('il', 'hb-3564')!)).toBe(
+      'Published November 17, 2026 · Reviewed by an Illinois-licensed attorney on November 26, 2026 · Updated December 4, 2026, after that review',
+    );
     expect(pageBylineText('il', getPage('il', 'chicago-rlto')!)).toBe(
       'Published November 17, 2026 · Reviewed by an Illinois-licensed attorney on November 26, 2026',
     );

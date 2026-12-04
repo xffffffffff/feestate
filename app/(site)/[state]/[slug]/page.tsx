@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { getPage, getPages, pageBylineText, pageLastModified } from '@/content';
 import { longDate } from '@/engine/format';
 import { BRAND, PRODUCTS, SITE_LAUNCHED, SITE_URL, STATES } from '@/lib/site';
-import { SHARE_IMAGE_URL, breadcrumbs, jsonLd, legislationNode, organizationRef, pageTitle, productNode, shareMetadata } from '@/lib/structuredData';
+import { SHARE_IMAGE_URL, breadcrumbs, jsonLd, legislationNode, organizationRef, pageTitle, productNode, shareMetadata, videoNode } from '@/lib/structuredData';
 import { getRuleset } from '@/rules';
 import { checkerHref } from '@/lib/checkerPrefill';
 
@@ -80,6 +80,8 @@ export default async function ContentRoute({ params }: Props) {
       author: organizationRef,
       publisher: organizationRef,
     });
+    // The video the page shows, with its chapters.
+    if (page.video) graph.push(videoNode(page.video, pageUrl));
     if (page.faqs?.length) {
       // The questions and answers shown on the page, word for word.
       graph.push({
