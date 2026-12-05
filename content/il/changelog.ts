@@ -11,6 +11,13 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-12-05',
+    version: '2026-11-23.1',
+    changes: [
+      'Rules unchanged; no result changed. The guide to HB 3564 now gives the heading Section 35 carries in the statute, “Rental fee transparency and limitations”, in its opening paragraph, and its note on the name says that some guides call the section Illinois’s rental fee transparency law. No other wording changed. Added after the Illinois-licensed attorney’s reviews of November 26 and December 3, 2026; this change has not been reviewed by an attorney.',
+    ],
+  },
+  {
     date: '2026-12-04',
     version: '2026-11-23.1',
     changes: [

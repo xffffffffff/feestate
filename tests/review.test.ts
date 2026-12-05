@@ -128,7 +128,7 @@ describe('line at the top of a page, and the review table', () => {
       expect(pageLastModified('il', page) >= '2026-11-26', page.slug).toBe(true);
     }
     expect(pageBylineText('il', getPage('il', 'hb-3564')!)).toBe(
-      'Published November 17, 2026 · Reviewed by an Illinois-licensed attorney on November 26, 2026 · Updated December 4, 2026, after that review',
+      'Published November 17, 2026 · Reviewed by an Illinois-licensed attorney on November 26, 2026 · Updated December 5, 2026, after that review',
     );
     expect(pageBylineText('il', getPage('il', 'chicago-rlto')!)).toBe(
       'Published November 17, 2026 · Reviewed by an Illinois-licensed attorney on November 26, 2026',

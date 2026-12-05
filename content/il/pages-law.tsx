@@ -27,9 +27,9 @@ export const lawPage: ContentPage = {
   description:
     'Illinois HB 3564, for covered leases entered into after January 1, 2027: fee disclosure, ten prohibited fees, the $50 application fee cap and its exception.',
   h1: 'Illinois HB 3564: what the 2027 rental fee law requires of landlords',
-  lede: 'HB 3564 adds a new Section 35 to the Landlord and Tenant Act. It applies to residential lease agreements entered into after the January 1, 2027 effective date. Here is what it requires, who it covers, and what it leaves alone.',
+  lede: 'HB 3564 adds a new Section 35 to the Landlord and Tenant Act, headed “Rental fee transparency and limitations”. It applies to residential lease agreements entered into after the January 1, 2027 effective date. Here is what it requires, who it covers, and what it leaves alone.',
   short: 'HB 3564 explained',
-  updated: '2026-12-04',
+  updated: '2026-12-05',
   video: INTRO_VIDEO,
   Body: () => (
     <>
@@ -226,6 +226,11 @@ export const lawPage: ContentPage = {
       </p>
 
       <h2 id="name">A note on the name</h2>
+      <p>
+        The section’s heading in the statute is “Rental fee transparency and limitations”, so some
+        guides call it Illinois’s rental fee transparency law. That is this section,{' '}
+        <Cite>765 ILCS 705/35</Cite>.
+      </p>
       <p>
         Illinois also passed a Junk Fee Ban Act aimed at businesses in general, such as hotels,
         ticket sellers and restaurants, which also has a January 2027 start date. It is a
