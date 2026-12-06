@@ -11,10 +11,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    date: '2026-12-06',
+    version: '2026-11-23.1',
+    changes: [
+      'Rules unchanged; no result changed. On December 6, 2026, an Illinois-licensed attorney reviewed what was added after the review of December 3, 2026, as published on December 6, at rules version 2026-11-23.1: the late fee calculator, the suburban Cook County security deposits page and the fee name glossary; the guide to HB 3564, with the overview video and the wording added on December 5; the video itself, with its title, description and chapters on YouTube; the Videos section of the privacy page; the links to the new pages; and the documents in the Word document pack. No changes were requested. The line at the top of the guide to HB 3564 and of the three new pages now gives that date; every other page keeps the date of its earlier review.',
+    ],
+  },
+  {
     date: '2026-12-05',
     version: '2026-11-23.1',
     changes: [
-      'Rules unchanged; no result changed. The guide to HB 3564 now gives the heading Section 35 carries in the statute, “Rental fee transparency and limitations”, in its opening paragraph, and its note on the name says that some guides call the section Illinois’s rental fee transparency law. No other wording changed. Added after the Illinois-licensed attorney’s reviews of November 26 and December 3, 2026; this change has not been reviewed by an attorney.',
+      'Rules unchanged; no result changed. The guide to HB 3564 now gives the heading Section 35 carries in the statute, “Rental fee transparency and limitations”, in its opening paragraph, and its note on the name says that some guides call the section Illinois’s rental fee transparency law. No other wording changed. Added after the Illinois-licensed attorney’s reviews of November 26 and December 3, 2026; an Illinois-licensed attorney reviewed it on December 6, 2026.',
     ],
   },
   {
@@ -22,8 +29,8 @@ export const CHANGELOG: ChangelogEntry[] = [
     version: '2026-11-23.1',
     changes: [
       'Rules unchanged; no result changed. Two calculators: a late fee calculator for Chicago and suburban Cook County, which works out the highest late fee per month from the rent and adds up a flat, percentage and daily charge on one month’s rent; and a page on security deposits in suburban Cook County, with a calculator for the 1.5-month cap and the six installments for the part above one month’s rent. Both use the same local rules and the same arithmetic as the fee checker, ask the checker’s question on whether the ordinance covers the unit, and each has a button that opens the fee checker with the fee and the place chosen.',
-      'A fee name glossary: 113 names for rental fees, each under the kind of charge the fee checker sorts it, with what the checker says about names like it and the question that decides it, all taken from the checker’s own rules data. It repeats that a name decides nothing under §35(e). The calculators and the glossary went live after the Illinois-licensed attorney’s reviews of November 26 and December 3, 2026, and have not been reviewed by an attorney.',
-      'A 1 minute 40 second overview video on the home page and the guide to HB 3564, with its chapters. Its on-screen text restates the site’s existing wording and rules data, and its examples are marked fictional. It is hosted on YouTube, and nothing loads from YouTube until you press play; the privacy page now says what YouTube receives then, and the footer links to the YouTube channel. Added after the Illinois-licensed attorney’s reviews of November 26 and December 3, 2026; the video and these changes have not been reviewed by an attorney.',
+      'A fee name glossary: 113 names for rental fees, each under the kind of charge the fee checker sorts it, with what the checker says about names like it and the question that decides it, all taken from the checker’s own rules data. It repeats that a name decides nothing under §35(e). The calculators and the glossary went live after the Illinois-licensed attorney’s reviews of November 26 and December 3, 2026; an Illinois-licensed attorney reviewed them on December 6, 2026.',
+      'A 1 minute 40 second overview video on the home page and the guide to HB 3564, with its chapters. Its on-screen text restates the site’s existing wording and rules data, and its examples are marked fictional. It is hosted on YouTube, and nothing loads from YouTube until you press play; the privacy page now says what YouTube receives then, and the footer links to the YouTube channel. Added after the Illinois-licensed attorney’s reviews of November 26 and December 3, 2026; an Illinois-licensed attorney reviewed the video and these changes on December 6, 2026.',
     ],
   },
   {
@@ -214,7 +221,8 @@ export interface ReviewStep {
    */
   wholeSite?: boolean;
   /**
-   * The review covered these pages in full, as published on its date, and not the rest of the site.
+   * The review covered these pages in full, as published on its date, and not the rest of the site:
+   * a new page whole, a page changed after an earlier review with its changes (2026-12-06: hb-3564).
    * The line at the top of each names it, as for a whole-site review; other pages keep theirs.
    */
   pages?: string[];
@@ -325,6 +333,15 @@ export const REVIEW_STEPS: ReviewStep[] = [
     pages: ['move-in-fee', 'utility-fee', 'pet-fee', 'renters-insurance'],
     rulesVersion: '2026-11-23.1',
     note: 'Move-in fees, utility charges, pet fees and pet rent, and renters insurance, each as published on December 3, 2026, at rules version 2026-11-23.1, and the links to the first three added to existing pages on November 26, 2026. No changes were requested. Other pages keep the date of the whole-site review.',
+  },
+  {
+    step: 'Review of the pages published or changed after the December 3 review, by an Illinois-licensed attorney',
+    state: 'done',
+    date: '2026-12-06',
+    by: 'attorney_il',
+    pages: ['hb-3564', 'late-fee-calculator', 'cook-county-security-deposit', 'rental-fee-glossary'],
+    rulesVersion: '2026-11-23.1',
+    note: 'The late fee calculator, the suburban Cook County security deposits page and the fee name glossary (published December 4, 2026); the guide to HB 3564, with the overview video and the wording added on December 5, 2026; the video itself, with its title, description and chapters on YouTube; the Videos section of the privacy page; the links to the new pages; and the documents in the Word document pack. Each as published on December 6, 2026, at rules version 2026-11-23.1. No changes were requested. Other pages keep the date of their earlier review.',
   },
 ];
 

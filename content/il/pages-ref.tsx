@@ -6,6 +6,8 @@ import type { ContentPage } from '../types';
 import { attorneyReviewRows, CHANGELOG, laterPageReviews, REVIEW_STEPS, siteIllinoisReview } from './changelog';
 import { firstPagePage, listingPage } from './pages-disclosure';
 import { feeGuidePages } from './pages-fees';
+import { glossaryPage } from './pages-glossary';
+import { cookDepositPage, lateFeeCalculatorPage } from './pages-tools';
 import { applicationPage, Cite, lawPage } from './pages-law';
 import { checklistPage, chicagoPage, cookPage, itemPages, packPage, tenantsPage } from './pages-phase2';
 import { inlineText } from '@/lib/plainText';
@@ -304,7 +306,7 @@ export const methodologyPage: ContentPage = {
     const site = siteIllinoisReview();
     const rulesChanged = !!site?.rulesVersion && site.rulesVersion !== rs.meta.version;
     const reviewedLabel: Record<string, string> = Object.fromEntries(
-      [firstPagePage, packPage, applicationPage, chicagoPage, cookPage, lawPage, faqPage, tenantsPage, listingPage, checklistPage, ...itemPages, ...feeGuidePages].map(
+      [firstPagePage, packPage, applicationPage, chicagoPage, cookPage, lawPage, faqPage, tenantsPage, listingPage, checklistPage, ...itemPages, ...feeGuidePages, lateFeeCalculatorPage, cookDepositPage, glossaryPage].map(
         (p) => [p.slug, p.short],
       ),
     );
@@ -384,8 +386,8 @@ export const methodologyPage: ContentPage = {
             {later.map((r) => (
               <span key={r.date}>
                 {' '}
-                On {longDate(r.date!)}, an Illinois-licensed attorney reviewed pages published after
-                the whole-site review ({pageLinks(r.pages!)}) and requested no changes; the line at the
+                On {longDate(r.date!)}, an Illinois-licensed attorney reviewed pages published or
+                changed after the whole-site review ({pageLinks(r.pages!)}) and requested no changes; the line at the
                 top of those pages gives that date.
               </span>
             ))}

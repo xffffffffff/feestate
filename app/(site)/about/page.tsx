@@ -33,7 +33,7 @@ export default function About() {
   const site = siteIllinoisReview();
   // Written answers before the whole-site review (the whole-site review is named on its own).
   const illinois = illinoisReviewDates().filter((d) => !site || d < site.date!);
-  // Reviews of the pages published after the whole-site review (named on those pages only).
+  // Reviews of pages published or changed after the whole-site review (named on those pages only).
   const later = site ? laterPageReviews() : [];
   // "November 19 and November 21, 2026": one year, so it is said once.
   const sameYear = illinois.length > 1 && illinois.every((d) => d.slice(0, 4) === illinois[0]!.slice(0, 4));
@@ -85,8 +85,8 @@ export default function About() {
                 {later.map((r) => (
                   <span key={r.date}>
                     {' '}
-                    On {longDate(r.date!)}, an Illinois-licensed attorney reviewed pages published after
-                    it (
+                    On {longDate(r.date!)}, an Illinois-licensed attorney reviewed pages published or
+                    changed after it (
                     {r.pages!.map((slug, i) => (
                       <span key={slug}>
                         {i === 0 ? '' : i === r.pages!.length - 1 ? ' and ' : ', '}

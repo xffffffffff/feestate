@@ -90,7 +90,7 @@ describe('line at the top of a page, and the review table', () => {
 
   it('the four guides published after the whole-site review give the December 3, 2026 review', () => {
     const later = laterPageReviews();
-    expect(later.map((r) => r.date)).toEqual(['2026-12-03']);
+    expect(later.map((r) => r.date)).toEqual(['2026-12-03', '2026-12-06']);
     expect(later[0]!.pages).toEqual(['move-in-fee', 'utility-fee', 'pet-fee', 'renters-insurance']);
     expect(later[0]!.rulesVersion).toBe('2026-11-23.1');
     for (const [slug, published] of [
@@ -104,17 +104,40 @@ describe('line at the top of a page, and the review table', () => {
       expect(pageLastModified('il', page), slug).toBe('2026-12-03');
     }
     // Every page published after the whole-site review is named by a later review, or has no review line.
-    const named = new Set(later.flatMap((r) => r.pages!));
+    const namedOn = new Map(later.flatMap((r) => r.pages!.map((slug) => [slug, r.date!] as const)));
     for (const page of getPages('il').filter((p) => (p.published ?? '') > '2026-11-26' || PUBLISHED_AFTER_REVIEW['2026-11-26']!.includes(p.slug))) {
       const line = pageBylineText('il', page);
-      if (named.has(page.slug)) expect(line, page.slug).toContain('December 3, 2026');
+      const date = namedOn.get(page.slug);
+      if (date) expect(line, page.slug).toContain(`Reviewed by an Illinois-licensed attorney on ${longDate(date)}`);
       else expect(line, page.slug).not.toContain('Reviewed');
     }
   });
 
+  it('the pages published or changed after the December 3 review give the December 6, 2026 review', () => {
+    const review = laterPageReviews().find((r) => r.date === '2026-12-06')!;
+    expect(review.pages).toEqual(['hb-3564', 'late-fee-calculator', 'cook-county-security-deposit', 'rental-fee-glossary']);
+    expect(review.rulesVersion).toBe('2026-11-23.1');
+    for (const [slug, published] of [
+      ['late-fee-calculator', 'December 4, 2026'],
+      ['cook-county-security-deposit', 'December 4, 2026'],
+      ['rental-fee-glossary', 'December 4, 2026'],
+    ] as const) {
+      const page = getPage('il', slug)!;
+      expect(pageBylineText('il', page), slug).toBe(`Published ${published} · Reviewed by an Illinois-licensed attorney on December 6, 2026`);
+      expect(pageLastModified('il', page), slug).toBe('2026-12-06');
+    }
+    // A page changed after the whole-site review, whose changes this review covered: no "after that review".
+    const law = getPage('il', 'hb-3564')!;
+    expect(law.updated).toBe('2026-12-05');
+    expect(pageBylineText('il', law)).toBe('Published November 17, 2026 · Reviewed by an Illinois-licensed attorney on December 6, 2026');
+    expect(pageLastModified('il', law)).toBe('2026-12-06');
+  });
+
   it('every page published before the review says it was reviewed by an Illinois-licensed attorney, and none says "in part"', () => {
     const later = new Set(PUBLISHED_AFTER_REVIEW['2026-11-26']);
-    const pages = getPages('il').filter((p) => !later.has(p.slug) && (p.published ?? '') <= '2026-11-26');
+    // Pages a later review named give that review's date (tested above).
+    const named = new Set(laterPageReviews().flatMap((r) => r.pages!));
+    const pages = getPages('il').filter((p) => !later.has(p.slug) && !named.has(p.slug) && (p.published ?? '') <= '2026-11-26');
     expect(pages.length).toBeGreaterThan(20);
     // A page published on a later day does not name the whole-site review (CLAUDE.md, rule 1).
     expect(pageBylineText('il', getPage('il', 'renters-insurance')!)).not.toContain('November 26, 2026');
@@ -127,9 +150,6 @@ describe('line at the top of a page, and the review table', () => {
       else expect(line, page.slug).not.toContain('after that review');
       expect(pageLastModified('il', page) >= '2026-11-26', page.slug).toBe(true);
     }
-    expect(pageBylineText('il', getPage('il', 'hb-3564')!)).toBe(
-      'Published November 17, 2026 · Reviewed by an Illinois-licensed attorney on November 26, 2026 · Updated December 5, 2026, after that review',
-    );
     expect(pageBylineText('il', getPage('il', 'chicago-rlto')!)).toBe(
       'Published November 17, 2026 · Reviewed by an Illinois-licensed attorney on November 26, 2026',
     );
@@ -141,7 +161,7 @@ describe('line at the top of a page, and the review table', () => {
   it('nothing up to the latest review is still described as unreviewed', () => {
     const s = siteIllinoisReview()!;
     expect(s.date).toBe('2026-11-26');
-    expect(illinoisReviewDates()).toEqual(['2026-11-19', '2026-11-21', '2026-11-26', '2026-12-03']);
+    expect(illinoisReviewDates()).toEqual(['2026-11-19', '2026-11-21', '2026-11-26', '2026-12-03', '2026-12-06']);
     // Later entries must say truthfully that a change has not been reviewed; only these are checked.
     const last = illinoisReviewDates().at(-1)!;
     const upTo = (d?: string) => !d || d <= last;

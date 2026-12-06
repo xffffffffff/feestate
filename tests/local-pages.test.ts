@@ -53,13 +53,15 @@ describe('local limit arithmetic (engine/localLimits.ts)', () => {
 });
 
 describe('calculator pages', () => {
-  it('are live, published after the attorney’s reviews, and do not say they were reviewed', async () => {
+  it('are live, published after the reviews of November 26 and December 3, and give only the December 6 review', async () => {
     const { pageBylineText } = await import('@/content');
     for (const slug of ['late-fee-calculator', 'cook-county-security-deposit', 'rental-fee-glossary']) {
       const page = getPage('il', slug)!;
       expect(page, slug).toBeDefined();
       expect(page.published! > '2026-12-03', slug).toBe(true);
-      expect(pageBylineText('il', page), slug).not.toContain('Reviewed');
+      const line = pageBylineText('il', page);
+      expect(line, slug).toContain('Reviewed by an Illinois-licensed attorney on December 6, 2026');
+      expect(line, slug).not.toMatch(/November 26|December 3/);
     }
   });
 

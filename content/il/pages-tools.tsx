@@ -15,7 +15,8 @@ import { SCOPE, chicagoLaw, cookLaw } from './pages-fees';
 // suburban Cook County deposit cap with its installments. Every statement of law on these pages is
 // read from rules/il/local.json or repeats wording the late fee, deposit, pet fee and local pages
 // already use; the arithmetic is engine/localLimits.ts, the same as the checker's. Published after the
-// Illinois-licensed attorney's reviews (November 26 and December 3, 2026), so neither covers them.
+// Illinois-licensed attorney's reviews (November 26 and December 3, 2026); an Illinois-licensed
+// attorney reviewed them on 2026-12-06 (REVIEW_STEPS `pages`), and their tops give that date.
 
 export const TOOLS_ADDED = '2026-12-04';
 

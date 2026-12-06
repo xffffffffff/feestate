@@ -12,7 +12,8 @@ import { LEDE_SCOPE } from './pages-fees';
 // (content/il/glossary.ts): the kind of charge a name is sorted under, what the checker says about
 // it, and the question that decides it. The only sentences written for this page are the opening,
 // the headings and the lines on how to read it, which repeat what the guides already say about names
-// (§35(e)). Published after the Illinois-licensed attorney's reviews, so neither covers it.
+// (§35(e)). Published after the Illinois-licensed attorney's reviews of November 26 and December 3,
+// 2026; an Illinois-licensed attorney reviewed it on 2026-12-06 (REVIEW_STEPS `pages`).
 
 export const GLOSSARY_ADDED = '2026-12-04';
 
