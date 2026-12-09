@@ -1,18 +1,33 @@
 import { describe, expect, it } from 'vitest';
-import type { AiAnswer, AiCitation, AiCitations, AiRun, CompetitorSource } from '@/lib/adminApi';
+import type { AiAnswer, AiCitation, AiCitations, AiRun, CompetitorSource } from '@site-kit/admin/engine';
 import {
   aiCitationsMarkdown,
+  aiSiteName,
   buildAiReport,
   compareRuns,
+  configureAiCitations,
   isOfficialSource,
+  isOwnDomain,
   marks,
   ownPath,
   pageKey,
   rankDomains,
   searchCounts,
   sitePath,
-} from '@/lib/seo/aiCitations';
-import { buildInventory } from '@/lib/seo/inventory';
+} from '@site-kit/admin/engine';
+import { CONSOLE } from '@/lib/admin/console';
+import { siteInventory } from '@/lib/admin/inventory';
+
+// <AdminApp> sets these from its props and from /api/admin/me (siteName). Set them the same way
+// before the describe blocks below build their reports (they run while the file is collected).
+const FEESTATE = {
+  ownDomain: CONSOLE.ownDomain,
+  siteName: 'FeeState',
+  officialHosts: CONSOLE.officialHosts,
+  officialGovernment: CONSOLE.officialGovernment,
+};
+configureAiCitations(FEESTATE);
+const sitePaths = siteInventory().pages.map((p) => p.path);
 
 const site = (path: string): AiCitation => ({ url: `https://feestate.com${path}`, domain: 'feestate.com', title: 'FeeState' });
 const other = (url: string): AiCitation => ({ url, domain: new URL(url).hostname.replace(/^www\./, ''), title: null });
@@ -104,7 +119,7 @@ describe('AI citations: one answer', () => {
 });
 
 describe('AI citations: a run', () => {
-  const report = buildAiReport(data, watched, buildInventory().pages.map((p) => p.path));
+  const report = buildAiReport(data, watched, sitePaths);
 
   it('picks the newest finished run and the finished run before it', () => {
     expect(report.latest?.id).toBe(2);
@@ -239,9 +254,35 @@ describe('AI citations: official sources', () => {
   it('marks official domains and says why a page check failed in the Markdown', () => {
     const md = aiCitationsMarkdown(official, { date: '2026-11-26' });
     expect(md).toContain('| ilga.gov (official) | 2 |');
-    expect(md).toContain('Government sites and official code publishers are left out');
+    expect(md).toContain('Official sources (government sites, official code publishers) are left out: they will not mention FeeState.');
     expect(md).toContain('| https://guide.example/illinois-fees | 2 | OpenAI | failed (robots.txt blocks) | failed (robots.txt blocks) | no |');
     expect(md).not.toContain('| https://www.ilga.gov/');
     expect(md).not.toContain('| https://codelibrary.amlegal.com/');
+  });
+});
+
+describe('AI citations: FeeState settings', () => {
+  it('takes feestate.com as its own domain, subdomains included', () => {
+    expect(aiSiteName()).toBe('FeeState');
+    expect(isOwnDomain('feestate.com')).toBe(true);
+    expect(isOwnDomain('www.feestate.com')).toBe(true);
+    expect(isOwnDomain('notfeestate.com')).toBe(false);
+  });
+
+  it('treats the code publishers FeeState cites and government sites as official', () => {
+    for (const host of CONSOLE.officialHosts) expect(isOfficialSource(`library.${host}`), host).toBe(true);
+    expect(isOfficialSource('ilga.gov')).toBe(true);
+    expect(isOfficialSource('chicago.gov')).toBe(true);
+  });
+
+  it('can be pointed at another site and back', () => {
+    try {
+      configureAiCitations({ ownDomain: 'example.org', siteName: 'Other', officialHosts: [], officialGovernment: false });
+      expect(isOfficialSource('ilga.gov')).toBe(false);
+      expect(isOwnDomain('feestate.com')).toBe(false);
+    } finally {
+      configureAiCitations(FEESTATE);
+    }
+    expect(isOwnDomain('feestate.com')).toBe(true);
   });
 });

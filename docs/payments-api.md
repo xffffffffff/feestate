@@ -1,5 +1,12 @@
 # Payments and entitlement API — contract (v2.4, 2026-11-21: receipt description, statement suffix)
 
+> **Superseded once the backend runs `@site-kit/server` 0.4.0** (switch prepared 2026-12-09, see
+> `docs/site-kit-migration.md`): the contract is then site-kit's `docs/api/payments-api.md` (v1.1,
+> derived from this v2.4). The routes, bodies and Stripe parameters FeeState relies on are
+> unchanged and `tests/contract.test.ts` runs them against the kit app with `server/site.config.js`.
+> Runtime switches now come as `site.flags` in `/api/config` (`site.flags.portfolioVisible`); the
+> frontend still accepts the old top-level `portfolioVisible`.
+
 The static site talks to a small backend for two things: taking a payment (Stripe) and
 deciding whether a browser may use a paid tool. This file is the contract between the
 frontend (`lib/payments.ts`, `components/Checkout.tsx`, `lib/entitlements.ts`) and the
@@ -122,7 +129,7 @@ Idempotent: calling it again for a paid order returns a fresh token.
 Stripe-signed (raw body, `STRIPE_WEBHOOK_SECRET`). Source of truth for payment state.
 `payment_intent.succeeded` → order paid (idempotent). Anything else → `200`, ignored.
 
-v2.3, recorded separately on the order (columns in `server/src/storage.js`):
+v2.3, recorded separately on the order (columns of the `orders` table; with site-kit, in `@site-kit/server`'s `src/storage.js`):
 - `charge.refunded` → `refunded_cents` = the charge's cumulative `amount_refunded` (set, not added,
   so a repeated or out-of-order event cannot double it), `refunded_at` = event time; access revoked
   (`access_revoked_at`, reason `refund`), as before.

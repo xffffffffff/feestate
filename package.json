@@ -19,6 +19,7 @@
     "@astryxdesign/core": "^0.7.16",
     "@astryxdesign/theme-neutral": "^0.7.16",
     "@heroicons/react": "^2.2.0",
+    "@site-kit/admin": "file:vendor/site-kit-admin-0.4.0.tgz",
     "@stripe/stripe-js": "^10.3.0",
     "@stylexjs/stylex": "^0.19.2",
     "docx": "^9.15.4",

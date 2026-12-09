@@ -62,12 +62,12 @@ bash deploy/tests/run.sh  # 部署脚本桩测试
 
 ## 管理后台与运行时开关
 
-- 后台 `/admin/`（`app/admin/`、`components/admin/`），用 Astryx 组件库，**只在后台用**；网站页面不引入它。网站页面都在 `app/(site)/` 下，网站样式由 `app/(site)/layout.tsx` 加载，新页面放这里。
-- 接口契约 `docs/admin-api.md`，后端由 Codex 实现。登录只靠 Cloudflare Access，后端校验 JWT，不要加任何绕过开关。
+- 后台 `/admin/`（`app/admin/`、`lib/admin/`）是 `@site-kit/admin` 的 `AdminApp`（2026-12-09 起，从 `vendor/site-kit-admin-0.4.0.tgz` 安装；后台界面改动在 site-kit 里做，再重新打包），用 Astryx 组件库，**只在后台用**；网站页面不引入它。网站页面都在 `app/(site)/` 下，网站样式由 `app/(site)/layout.tsx` 加载，新页面放这里。
+- 接口契约是 site-kit 的 `docs/api/admin-api.md`（本仓库 `docs/admin-api.md` 只作切换前的记录），后端是 `@site-kit/server`，FeeState 的配置在 `server/site.config.js`，由 Codex 负责。`lib/admin/console.ts` 必须与 `server/site.config.js` 的 `admin` 一致（`tests/admin-contract.test.ts` 守着）。回滚时 web 和 api 要一起回：新后台读不了旧 API 的设置格式。登录只靠 Cloudflare Access，后端校验 JWT，不要加任何绕过开关。
 - 横幅另有构建时快照：`next.config.ts` 构建时读一次 `/api/config`，把当前横幅写进静态 HTML（`lib/buildBanner.ts`），首屏就有；浏览器加载后仍以 `/api/config` 为准。后台改了横幅要重新构建，静态页才同步。
 - 横幅、表单链接、物业版可见、在售商品是**运行时设置**（`lib/siteConfig.ts` 读 `/api/config`），不要再写成构建时常量。
-- 后台「Page ideas」（`components/admin/IdeasSection.tsx`，引擎 `lib/seo/`，契约 `docs/admin-api.md` v1.3）只出建议、不写内容。「Google searches」标签（2026-11-24）逐行列出 Search Console 的搜索词与落地页、展示、点击、CTR、排名，写明它进了哪条建议或为什么没进，并按 `searchVerdict` 的固定规则判断该页要不要优化（规则见契约同一节）；建议里的标题是中性的工作标题，不写「合法/违法/禁止」这类结论。`lib/seo/inventory.ts` 只能在服务端用（构建时在 `app/admin/page.tsx` 生成），别在 client 组件里直接 import。新增指南页后，若它是某个费用名称、主题或地方的专页，在 `inventory.ts` 的 `DEDICATED` 里登记，否则报告会继续建议做这一页。
-- 后台「AI citations」（2026-11-26，契约 `docs/admin-api.md` v1.7「AI citations」）：后端每周把固定问题问三家 AI 引擎的 API，只为记录它们引用哪些页面；回答原文只在后台看（标明未经核对），**不得进网站、不得当作内容来源**（AI 回答可能把草案条款说成现行法）。问题清单在后端 `server/src/ai-questions.js`（Codex 负责）；改措辞要换新 id，周对比只比同题同模型；本站还没有对应页的问题目标页为 `null`、照样问（用户 2026-11-26），后台「Per question」可只看这些题，用来决定补什么页。计算在 `lib/seo/aiCitations.ts`（`tests/ai-citations.test.ts`）。新增指南页后，若有对应的固定问题，把该问题的 `target` 改成新页。OpenAI 可经兼容中转（`AI_CITATIONS_OPENAI_BASE_URL`，契约 v1.8，用户 2026-11-26 要求）；密钥只放服务器 `.env`，不进仓库。
+- 后台「Page ideas」（`@site-kit/admin` 的引擎；FeeState 的词表 `lib/admin/vocabulary.ts`、页面清单 `lib/admin/inventory.ts`）只出建议、不写内容。「Google searches」标签（2026-11-24）逐行列出 Search Console 的搜索词与落地页、展示、点击、CTR、排名，写明它进了哪条建议或为什么没进，并按 `searchVerdict` 的固定规则判断该页要不要优化（规则见契约同一节）；建议里的标题是中性的工作标题，不写「合法/违法/禁止」这类结论。`lib/admin/inventory.ts` 只能在服务端用（构建时在 `app/admin/page.tsx` 与 `app/admin/inventory.json/` 生成），别在 client 组件里直接 import。新增指南页后，若它是某个费用名称、主题或地方的专页，在 `lib/admin/inventory.ts` 的 `DEDICATED` 里登记，否则报告会继续建议做这一页。
+- 后台「AI citations」（2026-11-26，契约 `docs/admin-api.md` v1.7「AI citations」）：后端每周把固定问题问三家 AI 引擎的 API，只为记录它们引用哪些页面；回答原文只在后台看（标明未经核对），**不得进网站、不得当作内容来源**（AI 回答可能把草案条款说成现行法）。问题清单在 `server/site.config.js` 的 `aiQuestions`（Codex 负责）；改措辞要换新 id，周对比只比同题同模型；本站还没有对应页的问题目标页为 `null`、照样问（用户 2026-11-26），后台「Per question」可只看这些题，用来决定补什么页。计算在 `@site-kit/admin` 的引擎（`tests/ai-citations.test.ts` 用 FeeState 的设置跑一遍）。新增指南页后，若有对应的固定问题，把该问题的 `target` 改成新页。OpenAI 可经兼容中转（`AI_CITATIONS_OPENAI_BASE_URL`，契约 v1.8，用户 2026-11-26 要求）；密钥只放服务器 `.env`，不进仓库。
 - 统计用 GTM（`components/Analytics.tsx`）。同意按地区：EEA、英国、瑞士默认 denied（无 Cookie），其他地区 analytics_storage granted（设 `_ga` Cookie），广告类一律 denied；隐私页写的是同一套，改其一必须同改另一。不得在 `/unlock/` 加载；事件不带任何用户输入。
 
 ## 界面约定

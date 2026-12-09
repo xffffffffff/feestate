@@ -1,32 +1,18 @@
-// The admin console's client (lib/adminApi.ts) driven against the real backend (server/src/app.js)
-// for the v1.3 endpoints, with Google, Bing and the competitor pages replaced by in-memory fakes and
-// Cloudflare Access by an injected verifier. No network beyond localhost. Then the page-ideas engine
-// runs on what came back, so both halves agree on docs/admin-api.md "Search data and page ideas".
+// The admin console's client (@site-kit/admin) driven against the real backend: @site-kit/server with
+// FeeState's server/site.config.js (tests/kit-server.ts). Google, Bing, the AI engines and the
+// competitor pages are in-memory fakes, Cloudflare Access an injected verifier; no network beyond
+// localhost. Then the page-ideas engine runs on what came back with FeeState's own vocabulary and
+// page list, so the console, the site config and the site agree (site-kit docs/api/admin-api.md).
 
 import { generateKeyPairSync } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import type { AddressInfo } from 'node:net';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { buildIdeas } from '@/lib/seo/ideas';
-import { keywordSeeds } from '@/lib/seo/terms';
-
-const SERVER = join(__dirname, '..', 'server', 'src', 'app.js');
-
-/** The fixed AI questions as docs/admin-api.md lists them (v1.7 "Questions" table). */
-function contractQuestions() {
-  const doc = readFileSync(join(__dirname, '..', 'docs', 'admin-api.md'), 'utf8');
-  const table = doc.split('| id | text | target |')[1]!.split('\n\n')[0]!;
-  return table
-    .split('\n')
-    .slice(2)
-    .map((line) => line.match(/^\| `([^`]+)` \| (.+) \| `([^`]+)` \|$/))
-    .filter((m): m is RegExpMatchArray => m !== null)
-    .map((m) => ({ id: m[1]!, text: m[2]!, target: m[3] === 'null' ? null : m[3]! }));
-}
-
-type Client = typeof import('@/lib/adminApi');
+import { adminApi, buildIdeas, configureAdminApi, type Search } from '@site-kit/admin/engine';
+import { CONSOLE } from '@/lib/admin/console';
+import { vocabulary } from '@/lib/admin/vocabulary';
+import { HAS_SERVER, listen, loadKit, type SiteConfig } from './kit-server';
 
 const week = (iso: string) => `/Date(${Date.parse(`${iso}T07:00:00Z`)}-0700)/`;
 const recent = (daysAgo: number) => new Date(Date.now() - daysAgo * 86400000).toISOString().slice(0, 10);
@@ -35,10 +21,10 @@ const COMPETITOR_HTML = `<!doctype html><html><head><title>Illinois fee law expl
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Can a landlord charge a pet fee in Illinois?","acceptedAnswer":{"@type":"Answer","text":"…"}}]}</script>
 </head><body><h1>Illinois fee law explained</h1><h2>Key takeaways</h2><h2>Are parking fees allowed?</h2><p>Body text is not stored.</p></body></html>`;
 
-describe.skipIf(!existsSync(SERVER))('admin console client against the backend (v1.3)', () => {
-  let api: Client;
-  let close: () => void;
+describe.skipIf(!HAS_SERVER)('admin console client against the backend', () => {
+  let close: () => Promise<void>;
   let dir: string;
+  let config: SiteConfig;
   const gscBodies: { dimensions: string[] }[] = [];
   const aiRequests: { url: string; headers: Record<string, string>; body: Record<string, unknown> }[] = [];
   const inspectBodies: { inspectionUrl: string; siteUrl: string }[] = [];
@@ -105,7 +91,7 @@ describe.skipIf(!existsSync(SERVER))('admin console client against the backend (
         return Response.json({ d: [{ Query: new URL(url).searchParams.get('q'), Impressions: 30, BroadImpressions: 90, Date: week(recent(14)) }] });
       if (method === 'GetRelatedKeywords') return Response.json({ d: [{ Query: 'parking fees illinois', Impressions: 12 }] });
     }
-    // v1.7: the three AI engines, answering at once with one citation each.
+    // The three AI engines, answering at once with one citation each.
     if (url.startsWith('https://api.perplexity.ai/') || url.startsWith('https://api.openai.com/') || url.startsWith('https://generativelanguage.googleapis.com/')) {
       aiRequests.push({ url, headers: init?.headers ?? {}, body: JSON.parse(init?.body ?? '{}') as Record<string, unknown> });
       if (url.startsWith('https://api.perplexity.ai/'))
@@ -124,10 +110,10 @@ describe.skipIf(!existsSync(SERVER))('admin console client against the backend (
     const credentials = join(dir, 'google.json');
     const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
     writeFileSync(credentials, JSON.stringify({ client_email: 'reader@example.test', private_key: privateKey.export({ format: 'pem', type: 'pkcs8' }) }));
-    const { createApp } = (await import(/* @vite-ignore */ SERVER)) as {
-      createApp: (o: unknown) => { server: import('node:http').Server; close: () => void };
-    };
-    const app = createApp({
+    const kit = await loadKit();
+    config = kit.config;
+    const app = kit.createApp({
+      config,
       env: {
         PUBLIC_SITE_URL: 'https://feestate.com',
         CF_ACCESS_TEAM_DOMAIN: 'team.example.test',
@@ -140,42 +126,91 @@ describe.skipIf(!existsSync(SERVER))('admin console client against the backend (
         PERPLEXITY_API_KEY: 'pplx-test-key',
         OPENAI_API_KEY: 'openai-test-key',
         GEMINI_API_KEY: 'gemini-test-key',
+        BACKUP_KEEP: '0',
       },
       dataDir: dir,
       accessVerifier: async () => ({ email: 'owner@example.test' }),
       http,
       fetchSource: http,
-      monitorSources: [],
     });
-    await new Promise<void>((r) => app.server.listen(0, '127.0.0.1', r));
     close = app.close;
-    process.env.NEXT_PUBLIC_API_BASE = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}/api`;
-    api = await import('@/lib/adminApi'); // reads the API base when first imported
+    configureAdminApi({ apiBase: await listen(app), currency: 'usd' });
   });
 
-  afterAll(() => {
-    close?.();
+  afterAll(async () => {
+    await close?.();
+    configureAdminApi({ apiBase: '/api' });
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it('reports the new sources as configured', async () => {
-    const s = await api.adminApi.settings();
-    expect(s.gscConfigured).toBe(true);
-    expect(s.bingConfigured).toBe(true);
+  it('says who is signed in and which site this is', async () => {
+    expect(await adminApi.me()).toEqual({ email: 'owner@example.test', siteName: 'FeeState', via: 'access' });
   });
 
-  it('returns landing pages with sessions and conversions merged', async () => {
-    const t = await api.adminApi.traffic('28d');
+  it('tells the hub the same console settings as the site’s own /admin (lib/admin/console.ts)', async () => {
+    const m = await adminApi.manifest();
+    expect(m.site).toEqual({ name: 'FeeState', url: 'https://feestate.com', currency: 'usd' });
+    expect(m.kit.contracts.admin).toBe('1.3');
+    expect(m.features).toMatchObject({ payments: true, monitor: true, aiCitations: true, ops: true });
+    const { monitor: _menuName, ...labels } = CONSOLE.labels;
+    expect(m.console).toEqual({
+      locale: CONSOLE.locale,
+      timeZone: CONSOLE.timeZone,
+      timeZoneLabel: CONSOLE.timeZoneLabel,
+      labels,
+      primaryAction: CONSOLE.primaryAction,
+      purchaseEvent: CONSOLE.purchaseEvent,
+      trafficNote: CONSOLE.trafficNote,
+      ownDomain: CONSOLE.ownDomain,
+      officialHosts: CONSOLE.officialHosts,
+      officialGovernment: CONSOLE.officialGovernment,
+    });
+  });
+
+  it('reports the catalog, the Portfolio switch and the configured sources', async () => {
+    const s = await adminApi.settings();
+    expect(s.catalog).toEqual([
+      { id: 'pack', name: 'Landlord Pack', currency: 'usd' },
+      { id: 'portfolio', name: 'Portfolio', currency: 'usd' },
+    ]);
+    expect(s.prices).toEqual({ pack: 3900, portfolio: 9900 });
+    expect(s.productsOnSale).toEqual(['pack']);
+    expect(s.flags).toEqual({ portfolioVisible: false });
+    expect(Object.keys(s.links).sort()).toEqual(['alerts', 'feedback', 'waitlist']);
+    expect(s).toMatchObject({ gaConfigured: true, gscConfigured: true, bingConfigured: true, monitorConfigured: true, aiConfigured: true });
+  });
+
+  it('saves the Portfolio flag and its sale separately, as the two switches send them', async () => {
+    const shown = await adminApi.saveSettings({ flags: { portfolioVisible: true } });
+    expect(shown.flags.portfolioVisible).toBe(true);
+    expect(shown.productsOnSale).toEqual(['pack']);
+    const selling = await adminApi.saveSettings({ productsOnSale: ['pack', 'portfolio'] });
+    expect(selling.productsOnSale).toEqual(['pack', 'portfolio']);
+    await expect(adminApi.saveSettings({ flags: { portfolioVisible: true, other: true } })).rejects.toMatchObject({ status: 400, message: 'Invalid flags' });
+    const off = await adminApi.saveSettings({ flags: { portfolioVisible: false }, productsOnSale: ['pack'] });
+    expect(off).toMatchObject({ flags: { portfolioVisible: false }, productsOnSale: ['pack'] });
+  });
+
+  it('lists the law monitor’s sources from the site config, without checking them', async () => {
+    const m = await adminApi.monitor();
+    expect(m.configured).toBe(true);
+    expect(m.sources.map((s) => s.id)).toEqual(config.monitor.sources.map((s) => s.id));
+    expect(m.sources.map((s) => s.id)).toEqual(expect.arrayContaining(['il-705-35', 'il-752-20', 'chicago-elms-5-12', 'cook-legistar-rtlo']));
+    expect(m.events).toEqual([]);
+  });
+
+  it('returns landing pages with sessions and one count per conversion event', async () => {
+    const t = await adminApi.traffic('28d');
     if (!t.configured) throw new Error('traffic not configured');
     const home = t.landingPages?.find((r) => r.path === '/il/');
-    expect(home).toEqual({ path: '/il/', source: 'google', medium: 'organic', sessions: 40, checks: 9, checkouts: 0, purchases: 1 });
+    expect(home).toEqual({ path: '/il/', source: 'google', medium: 'organic', sessions: 40, events: { check_started: 9, checkout_started: 0, purchase_completed: 1 } });
     expect(t.landingPages?.find((r) => r.source === 'chatgpt.com')?.sessions).toBe(12);
   });
 
-  let search: Awaited<ReturnType<Client['adminApi']['search']>>;
+  let search: Search;
 
   it('returns Google rows by page path and Bing rows summed by query', async () => {
-    search = await api.adminApi.search('28d');
+    search = await adminApi.search('28d');
     const g = search.google;
     if (!g.configured || g.error) throw new Error('google not ok');
     expect(g.rows[0]).toEqual({ query: 'illinois application fee cap', page: '/il/application-fee/', clicks: 9, impressions: 150, ctr: 0.06, position: 4.1 });
@@ -187,24 +222,25 @@ describe.skipIf(!existsSync(SERVER))('admin console client against the backend (
     expect(b.rows).toEqual([{ query: 'illinois parking fee', clicks: 0, impressions: 14, position: 18 }]);
   });
 
-  // Three seeds keep the test quick: the server spaces Bing calls 300 ms apart. The full seed list's
-  // format is checked against the contract in tests/ideas.test.ts.
-  const seeds = keywordSeeds().slice(0, 3);
+  // Three seeds keep the test quick: the server spaces Bing calls 300 ms apart. The full seed list is
+  // checked against the contract's format in tests/ideas.test.ts.
+  const seeds = vocabulary.keywordSeeds().slice(0, 3);
 
   it('researches the console’s seed keywords', async () => {
-    let res = await api.adminApi.keywords(seeds);
+    let res = await adminApi.keywords(seeds);
     if (!res.configured) throw new Error('keywords not configured');
     expect(res.results).toHaveLength(seeds.length);
-    for (let i = 0; i < 5 && res.configured && res.results.some((r) => r.pending); i += 1) res = await api.adminApi.keywords(seeds);
+    for (let i = 0; i < 5 && res.configured && res.results.some((r) => r.pending); i += 1) res = await adminApi.keywords(seeds);
     if (!res.configured) throw new Error('keywords not configured');
     expect(res.results.every((r) => !r.pending && r.impressions === 30 && r.weeks === 1)).toBe(true);
     expect(res.results[0]?.related).toEqual([{ keyword: 'parking fees illinois', impressions: 12 }]);
   }, 60000);
 
-  it('reads competitor outlines, not their text', async () => {
-    const before = await api.adminApi.competitors();
-    expect(before.sources.length).toBeGreaterThan(0);
-    const after = await api.adminApi.checkCompetitors();
+  it('reads competitor outlines from the site config’s pages, not their text', async () => {
+    const before = await adminApi.competitors();
+    expect(before.sources.map((s) => s.id)).toEqual(config.competitors.sources.map((s) => s.id));
+    expect(before.sources.every((s) => s.added === false)).toBe(true);
+    const after = await adminApi.checkCompetitors();
     const first = after.sources[0]!;
     expect(first.error).toBeNull();
     expect(first.title).toBe('Illinois fee law explained');
@@ -215,15 +251,15 @@ describe.skipIf(!existsSync(SERVER))('admin console client against the backend (
 
   it('stores a decision under a key with slashes, and rejects a bad status', async () => {
     const key = 'faq:/il/application-fee/:a1b2c3d4';
-    const { decision } = await api.adminApi.decide(key, 'planned', 'write it after Jan 1');
+    const { decision } = await adminApi.decide(key, 'planned', 'write it after Jan 1');
     expect(decision).toMatchObject({ key, status: 'planned', note: 'write it after Jan 1' });
-    const { decisions } = await api.adminApi.ideas();
+    const { decisions } = await adminApi.ideas();
     expect(decisions.map((d) => d.key)).toContain(key);
-    await expect(api.adminApi.decide(key, 'maybe' as never, '')).rejects.toMatchObject({ status: 400 });
+    await expect(adminApi.decide(key, 'maybe' as never, '')).rejects.toMatchObject({ status: 400 });
   });
 
-  it('asks Google whether the site paths are indexed (v1.4)', async () => {
-    const res = await api.adminApi.inspect(['/il/hb-3564/', '/il/tenants/']);
+  it('asks Google whether the site paths are indexed', async () => {
+    const res = await adminApi.inspect(['/il/hb-3564/', '/il/tenants/']);
     if (!res.configured) throw new Error('inspect not configured');
     expect(res.results.find((r) => r.path === '/il/hb-3564/')).toMatchObject({
       verdict: 'PASS',
@@ -234,18 +270,19 @@ describe.skipIf(!existsSync(SERVER))('admin console client against the backend (
     });
     expect(res.results.find((r) => r.path === '/il/tenants/')).toMatchObject({ verdict: 'NEUTRAL', lastCrawlTime: null, googleCanonical: null });
     expect(inspectBodies).toContainEqual(expect.objectContaining({ inspectionUrl: 'https://feestate.com/il/hb-3564/', siteUrl: 'sc-domain:feestate.com' }));
-    await expect(api.adminApi.inspect(['https://evil.example/x'])).rejects.toMatchObject({ status: 400 });
+    await expect(adminApi.inspect(['https://evil.example/x'])).rejects.toMatchObject({ status: 400 });
   });
 
-  // ---- v1.7: AI citations and owner-added competitor pages
+  // ---- AI citations: the fixed questions live in server/site.config.js (aiCitations.questions)
 
-  it('lists the AI engines and the fixed questions before any run (v1.7)', async () => {
-    const r = await api.adminApi.aiCitations();
+  it('lists the AI engines and the site config’s questions before any run', async () => {
+    const r = await adminApi.aiCitations();
+    expect(r).toMatchObject({ configured: true }); // sent by the server, not in the AiCitations type
     expect(r.engines.map((e) => e.id)).toEqual(['perplexity', 'openai', 'gemini']);
     expect(r.engines.every((e) => e.configured && typeof e.model === 'string' && e.model.length > 0)).toBe(true);
-    const listed = contractQuestions();
-    expect(listed.length).toBeGreaterThanOrEqual(40);
-    expect(r.questions).toEqual(listed);
+    expect(r.questions).toEqual(config.aiCitations.questions);
+    expect(r.questions.length).toBeGreaterThanOrEqual(40);
+    expect(new Set(r.questions.map((q) => q.id)).size).toBe(r.questions.length);
     for (const q of r.questions) {
       expect(q.id).toMatch(/^[a-z0-9-]{1,40}$/);
       expect(q.text.endsWith('?')).toBe(true);
@@ -253,22 +290,23 @@ describe.skipIf(!existsSync(SERVER))('admin console client against the backend (
     }
     expect(r).toMatchObject({ running: null, runs: [], pages: [] });
     expect(typeof r.nextDueAt).toBe('string');
-    await expect(api.adminApi.aiAnswer(999999)).rejects.toMatchObject({ status: 404 });
+    await expect(adminApi.aiAnswer(999999)).rejects.toMatchObject({ status: 404 });
   });
 
-  it('every question target is a page the site builds (v1.7)', async () => {
-    const r = await api.adminApi.aiCitations();
-    const { buildInventory } = await import('@/lib/seo/inventory');
-    const paths = new Set(buildInventory().pages.map((p) => p.path));
+  it('every question target is a page the site builds', async () => {
+    const r = await adminApi.aiCitations();
+    // Imported here: the page data is only needed for this check and the page ideas below.
+    const { siteInventory } = await import('@/lib/admin/inventory');
+    const paths = new Set(siteInventory().pages.map((p) => p.path));
     for (const q of r.questions) if (q.target) expect(paths.has(q.target), q.id).toBe(true);
   });
 
-  it('starts a run on demand, refuses a second one, and asks each engine the bare question (v1.7)', async () => {
-    const { running } = await api.adminApi.runAiCitations();
-    expect(running).toMatchObject({ trigger: 'manual', total: contractQuestions().length * 3 });
+  it('starts a run on demand, refuses a second one, and asks each engine the bare question', async () => {
+    const { running } = await adminApi.runAiCitations();
+    expect(running).toMatchObject({ trigger: 'manual', total: config.aiCitations.questions.length * 3 });
     expect(running.done).toBeGreaterThanOrEqual(0);
-    await expect(api.adminApi.runAiCitations()).rejects.toMatchObject({ status: 409, code: 'busy' });
-    const during = await api.adminApi.aiCitations();
+    await expect(adminApi.runAiCitations()).rejects.toMatchObject({ status: 409, code: 'busy' });
+    const during = await adminApi.aiCitations();
     expect(during.running?.id).toBe(running.id);
     // The first question goes to all three engines straight away.
     for (let i = 0; i < 40 && new Set(aiRequests.map((r) => new URL(r.url).host)).size < 3; i += 1) await new Promise((r) => setTimeout(r, 50));
@@ -281,35 +319,42 @@ describe.skipIf(!existsSync(SERVER))('admin console client against the backend (
     expect(gemini.url).not.toContain('gemini-test-key');
     expect(gemini.headers['x-goog-api-key']).toBe('gemini-test-key');
     expect(JSON.stringify(gemini.body)).toContain(question);
+    // The engines get the question only: never the site's name.
     for (const r of aiRequests) expect(JSON.stringify(r.body)).not.toMatch(/feestate/i);
   });
 
-  it('adds and removes an owner-added competitor page (v1.7)', async () => {
-    const added = await api.adminApi.addCompetitor('https://www.law.example/fees/?utm_source=openai#top', 'Law firm fees');
+  it('adds and removes an owner-added competitor page', async () => {
+    const added = await adminApi.addCompetitor('https://www.law.example/fees/?utm_source=openai#top', 'Law firm fees');
     const source = added.sources.find((s) => s.added);
     expect(source).toMatchObject({ label: 'Law firm fees', url: 'https://www.law.example/fees/', added: true, fetchedAt: null });
     expect(source!.id).toMatch(/^added-[0-9a-f]{10}$/);
-    expect(added.sources.filter((s) => !s.added).every((s) => s.added === false)).toBe(true);
-    await expect(api.adminApi.addCompetitor('https://www.law.example/fees/')).rejects.toMatchObject({ status: 400 });
-    await expect(api.adminApi.addCompetitor('https://feestate.com/il/')).rejects.toMatchObject({ status: 400 });
+    await expect(adminApi.addCompetitor('https://www.law.example/fees/')).rejects.toMatchObject({ status: 400 });
+    await expect(adminApi.addCompetitor('https://feestate.com/il/')).rejects.toMatchObject({ status: 400 });
     const fixed = added.sources.find((s) => !s.added)!;
-    await expect(api.adminApi.removeCompetitor(fixed.id)).rejects.toMatchObject({ status: 400 });
-    const removed = await api.adminApi.removeCompetitor(source!.id);
+    await expect(adminApi.removeCompetitor(fixed.id)).rejects.toMatchObject({ status: 400 });
+    const removed = await adminApi.removeCompetitor(source!.id);
     expect(removed.sources.some((s) => s.id === source!.id)).toBe(false);
-    await expect(api.adminApi.removeCompetitor(source!.id)).rejects.toMatchObject({ status: 404 });
+    await expect(adminApi.removeCompetitor(source!.id)).rejects.toMatchObject({ status: 404 });
   });
 
-  it('feeds the page-ideas engine', async () => {
-    const t = await api.adminApi.traffic('28d');
-    const k = await api.adminApi.keywords(seeds);
-    const c = await api.adminApi.competitors();
-    const d = await api.adminApi.ideas();
-    const ins = await api.adminApi.inspect(['/il/tenants/']);
-    // Imported here, not at the top: the page data imports lib/site, which fixes the API base on
-    // first import, and that has to happen after beforeAll has set it.
-    const { buildInventory } = await import('@/lib/seo/inventory');
+  it('reports local backups as off when BACKUP_KEEP is 0', async () => {
+    const ops = await adminApi.ops();
+    expect(ops.backups).toMatchObject({ enabled: false, keep: 0, count: 0, last: null });
+    await expect(adminApi.backupNow()).rejects.toMatchObject({ status: 409, code: 'not_available' });
+  });
+
+  it('feeds the page-ideas engine with FeeState’s vocabulary and page list', async () => {
+    const t = await adminApi.traffic('28d');
+    const k = await adminApi.keywords(seeds);
+    const c = await adminApi.competitors();
+    const d = await adminApi.ideas();
+    const ins = await adminApi.inspect(['/il/tenants/']);
+    const { siteInventory } = await import('@/lib/admin/inventory');
     const { ideas } = buildIdeas({
-      inventory: buildInventory(),
+      vocabulary,
+      siteName: 'FeeState',
+      primaryAction: CONSOLE.primaryAction,
+      inventory: siteInventory(),
       search,
       keywords: k.configured ? k.results : [],
       competitors: c.sources,
@@ -319,10 +364,10 @@ describe.skipIf(!existsSync(SERVER))('admin console client against the backend (
     });
     expect(ideas.find((i) => i.key === 'improve:/il/tenants/:not-indexed')?.note).toMatch(/Discovered - currently not indexed/);
     // Parking fees have no page of their own (pet fees got one on 2026-11-26).
-    const parking = ideas.find((i) => i.key === 'fee:parking-fee');
+    const parking = ideas.find((i) => i.key === 'item:parking-fee');
     expect(parking?.totals.google).toBe(80);
     expect(parking?.totals.bing).toBe(14);
     expect(parking?.totals.competitors).toBe(c.sources.length); // every fake competitor page asks about parking fees
-    expect(ideas.find((i) => i.key === 'fee:pet-fee')).toBeUndefined();
+    expect(ideas.find((i) => i.key === 'item:pet-fee')).toBeUndefined();
   });
 });

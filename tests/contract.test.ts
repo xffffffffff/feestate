@@ -1,15 +1,14 @@
-// The frontend's API client (lib/payments.ts) driven against the real backend (server/src/app.js),
-// with Stripe and the mailer replaced by in-memory fakes. No network beyond localhost.
-// This is what keeps the two halves honest about docs/payments-api.md.
+// The frontend's API client (lib/payments.ts) driven against the real backend: @site-kit/server with
+// FeeState's server/site.config.js (tests/kit-server.ts), Stripe and the mailer replaced by
+// in-memory fakes. No network beyond localhost. This is what keeps the two halves honest about
+// docs/payments-api.md.
 
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
-import type { AddressInfo } from 'node:net';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { restoreTokenFromHash } from '@/lib/license';
-
-const SERVER = join(__dirname, '..', 'server', 'src', 'app.js');
+import { HAS_SERVER, listen, loadKit } from './kit-server';
 
 type Client = typeof import('@/lib/payments');
 
@@ -22,18 +21,19 @@ interface FakeIntent {
   metadata: Record<string, string>;
 }
 
-// The web image is built without server/ in its context; the test only runs where both halves exist.
-describe.skipIf(!existsSync(SERVER))('frontend client against the backend', () => {
+describe.skipIf(!HAS_SERVER)('frontend client against the backend', () => {
   let api: Client;
-  let close: () => void;
+  let close: () => Promise<void>;
   let dir: string;
   const intents = new Map<string, FakeIntent>();
+  const created: Record<string, unknown>[] = [];
   const sent: { to: string; subject: string; text: string; html: string }[] = [];
   let n = 0;
 
   const stripe = {
     paymentIntents: {
       create: async (params: { amount: number; currency: string; metadata: Record<string, string> }) => {
+        created.push(params);
         const id = `pi_test_${(n += 1)}`;
         const pi = { id, client_secret: `${id}_secret_x`, amount: params.amount, currency: params.currency, status: 'succeeded', metadata: params.metadata };
         intents.set(id, pi);
@@ -55,10 +55,9 @@ describe.skipIf(!existsSync(SERVER))('frontend client against the backend', () =
 
   beforeAll(async () => {
     dir = mkdtempSync(join(tmpdir(), 'feestate-contract-'));
-    const { createApp } = (await import(/* @vite-ignore */ SERVER)) as {
-      createApp: (o: unknown) => { server: import('node:http').Server; close: () => void };
-    };
+    const { createApp, config } = await loadKit();
     const app = createApp({
+      config,
       env: {
         STRIPE_SECRET_KEY: 'sk_test_fake',
         STRIPE_WEBHOOK_SECRET: 'whsec_fake',
@@ -68,19 +67,19 @@ describe.skipIf(!existsSync(SERVER))('frontend client against the backend', () =
         PUBLIC_SITE_URL: 'https://feestate.com',
         // Both on sale here so the whole flow is exercised for each product (contract v2.1).
         PRODUCTS_ON_SALE: 'pack,portfolio',
+        BACKUP_KEEP: '0',
       },
       stripe,
       mailer,
       dataDir: dir,
     });
-    await new Promise<void>((r) => app.server.listen(0, '127.0.0.1', r));
     close = app.close;
-    process.env.NEXT_PUBLIC_API_BASE = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}/api`;
+    process.env.NEXT_PUBLIC_API_BASE = await listen(app);
     api = await import('@/lib/payments'); // reads the API base when first imported
   });
 
-  afterAll(() => {
-    close?.();
+  afterAll(async () => {
+    await close?.();
     rmSync(dir, { recursive: true, force: true });
   });
 
@@ -99,7 +98,28 @@ describe.skipIf(!existsSync(SERVER))('frontend client against the backend', () =
     ]);
   });
 
+  it('sends the site switches under site.flags, where lib/siteConfig.ts reads them first', async () => {
+    const config = await api.getConfig();
+    expect(config.site?.flags).toEqual({ portfolioVisible: false });
+    expect(config.site).not.toHaveProperty('portfolioVisible');
+    expect(Object.keys(config.site?.links ?? {}).sort()).toEqual(['alerts', 'feedback', 'waitlist']);
+  });
+
   let packToken = '';
+
+  it('creates the PaymentIntent the receipt and the card statement rely on (v2.4)', async () => {
+    created.length = 0;
+    const intent = await api.createIntent('portfolio', 'receipt@example.com');
+    expect(created).toHaveLength(1);
+    expect(created[0]).toMatchObject({
+      amount: 9900,
+      currency: 'usd',
+      receipt_email: 'receipt@example.com',
+      description: 'FeeState Portfolio',
+      statement_descriptor_suffix: 'FEESTATE',
+      metadata: { order_id: intent.orderId, product: 'portfolio' },
+    });
+  });
 
   it('pays for the pack and is unlocked without anything to keep', async () => {
     const intent = await api.createIntent('pack', ' Buyer@Example.com ');
@@ -162,6 +182,9 @@ describe.skipIf(!existsSync(SERVER))('frontend client against the backend', () =
     await new Promise((r) => setTimeout(r, 50)); // the mail is sent after the response
     expect(sent).toHaveLength(1);
     expect(sent[0]!.to.toLowerCase()).toBe('buyer@example.com');
+    // The wording and the /unlock/ page the old server used (server/site.config.js emails.restore).
+    expect(sent[0]!.subject).toBe('Your FeeState access link');
+    expect(sent[0]!.text).toMatch(/^Your FeeState access link: https:\/\/feestate\.com\/unlock\/#restore=[A-Za-z0-9_-]{43}\n\nThis link expires in 30 minutes and can be used once\.\nIf you did not ask for it, you can ignore this email\.$/);
     const token = lastLinkToken();
     expect(token).toBeTruthy(); // the frontend's own parser understands the backend's link
     const grants = await api.confirmRestore(token!);

@@ -72,7 +72,10 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: unknown, tok
 
 /** Runtime site settings set in the admin console (docs/admin-api.md). */
 export interface SiteRuntime {
-  portfolioVisible: boolean;
+  /** The old FeeState server sent this at the top level; site-kit sends it in `flags`. Read both until the old image is gone. */
+  portfolioVisible?: boolean;
+  /** site-kit: the configured switches (docs/api/payments-api.md, /api/config). */
+  flags?: { portfolioVisible?: boolean };
   banner: { enabled: boolean; text: string; tone: 'info' | 'warn'; linkUrl: string | null; linkLabel: string | null; endsAt?: string | null };
   links: { waitlist: string | null; alerts: string | null; feedback: string | null };
 }

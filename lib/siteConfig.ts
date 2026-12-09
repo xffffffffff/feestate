@@ -98,7 +98,8 @@ function merge(c: ServerConfig | null): SiteConfig {
   return {
     loaded: true,
     paymentsEnabled: c.paymentsEnabled,
-    portfolioVisible: UNLOCK_ALL || Boolean(site?.portfolioVisible),
+    // site-kit puts switches in site.flags; the old server sent the value at the top level.
+    portfolioVisible: UNLOCK_ALL || Boolean(site?.flags?.portfolioVisible ?? site?.portfolioVisible),
     onSale: c.products.map((p) => p.id),
     banner: bannerFromConfig(c, now),
     links: {

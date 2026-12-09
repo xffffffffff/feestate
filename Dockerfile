@@ -7,6 +7,8 @@ ARG NGINX_IMAGE=nginxinc/nginx-unprivileged:1.30-alpine
 FROM ${NODE_IMAGE} AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
+# @site-kit/admin is installed from a packed tarball (file:vendor/…), so npm ci needs it first.
+COPY vendor ./vendor
 RUN npm ci --no-audit --no-fund
 COPY . .
 # Public values only: NEXT_PUBLIC_* is inlined into the client bundle.

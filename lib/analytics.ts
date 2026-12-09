@@ -2,7 +2,7 @@
 // Events go to Google Tag Manager's dataLayer (components/Analytics.tsx loads the container);
 // a GA4 event tag in the container forwards them. The admin console reads them back by name.
 
-// The names are listed in docs/admin-api.md (traffic) and in server/src/traffic.js; add new ones there too.
+// The names are listed in server/site.config.js (analytics.events); add new ones there too, and a label in lib/admin/console.ts (labels.events) if the admin should show one.
 export type AnalyticsEvent =
   /** First answer or fee typed in the checker (once per visit). */
   | 'checker_first_input'

@@ -4,7 +4,7 @@
 // rules/il/synonyms.json), so the glossary and the checker cannot disagree. A name never decides a
 // result; the page says so, and tests/glossary.test.ts checks that it adds no result of its own.
 // Sources of the names: the patterns in synonyms.json, the examples on the prohibited-fee pages
-// (items-data.ts) and the fee terms of the page-ideas report (lib/seo/terms.ts).
+// (items-data.ts) and the fee terms of the page-ideas report (lib/admin/vocabulary.ts).
 
 export const IL_FEE_NAMES: string[] = [
   // Application stage
