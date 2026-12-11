@@ -158,7 +158,7 @@ describe.skipIf(!HAS_SERVER)('admin console client against the backend', () => {
   it('tells the hub the same console settings as the site’s own /admin (lib/admin/console.ts)', async () => {
     const m = await adminApi.manifest();
     expect(m.site).toEqual({ name: 'FeeState', url: 'https://feestate.com', currency: 'usd' });
-    expect(m.kit.contracts.admin).toBe('1.4');
+    expect(m.kit.contracts.admin).toBe('1.6');
     expect(m.features).toMatchObject({ payments: true, monitor: true, aiCitations: true, ops: true });
     const { monitor: _menuName, ...labels } = CONSOLE.labels;
     expect(m.console).toEqual({

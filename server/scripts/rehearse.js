@@ -15,7 +15,7 @@ import { callApi } from './http.js';
 const suffixes = ['', '-wal', '-shm'];
 const legacyProducts = [{ id: 'pack', name: 'Landlord Pack' }, { id: 'portfolio', name: 'Portfolio' }];
 const tableNames = [
-  'orders', 'settings', 'restore_tokens', 'webhook_events', 'monitor_sources', 'monitor_events',
+  'orders', 'settings', 'restore_tokens', 'admin_tokens', 'webhook_events', 'monitor_sources', 'monitor_events',
   'keyword_stats', 'competitor_pages', 'competitor_added', 'ai_runs', 'ai_answers', 'ai_cited_pages',
   'idea_decisions', 'url_inspections', 'indexnow_urls', 'indexnow_runs', 'sqlite_sequence', 'kit_migrations',
 ];
@@ -208,10 +208,10 @@ export async function rehearse(source, secret) {
     for (const name of new Set([...before.keys(), ...after.keys()])) {
       const previous = before.get(name);
       const current = after.get(name);
-      const introduced = !previous && name === 'kit_migrations';
       const addedFlag = name === 'settings' && !hadFlags ? 1 : 0;
-      const ok = introduced ? current?.count === 1 :
-        Boolean(previous && current && previous.count + addedFlag === current.count && previous.digest === current.digest);
+      const ok = previous
+        ? Boolean(current && previous.count + addedFlag === current.count && previous.digest === current.digest)
+        : (name === 'kit_migrations' && current?.count === 1) || (name === 'admin_tokens' && current?.count === 0);
       const label = tableNames.includes(name) ? name : 'extra table';
       report.tables.push({ label, before: previous?.count ?? 0, after: current?.count ?? 0, ok });
     }

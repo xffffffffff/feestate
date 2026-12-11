@@ -55,7 +55,7 @@ test('FeeState configuration loads and the service token can read the hub manife
   assert.equal(result.status, 200);
   const manifest = result.body;
   assert.deepEqual(manifest.site, { name: 'FeeState', url: 'https://feestate.com', currency: 'usd' });
-  assert.equal(manifest.kit.server, '0.5.0');
+  assert.equal(manifest.kit.server, '0.7.0');
   assert.equal(manifest.release, 'fixture-release');
   assert.equal(manifest.features.monitor, true);
   assert.equal(manifest.features.ops, true);
@@ -135,6 +135,7 @@ test('the legacy v3 fixture is adopted losslessly and opens in the legacy storag
   assert.deepEqual(report.grants, { active: 2, accepted: 2, inactive: 8, refused: 8, failures: [] });
   const app = startApp(t, { dataDir });
   assert.equal(app.db.prepare('PRAGMA user_version').get().user_version, 3);
+  assert.equal(app.db.prepare('SELECT count(*) AS n FROM admin_tokens').get().n, 0);
   await app.close();
 
   const legacy = openStore(dataDir);
