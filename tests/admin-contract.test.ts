@@ -53,8 +53,16 @@ describe.skipIf(!HAS_SERVER)('admin console client against the backend', () => {
       return Response.json({ rows: [] });
     }
     if (url.includes('webmasters/v3/sites/')) {
-      const body = JSON.parse(init?.body ?? '{}') as { dimensions: string[] };
+      const body = JSON.parse(init?.body ?? '{}') as { dimensions: string[]; startDate: string; endDate: string };
       gscBodies.push(body);
+      // Whole-site days (contract 1.4): the last day of the range first, to check the server sorts them.
+      if (body.dimensions.join() === 'date')
+        return Response.json({
+          rows: [
+            { keys: [body.endDate], clicks: 4, impressions: 200, ctr: 0.02, position: 6 },
+            { keys: [body.startDate], clicks: 6, impressions: 300, ctr: 0.02, position: 4 },
+          ],
+        });
       if (body.dimensions.includes('page'))
         return Response.json({
           rows: [
@@ -150,7 +158,7 @@ describe.skipIf(!HAS_SERVER)('admin console client against the backend', () => {
   it('tells the hub the same console settings as the site’s own /admin (lib/admin/console.ts)', async () => {
     const m = await adminApi.manifest();
     expect(m.site).toEqual({ name: 'FeeState', url: 'https://feestate.com', currency: 'usd' });
-    expect(m.kit.contracts.admin).toBe('1.3');
+    expect(m.kit.contracts.admin).toBe('1.4');
     expect(m.features).toMatchObject({ payments: true, monitor: true, aiCitations: true, ops: true });
     const { monitor: _menuName, ...labels } = CONSOLE.labels;
     expect(m.console).toEqual({
@@ -217,6 +225,12 @@ describe.skipIf(!HAS_SERVER)('admin console client against the backend', () => {
     expect(g.previous[0]?.query).toBe('illinois application fee cap');
     expect(g.dataThrough).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(gscBodies.some((b) => b.dimensions.join() === 'query,page')).toBe(true);
+    // Contract 1.4: whole-site totals (position weighted by impressions) and the days in date order.
+    const totals = { clicks: 10, impressions: 500, ctr: 0.02, position: 4.8 };
+    expect(g.totals).toEqual(totals);
+    expect(g.previousTotals).toEqual(totals);
+    expect(g.byDay?.map((d) => [d.clicks, d.impressions])).toEqual([[6, 300], [4, 200]]);
+    expect(g.byDay?.[1]?.date).toBe(g.dataThrough);
     const b = search.bing;
     if (!b.configured || b.error) throw new Error('bing not ok');
     expect(b.rows).toEqual([{ query: 'illinois parking fee', clicks: 0, impressions: 14, position: 18 }]);

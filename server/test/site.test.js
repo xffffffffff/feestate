@@ -55,7 +55,7 @@ test('FeeState configuration loads and the service token can read the hub manife
   assert.equal(result.status, 200);
   const manifest = result.body;
   assert.deepEqual(manifest.site, { name: 'FeeState', url: 'https://feestate.com', currency: 'usd' });
-  assert.equal(manifest.kit.server, '0.4.0');
+  assert.equal(manifest.kit.server, '0.5.0');
   assert.equal(manifest.release, 'fixture-release');
   assert.equal(manifest.features.monitor, true);
   assert.equal(manifest.features.ops, true);
