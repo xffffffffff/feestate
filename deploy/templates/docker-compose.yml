@@ -14,8 +14,8 @@ services:
     environment:
       TZ: ${SITE_TZ:-America/Chicago}
     ports:
-      # Loopback only: never reachable from outside, and not exposed past the firewall by Docker.
-      - "127.0.0.1:${SITE_PORT:?set SITE_PORT}:8080"
+      # Deploy binds web to loopback unless the hub explicitly enables a private LAN address.
+      - "${SITE_WEB_BIND:-127.0.0.1}:${SITE_PORT:?set SITE_PORT}:8080"
     labels:
       - "com.${SITE_SLUG}.managed=true"
     cap_drop: [ALL]

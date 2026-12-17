@@ -42,6 +42,8 @@ if [ "$SITE_TEST_MODE" = "1" ] && [ -n "${SITE_NGINX_TEMPLATE:-}" ]; then
   TEMPLATE="$SITE_NGINX_TEMPLATE"
 fi
 load_settings
+[ -z "$HUB_LAN_ADDRESS" ] ||
+  die "$E_PREREQ" "LAN mode needs no host nginx or certificate. Run ./deploy/update.sh instead."
 CRT="$CERT_DIR/origin.pem"
 KEY="$CERT_DIR/origin.key"
 CLOUDFLARE_IPS="$LIB_DIR/nginx/cloudflare-ips.txt"
@@ -301,7 +303,7 @@ preflight() {
     if have getsebool && getsebool httpd_can_network_connect 2>/dev/null | grep -q ' on$'; then
       ok "SELinux: httpd_can_network_connect is on"
     else
-      warn "SELinux is enforcing and nginx may not be allowed to connect to 127.0.0.1:$SITE_PORT."
+      warn "SELinux is enforcing and nginx may not be allowed to connect to $SITE_WEB_BIND:$SITE_PORT."
       note "if the site answers 502, run this yourself:  setsebool -P httpd_can_network_connect 1"
     fi
   fi

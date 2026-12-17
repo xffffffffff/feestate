@@ -90,8 +90,12 @@ args="$*"
 case "$1" in
   info) exit 0 ;;
   ps) [ ! -f "$owner" ] || printf '%s\n' "$web" "$api"; exit 0 ;;
-  port) [ -f "$running" ] || exit 1
-    case "$2" in "$web") echo "127.0.0.1:$SITE_PORT" ;; "$api") echo "127.0.0.1:$SITE_API_PORT" ;; *) exit 1 ;; esac ;;
+  port)
+    case "$2:$3" in
+      "$web:8080/tcp") [ -f "$running" ] && cat "$S/$SITE_SLUG.web-port" ;;
+      "$api:8787/tcp") [ -f "$api_running" ] && echo "${STUB_API_BIND:-127.0.0.1}:$SITE_API_PORT" ;;
+      *) exit 1 ;;
+    esac ;;
   tag) touch "$S/images/${3//:/_}"; exit 0 ;;
   rmi) rm -f "$S/images/${2//:/_}"; exit 0 ;;
   images) for f in "$S/images/${2}_"*; do [ -e "$f" ] && echo "${f##*_}"; done; exit 0 ;;
@@ -113,8 +117,10 @@ case "$1" in
     [ "$1" != version ] || exit 0
     [ "$1 $2 $3 $4 $5 $6" = "-p $SITE_SLUG --env-file .env -f docker-compose.yml" ] || exit 1
     shift 6
+    echo "$1 ${SITE_WEB_BIND:-}" >>"$S/$SITE_SLUG.compose-bind"
     case "$1" in
       build)
+        echo "${SITE_WEB_BIND:-}" >"$S/$SITE_SLUG.build-bind"
         [ ! -e "$SITE_WEB_CONTEXT/nested/.env.local" ] && [ ! -e "$SITE_WEB_CONTEXT/ignored.secret" ] || exit 1
         [ -f "$SITE_WEB_CONTEXT/Dockerfile" ] && [ -f "$SITE_WEB_CONTEXT/.dockerignore" ] || exit 1
         [ ! -e "$SITE_WEB_CONTEXT/.env" ] && [ ! -e "$SITE_WEB_CONTEXT/server" ] || exit 1
@@ -150,7 +156,10 @@ case "$1" in
           cat .env >&2  # Even an exceptionally noisy Compose failure must be contained.
           exit 1
         fi
-        if [[ "$services" = *" web"* ]]; then echo "$SITE_TAG" >"$running"; fi
+        if [[ "$services" = *" web"* ]]; then
+          echo "$SITE_TAG" >"$running"
+          echo "${SITE_WEB_BIND:-}:$SITE_PORT" >"$S/$SITE_SLUG.web-port"
+        fi
         if [[ "$services" = *" api"* ]]; then
           echo "$SITE_TAG" >"$api_running"
           if grep -Fxq '      SITE_RELEASE: ${SITE_TAG:-}' docker-compose.yml; then
@@ -214,6 +223,7 @@ if [[ "$url" = https://* ]]; then
   fi
   exit 0
 fi
+echo "$url" >>"$STUB_DOCKER/smoke-urls"
 if [ -e "$STUB_DOCKER/fail_smoke" ] && [ "$path" = "/" ]; then printf 500; exit 0; fi
 if [ -e "$STUB_DOCKER/api_fail_smoke" ] && [ "$path" = "/api/health" ]; then printf 500; exit 0; fi
 code="$(awk -v p="$path" '$1 == p { print $2 }' "$STUB_SMOKE" "$STUB_SMOKE_API")"
@@ -226,7 +236,8 @@ case "$1" in
     [ -z "${STUB_SS_PROC_FAIL:-}" ] || exit 1
     [ -z "${STUB_SS_LISTENERS:-}" ] || printf '%s\n' "$STUB_SS_LISTENERS" ;;
 esac
-[ -n "${STUB_SS_BUSY:-}" ] && echo "LISTEN 0 511 127.0.0.1:$STUB_SS_BUSY 0.0.0.0:*"
+[ -n "${STUB_SS_BUSY:-}" ] && echo "LISTEN 0 511 ${STUB_SS_BIND:-127.0.0.1}:$STUB_SS_BUSY 0.0.0.0:*"
+[ -n "${STUB_SS_EXTRA:-}" ] && echo "LISTEN 0 511 $STUB_SS_EXTRA 0.0.0.0:*"
 exit 0
 EOF
 cat >"$W/bin/signal" <<'EOF'
@@ -371,6 +382,77 @@ run() { # run <script> [args...]   (stdin: /dev/null unless caller redirects)
       "$REPO/deploy/$script" "$@" </dev/null 2>&1
 }
 head_tag() { git -C "$REPO" rev-parse --short=12 HEAD; }
+
+echo "Hub LAN settings, port ownership and release smoke tests"
+reset_all
+write_env <<<"HUB_LAN_ADDRESS=192.168.1.5"
+before="$(tree_hash "$W")"
+out="$(run update.sh)"; rc=$?
+expect_rc "LAN mode requires a hub" 2 "$rc" "$out"
+check "role error names the required setting" grep -Fq 'SITE_KIT_ROLE=hub' <<<"$out"
+check "refusing LAN on a site changes nothing" test "$before" = "$(tree_hash "$W")"
+for address in 8.8.8.8 127.0.0.1 192.168.01.5 192.168.1 10.1.2.256 172.15.0.1 172.32.0.1 10.0.0.1. ::ffff:10.0.0.1; do
+  printf 'SITE_KIT_ROLE=hub\nHUB_LAN_ADDRESS=%s\n' "$address" | write_env
+  out="$(run update.sh)"; rc=$?
+  expect_rc "invalid HUB_LAN_ADDRESS $address" 2 "$rc" "$out"
+done
+check "invalid addresses never reach Docker" test ! -e "$W/docker/calls"
+check "invalid addresses write no release state" test ! -e "$REPO/.deploy"
+for address in 10.0.0.1 172.16.0.1 172.31.255.255 192.168.1.5; do
+  printf 'SITE_KIT_ROLE=hub\nHUB_LAN_ADDRESS="%s"\nSITE_WEB_BIND=0.0.0.0\n' "$address" | write_env
+  out="$(run install.sh)"; rc=$?
+  expect_rc "install refuses LAN mode on $address" 2 "$rc" "$out"
+  check "LAN install explains how to release" grep -Fq 'LAN mode needs no host nginx or certificate. Run ./deploy/update.sh instead.' <<<"$out"
+done
+check "LAN install never starts preflight" test ! -e "$W/docker/calls"
+out="$(run update.sh)"; rc=$?
+expect_rc "LAN hub releases without host nginx setup" 0 "$rc" "$out"
+check "build receives the validated web bind" grep -Fxq '192.168.1.5' "$W/docker/demo.build-bind"
+check "compose up receives the validated web bind" grep -Fxq '192.168.1.5:18080' "$W/docker/demo.web-port"
+check "web smoke uses LAN" grep -Fxq 'http://192.168.1.5:18080/' "$W/docker/smoke-urls"
+check "API smoke stays on loopback" grep -Fxq 'http://127.0.0.1:18081/api/health' "$W/docker/smoke-urls"
+out="$(STUB_SS_BIND=192.168.1.5 STUB_SS_BUSY=18080 run update.sh)"; rc=$?
+expect_rc "accept the running hub's LAN web port" 0 "$rc" "$out"
+check "unchanged mapping keeps the fast path" grep -Fq 'Nothing to do' <<<"$out"
+out="$(STUB_SS_BUSY=18081 run update.sh)"; rc=$?
+expect_rc "accept the running hub's loopback API port" 0 "$rc" "$out"
+out="$(STUB_API_BIND=10.0.0.1 STUB_SS_BIND=10.0.0.1 STUB_SS_BUSY=18081 run update.sh)"; rc=$?
+expect_rc "accept the API container's port at a previous address" 0 "$rc" "$out"
+
+old_bind=192.168.1.5
+cp "$REPO/.deploy/state" "$W/state-before-rebind"
+for bind in 127.0.0.1 192.168.1.5 192.168.1.6; do
+  if [ "$bind" = 127.0.0.1 ]; then
+    write_env <<<"SITE_KIT_ROLE=hub"
+  else
+    printf 'SITE_KIT_ROLE=hub\nHUB_LAN_ADDRESS=%s\n' "$bind" | write_env
+  fi
+  : >"$W/docker/up"; : >"$W/docker/smoke-urls"
+  out="$(STUB_SS_BIND="$old_bind" STUB_SS_BUSY=18080 run update.sh)"; rc=$?
+  expect_rc "move running hub from $old_bind to $bind without a new commit" 0 "$rc" "$out"
+  check "address change reported" grep -Fq 'web address changed' <<<"$out"
+  check "recreate both containers at the running tag" test "$(cat "$W/docker/up")" = "$(head_tag) force=yes web api"
+  check "publish the new web address" grep -Fxq "$bind:18080" "$W/docker/demo.web-port"
+  check "smoke the new web address" grep -Fxq "http://$bind:18080/" "$W/docker/smoke-urls"
+  check "smoke API on loopback after moving web" grep -Fxq 'http://127.0.0.1:18081/api/health' "$W/docker/smoke-urls"
+  old_bind="$bind"
+done
+check "address changes reuse the images" test "$(wc -l <"$W/docker/builds")" -eq 1
+check "address changes preserve release and rollback state" cmp "$W/state-before-rebind" "$REPO/.deploy/state"
+write_env <<<"SITE_KIT_ROLE=hub"
+out="$(STUB_SS_BIND=192.168.1.6 STUB_SS_BUSY=18080 STUB_SS_EXTRA=127.0.0.1:18080 run update.sh)"; rc=$?
+expect_rc "the old web bind cannot hide another listener on the destination" 4 "$rc" "$out"
+web_port=18082 write_env <<<"SITE_KIT_ROLE=hub"
+out="$(STUB_SS_BUSY=18082 run update.sh)"; rc=$?
+expect_rc "another process owns the requested web port" 4 "$rc" "$out"
+check "port conflict leaves the running hub alone" grep -Fxq '192.168.1.6:18080' "$W/docker/demo.web-port"
+reset_all
+write_env <<<"SITE_WEB_BIND=0.0.0.0"
+out="$(SITE_WEB_BIND=10.1.1.1 run update.sh)"; rc=$?
+expect_rc "release a site with an untrusted bind setting" 0 "$rc" "$out"
+check "site ignores both .env and inherited SITE_WEB_BIND" grep -Fxq '127.0.0.1:18080' "$W/docker/demo.web-port"
+check "site smoke stays on loopback" grep -Fxq 'http://127.0.0.1:18080/' "$W/docker/smoke-urls"
+write_env </dev/null
 
 echo "T0  --check is read-only"
 reset_all; before="$(tree_hash)"
@@ -757,6 +839,8 @@ expect_rc "missing settings stop uninstall" 2 "$rc" "$out"
 echo "Compose template wiring"
 manifest="$SRC/deploy/templates/docker-compose.yml"
 check "project name comes from slug" grep -Fxq 'name: ${SITE_SLUG:?set SITE_SLUG}' "$manifest"
+check "web port defaults to loopback" grep -Fxq '      - "${SITE_WEB_BIND:-127.0.0.1}:${SITE_PORT:?set SITE_PORT}:8080"' "$manifest"
+check "API port is always loopback" grep -Fxq '      - "127.0.0.1:${SITE_API_PORT:?set SITE_API_PORT}:8787"' "$manifest"
 for service in web api; do
   check "$service container follows slug" grep -Fxq "    container_name: \${SITE_SLUG}-$service" "$manifest"
   check "$service release image follows slug and tag" grep -Fxq "    image: \${SITE_SLUG}-$service:\${SITE_TAG:-latest}" "$manifest"
@@ -1269,7 +1353,7 @@ request 66 set-env "41 changes" < <(awk 'BEGIN {print "site-kit-env 1"; for (i=1
 request 66 set-env "CRLF not allowed" < <(printf 'site-kit-env 1\r\nGA4_PROPERTY_ID=123456\r\n')
 request 66 set-env "NUL in input" < <(printf 'site-kit-env 1\nOPENAI_API_KEY=%s\0\n' "$canary")
 request 66 set-env "oversized payload" < <(printf '%065537d' 1)
-for key in LICENSE_SIGNING_SECRET SITE_SLUG SITE_KIT_ROLE HUB_SSH_KEY_FILE ADMIN_EMAILS CF_ACCESS_AUD GA4_CREDENTIALS_HOST_PATH GA4_CREDENTIALS_FILE PORT DATA_DIR NEXT_PUBLIC_NEW; do
+for key in LICENSE_SIGNING_SECRET SITE_SLUG SITE_KIT_ROLE HUB_LAN_ADDRESS SITE_WEB_BIND HUB_SSH_KEY_FILE ADMIN_EMAILS CF_ACCESS_AUD GA4_CREDENTIALS_HOST_PATH GA4_CREDENTIALS_FILE PORT DATA_DIR NEXT_PUBLIC_NEW; do
   request 66 set-env "forbidden key $key" < <(change "$key=$canary")
   check "refusal never echoes an unrecognized name" grep -Fxq 'site-kit-remote: key not allowed' "$W/config-err"
 done
@@ -1337,7 +1421,9 @@ rmdir "$REPO/.deploy/lock.d"
 
 echo "T17  env transactions and status"
 : >"$W/docker/up"
+: >"$W/docker/demo.compose-bind"
 write_env <<'ENV'
+SITE_WEB_BIND=bad
 # keep first
   MAIL_FROM = old@example.com
 # keep middle
@@ -1347,6 +1433,9 @@ NEXT_PUBLIC_GTM_ID=GTM-ABCD
 NEXT_PUBLIC_OTHER='hello world'
 # keep last
 ENV
+request 0 config-status "config-status ignores a site's invalid SITE_WEB_BIND"
+request 0 status "status with an invalid SITE_WEB_BIND"
+check "dispatcher runs Compose status on loopback" grep -Fxq 'ps 127.0.0.1' "$W/docker/demo.compose-bind"
 cp "$REPO/.env" "$W/initial"
 mkdir -p "$backups"
 for n in {0..9}; do touch "$backups/20010101T00000${n}Z.env"; done
@@ -1358,6 +1447,8 @@ check "license generated" grep -Fxq 'generated: LICENSE_SIGNING_SECRET' <<<"$out
 check "generation has no duplicate changed line" omits 'changed: LICENSE_SIGNING_SECRET' <<<"$out"
 check "reports changed key name" grep -Fxq 'changed: RESEND_API_KEY' <<<"$out"
 check "only API recreated at current_tag" test "$(cat "$W/docker/up")" = 'release-one force=yes api'
+check "set-env runs Compose on loopback" grep -Fxq 'up 127.0.0.1' "$W/docker/demo.compose-bind"
+check "set-env leaves the site's bind setting alone" grep -Fxq 'SITE_WEB_BIND=bad' "$REPO/.env"
 check "API-only report" test "$(tail -n 2 <<<"$out")" = $'restarted: api\nrebuild_needed: no'
 check "no duplicate key and dotenv parses" awk -f "$parser" "$REPO/.env"
 check "edited lines in place with comments and quotes" cmp - <(tail -n 8 "$REPO/.env" | sed "s/^LICENSE_SIGNING_SECRET='[a-f0-9]\\{64\\}'$/LICENSE_OK/") <<EOF
@@ -1782,6 +1873,13 @@ printf 'INDEXNOW_KEY=unsafe-key\n' | write_env
 out="$(run update.sh)"; rc=$?
 expect_rc "IndexNow symlink refused" 1 "$rc"
 check "reports symlink refusal" grep -Fq 'IndexNow path is a symlink' <<<"$out"
+
+# ---------- webhook receiver (deploy/webhook.py) ----------
+if python3 "$SRC/deploy/tests/webhook-test.py" >"$W/webhook-test.out" 2>&1; then
+  pass "webhook receiver: $(tail -n 1 "$W/webhook-test.out")"
+else
+  fail "webhook receiver" "$(cat "$W/webhook-test.out")"
+fi
 
 echo
 echo "passed: $PASS   failed: $FAIL"

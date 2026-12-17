@@ -140,7 +140,8 @@ case "$action" in
     if [ "$action" = rebuild ]; then exec ./deploy/update.sh --rebuild; fi ;;
 esac
 
-export SITE_SLUG="$slug"
+# Both status and Python's API recreation must override the site's Compose env file.
+export SITE_SLUG="$slug" SITE_WEB_BIND=127.0.0.1
 release_tag() {
   local tag=""
   if [ -f .deploy/state ]; then

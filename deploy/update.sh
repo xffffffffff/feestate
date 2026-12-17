@@ -64,6 +64,7 @@ running_tag() {
 
 check_public_certificate() {
   local crt="$CERT_DIR/origin.pem"
+  [ -z "$HUB_LAN_ADDRESS" ] || return 0
   [ -r "$crt" ] && served_checks_enabled || return 0
   read_served_fingerprint "$DOMAIN"
   if [ "$SERVED_FP" != "$(cert_fingerprint "$crt")" ]; then
@@ -142,7 +143,16 @@ elif [ "$(state_get current_sha)" = "$TARGET" ] && [ -n "$(state_get current_tag
   TAG="$(state_get current_tag)"
 fi
 
-if [ "$OLD_HEAD" = "$TARGET" ] && [ "$OLD_TAG" = "$TAG" ] && [ "$OLD_API_TAG" = "$TAG" ] && [ "$FORCE" = "0" ]; then
+UP_TO_DATE=0
+if [ "$OLD_HEAD" = "$TARGET" ] && [ "$OLD_TAG" = "$TAG" ] && [ "$OLD_API_TAG" = "$TAG" ] && [ "$FORCE" = 0 ]; then
+  UP_TO_DATE=1
+fi
+switch_args=(up -d --no-build)
+if [ -n "$OLD_TAG" ] && [ "$("$DOCKER_BIN" port "$CONTAINER" 8080/tcp 2>/dev/null || true)" != "$SITE_WEB_BIND:$SITE_PORT" ]; then
+  info "  web address changed, publishing $SITE_WEB_BIND:$SITE_PORT"
+  switch_args+=(--force-recreate)
+  if [ "$UP_TO_DATE" = 1 ]; then NOBUILD=1; fi
+elif [ "$UP_TO_DATE" = 1 ]; then
   ok "already up to date: $TAG is running. Nothing to do."
   check_public_certificate
   exit 0
@@ -156,7 +166,7 @@ check_image_ownership
 info "  running: ${OLD_TAG:-nothing}   ->   target: $TAG"
 
 # ---------- warnings that do not block a release ----------
-if [ -r "$CERT_DIR/origin.pem" ]; then
+if [ -z "$HUB_LAN_ADDRESS" ] && [ -r "$CERT_DIR/origin.pem" ]; then
   if ! openssl x509 -in "$CERT_DIR/origin.pem" -noout -checkend 2592000 >/dev/null 2>&1; then
     warn "the origin certificate expires within 30 days ($(cert_enddate "$CERT_DIR/origin.pem")). Create a new one in Cloudflare and run: sudo ./deploy/install.sh"
   fi
@@ -175,7 +185,7 @@ if [ "$REBUILD" = 0 ] && [ "$OLD_HEAD" != "$TARGET" ]; then
   fi
 fi
 
-if [ -f "$STATE_DIR/nginx-template.sha256" ] &&
+if [ -z "$HUB_LAN_ADDRESS" ] && [ -f "$STATE_DIR/nginx-template.sha256" ] &&
    [ "$(cat "$STATE_DIR/nginx-template.sha256")" != "$(sha256_of "$LIB_DIR/nginx/site.conf.template")" ]; then
   warn "the host nginx template changed in this release. After this deploy run: sudo ./deploy/install.sh --refresh-nginx"
 fi
@@ -230,11 +240,11 @@ wait_healthy() {
 }
 
 smoke() {
-  local file="$1" port="$2" path want got failed=0
+  local file="$1" bind="$2" port="$3" path want got failed=0
   [ -r "$file" ] || { err "missing smoke checklist: $file"; return 1; }
   while read -r path want _; do
     case "$path" in ''|'#'*) continue ;; esac
-    got="$("$CURL_BIN" -s -m 10 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port$path" 2>/dev/null || true)"
+    got="$("$CURL_BIN" -s -m 10 -o /dev/null -w '%{http_code}' "http://$bind:$port$path" 2>/dev/null || true)"
     if [ "$got" = "$want" ]; then
       note "$want $path"
     else
@@ -246,21 +256,21 @@ smoke() {
 }
 
 step "Switching to $TAG"
-compose up -d --no-build >/dev/null 2>&1 || rollback_release "docker compose up failed for $TAG"
+compose "${switch_args[@]}" >/dev/null 2>&1 || rollback_release "docker compose up failed for $TAG"
 wait_healthy "$CONTAINER" || rollback_release "the web container did not become healthy within 60 seconds"
 wait_healthy "$API_CONTAINER" || rollback_release "the API container did not become healthy within 60 seconds"
 ok "both containers are healthy"
 
 step "Smoke test"
-smoke "$LIB_DIR/smoke.txt" "$SITE_PORT" || rollback_release "web smoke test failed for $TAG"
-smoke "$LIB_DIR/smoke-api.txt" "$SITE_API_PORT" || rollback_release "API smoke test failed for $TAG"
+smoke "$LIB_DIR/smoke.txt" "$SITE_WEB_BIND" "$SITE_PORT" || rollback_release "web smoke test failed for $TAG"
+smoke "$LIB_DIR/smoke-api.txt" 127.0.0.1 "$SITE_API_PORT" || rollback_release "API smoke test failed for $TAG"
 ok "smoke test passed"
 
 # ---------- record, tidy ----------
 "$DOCKER_BIN" tag "$IMAGE:$TAG" "$IMAGE:latest" >/dev/null 2>&1 || warn "could not move the latest tag"
 "$DOCKER_BIN" tag "$API_IMAGE:$TAG" "$API_IMAGE:latest" >/dev/null 2>&1 || warn "could not move the API latest tag"
-if [ "$REBUILD" = 1 ]; then
-  # Keep the original release timestamp and rollback pair, even after many rebuilds.
+if [ "$REBUILD" = 1 ] || { [ "$UP_TO_DATE" = 1 ] && [ "$(state_get current_sha)" = "$TARGET" ]; }; then
+  # Rebuilding or moving the same release must preserve its timestamp and rollback pair.
   awk -v tag="$TAG" '/^current_tag=/ {print "current_tag=" tag; found=1; next}
     {print} END {if (!found) print "current_tag=" tag}' "$STATE"
 else

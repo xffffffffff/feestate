@@ -1,6 +1,6 @@
 # FeeState 支付与授权 API
 
-服务运行在 Node 26，由仓库内的 `@site-kit/server@0.8.1` 提供 HTTP、SQLite、Stripe 和 Resend 接口。站点配置位于 `site.config.js`。浏览器通过同域 `/api/` 访问，SQLite 位于 `DATA_DIR/feestate.db`。购买后立即返回 JWT；其他设备通过购买邮箱获取 30 分钟有效、只可使用一次的恢复链接。数据库仅保存恢复令牌的 SHA-256 哈希。
+服务运行在 Node 26，由仓库内的 `@site-kit/server@0.8.3` 提供 HTTP、SQLite、Stripe 和 Resend 接口。站点配置位于 `site.config.js`。浏览器通过同域 `/api/` 访问，SQLite 位于 `DATA_DIR/feestate.db`。购买后立即返回 JWT；其他设备通过购买邮箱获取 30 分钟有效、只可使用一次的恢复链接。数据库仅保存恢复令牌的 SHA-256 哈希。
 
 ## 本地运行
 

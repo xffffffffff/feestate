@@ -124,11 +124,116 @@ scripts/upgrade-site.sh ../my-site
 
 升级会重新打包 site-kit 的三个包，更新两个 `package.json` 内已有的 site-kit 本地依赖，清理对应的旧包，刷新通用 `deploy/` 文件。自定义冒烟清单和站点自行添加的文件会保留。输出会列出五个模板与站点现有文件的差异摘要。按需合并这些差异，在根目录与 `server/` 各跑一次 `npm install` 更新锁文件，验证后提交推送，再以部署用户执行 `./deploy/update.sh`。若 nginx 模板有变更，在宿主机执行 `sudo ./deploy/install.sh --refresh-nginx`。
 
+## 从 Gitea 拉代码，推送后自动发布
+
+代码放在家里 NAS 的 Gitea 上，各台 VPS 通过 Tailscale 拉取。每台 VPS 跑一个 `site-kit-webhook` 服务，只监听本机的 Tailscale 地址：Gitea 收到推送后调用它，它在对应站点目录运行 `./deploy/update.sh`，流程与手工发布完全相同（构建失败旧版继续运行，健康或冒烟失败自动回滚）。
+
+```text
+Mac ──git push──▶ Gitea（NAS :3000，Tailscale 100.121.107.99）──Webhook，WireGuard 内──▶ VPS 的 site-kit-webhook
+                     ▲                                                     │ 签名、来源、仓库、分支都对上
+                     └──────────── git fetch（HTTP，Tailscale 内）◀── deploy/update.sh
+```
+
+安全由三层叠加：请求只走 Tailscale（WireGuard 加密，服务拒绝监听公网或局域网地址）；只接受 `allow_from` 里的地址（Gitea 所在 NAS 的 Tailscale IP）；请求体必须带用共享密钥算出的 HMAC-SHA256 签名（`X-Gitea-Signature`），重放的投递 ID 会被忽略。请求内容不会进入任何命令行，匹配到的推送只是唤醒该站点的 `update.sh`，代码由 `update.sh` 自己从 Git 远程取。发布进行中又来的推送合并成发布结束后的一次。
+
+### 1. Gitea 准备
+
+Gitea 装在 NAS（局域网 `192.168.100.198`，Tailscale `100.121.107.99`），网页和 Git 都走 `3000` 端口，用户 `anis`。下面的 Git 地址都用 HTTP：VPS 经 Tailscale 访问，链路由 WireGuard 加密；Mac 在家里用局域网地址。
+
+1. 在 Gitea 登录 `anis`，为每个仓库建同名空库（只有自己能连到 Gitea 时可设为公开，私有更稳妥）（如 `anis/site-kit`，不要勾选初始化 README）。在 Mac 上把 Gitea 设为 `origin`，原来的 GitHub 改名为 `github` 留作备份，然后推送全部分支和标签（第一次会要求输入 Gitea 用户名和密码，macOS 钥匙串会记住）：
+
+   ```bash
+   git remote rename origin github
+   git remote add origin http://192.168.100.198:3000/anis/site-kit.git
+   git push -u origin --all && git push origin --tags
+   ```
+
+   想继续在 GitHub 留一份异地副本，可在 Gitea 仓库「设置 → 仓库 → 镜像设置」加推送镜像，而不是在 Mac 上推两次。
+2. Gitea 默认禁止 Webhook 发往内网地址。在 Gitea 的 `app.ini` 加入下面一段并重启 Gitea，只放行 Tailscale 网段（也可以只写各台 VPS 的 Tailscale IP，用逗号分隔）：
+
+   ```ini
+   [webhook]
+   ALLOWED_HOST_LIST = 100.64.0.0/10
+   ```
+
+   Gitea 跑在 Docker 里时，`app.ini` 一般在数据卷的 `gitea/conf/app.ini`。容器发出的请求经 NAS 主机的 Tailscale 出去，VPS 看到的来源就是 NAS 的 Tailscale IP。
+3. 仓库设为公开时跳过这一步和第 2 节里存令牌的三行：Gitea 只在局域网和 Tailscale 里，公开仓库不用登录就能拉。仓库是私有时，建一个只用来拉代码的 Gitea 用户 `deploy`（站点管理 → 用户账户 → 创建），在每个仓库「设置 → 协作者」把它加为**只读**。以 `deploy` 登录，在「设置 → 应用 → 生成新的令牌」创建令牌，权限只给 `repository: 读取`。每台 VPS 用各自的令牌，名字写上 VPS（如 `de`、`jp`、`us`），某台出问题时只吊销那一个。不要用 `anis` 的令牌：它能读写你所有的仓库。
+
+### 2. 让 VPS 从 Gitea 拉
+
+在每台 VPS 上以部署用户操作。先确认能经 Tailscale 连到 Gitea（应返回版本号）：
+
+```bash
+curl -s http://100.121.107.99:3000/api/v1/version
+```
+
+把令牌存进只有部署用户能读的文件，再让检出改从 Gitea 拉（检出目录以中控台为例）：
+
+```bash
+mkdir -p ~/.config/site-kit && chmod 700 ~/.config/site-kit
+read -rsp 'Gitea 令牌: ' t; echo
+(umask 077; printf 'http://deploy:%s@100.121.107.99%%3a3000\n' "$t" >~/.config/site-kit/gitea-credentials); unset t
+git -C /opt/site-kit config credential.helper "store --file=$HOME/.config/site-kit/gitea-credentials"
+git -C /opt/site-kit remote set-url origin http://100.121.107.99:3000/anis/site-kit.git
+git -C /opt/site-kit fetch origin && git -C /opt/site-kit status -sb
+```
+
+令牌只在这个文件里，不出现在 `git remote -v` 或日志中。同一台 VPS 的其他仓库照做，`credential.helper` 指向同一个文件即可。此后 `./deploy/update.sh`、中控台的 **Update** 和 Webhook 都从 Gitea 拉。确认无误后，可删掉 GitHub 上原来的 deploy key。
+
+### 3. 安装 Webhook 服务
+
+服务器需要 Python 3.7 以上、systemd 和已登录的 Tailscale。在站点检出根目录执行，`--allow-from` 填 Gitea 所在 NAS 的 Tailscale IP：
+
+```bash
+sudo ./deploy/webhook.sh --install --allow-from <NAS 的 Tailscale IP>
+```
+
+脚本把程序装到 `/usr/local/lib/site-kit/webhook.py`，配置和密钥放在 `/etc/site-kit/`（root 所有，仅部署用户可读），写入并启动 `site-kit-webhook.service`（以检出目录的属主运行），然后打印要填进 Gitea 的地址。同一台机器上的其他站点在各自目录再执行一次 `sudo ./deploy/webhook.sh --install` 即可加入，不用再写 `--allow-from`；所有站点共用一个服务、一个端口（默认 `9878`，可用 `--port` 改）和一个密钥。仓库名默认取自 `origin` 的地址，分支取 `.env` 的 `SITE_BRANCH`，同一仓库里的多个站点（如 site-kit 里的 `centre/`）各自登记。
+
+在 Gitea 仓库「设置 → Web 钩子 → 添加 Web 钩子 → Gitea」：
+
+| 字段 | 值 |
+|---|---|
+| 目标 URL | 安装时打印的 `http://<VPS 的 Tailscale IP>:9878/hooks/gitea` |
+| HTTP 方法 / 内容类型 | `POST` / `application/json` |
+| 密钥 | `sudo ./deploy/webhook.sh --show-secret` 的输出 |
+| 触发条件 | 推送事件；分支过滤填 `SITE_BRANCH`（如 `main`） |
+
+保存后点「测试推送」，再看：
+
+```bash
+sudo ./deploy/webhook.sh --status
+```
+
+会显示服务状态、登记的站点、最近的日志和本站最后一次发布的输出（完整输出在 `.deploy/webhook-last.log`）。
+
+| 命令 | 行为 |
+|---|---|
+| `sudo ./deploy/webhook.sh --install [--allow-from IP…] [--port N] [--repo 用户/仓库]` | 安装或更新服务，登记本站；再次运行会刷新程序并更新本站登记 |
+| `sudo ./deploy/webhook.sh --remove` | 取消本站的自动发布，其他站点不受影响 |
+| `sudo ./deploy/webhook.sh --status` | 状态、登记、日志 |
+| `sudo ./deploy/webhook.sh --show-secret` | 打印共享密钥 |
+| `sudo ./deploy/webhook.sh --uninstall` | 删除服务、配置和密钥；Gitea 里的钩子需另删 |
+
+换密钥：删除 `/etc/site-kit/webhook.secret`，再运行一次 `--install`，并把新密钥填回每个仓库的钩子。
+
+**排错**。Gitea 的「最近推送记录」显示每次请求的响应：`202 queued` 表示已排队发布；`401` 是密钥不一致；`403` 是来源不在 `allow_from`（Gitea 走了别的出口，核对 NAS 的 Tailscale IP）；连不上时先在 NAS 上运行 `curl -s -X POST http://<VPS 的 Tailscale IP>:9878/hooks/gitea`，应返回 `401 bad signature`，再看 Gitea 的 `ALLOWED_HOST_LIST`。`200 no site follows` 表示推送的仓库或分支没有登记。发布本身失败时看 `.deploy/webhook-last.log`，处理方法与手工运行 `update.sh` 相同。Tailscale 的 ACL 若有限制，需允许 NAS 访问各 VPS 的 `tcp:9878`，以及各 VPS 访问 NAS 的 `tcp:3000`。
+
 ## 部署中控台
 
 中控台以普通 site-kit 站点部署在德国 VPS 的 `centre.windx.co.uk`，与已有站点共用 sing-box 的 nginx。按上面的手工 include 步骤接入，设置 `SITE_DOMAIN=centre.windx.co.uk`、`SITE_WWW=0`，并分配一对独立的回环端口。
 
 用中控台自己的 Cloudflare Access 应用保护整个主机名，填写该应用的 `CF_ACCESS_TEAM_DOMAIN`、`CF_ACCESS_AUD` 和管理员邮箱。`ADMIN_SERVICE_TOKENS` 在中控台必须留空。中控台向其他站点发请求所用的服务令牌填入 `HUB_ACCESS_CLIENT_ID` 与 `HUB_ACCESS_CLIENT_SECRET`。
+
+### 局域网模式（免登录）
+
+中控台也可以装在家里的局域网、不经 Cloudflare（hub 合约 v1.4 的 3.10，步骤见 `centre/README.md`）。在 `.env` 加 `HUB_LAN_ADDRESS=<服务器的局域网 IPv4>`，并保留 `SITE_KIT_ROLE=hub` 和管理员邮箱：
+
+- 地址必须在 `10.0.0.0/8`、`172.16.0.0/12` 或 `192.168.0.0/16` 内，且 `SITE_KIT_ROLE=hub`，否则脚本以退出码 2 停止，不做任何改动。
+- web 端口发布在 `<HUB_LAN_ADDRESS>:<SITE_PORT>`，不再是 `127.0.0.1`；API 端口仍只在回环。绑定地址由脚本决定，`.env` 无法改变普通站点的绑定。冒烟测试按这个地址访问 web 端口。
+- 中控台的 web 容器自己把 `/api/` 转给 API 容器，所以不需要宿主机 nginx 和证书。`install.sh` 在局域网模式下拒绝运行（退出码 2），直接用 `./deploy/update.sh` 发布。
+- 加上、去掉或改了 `HUB_LAN_ADDRESS` 后运行 `./deploy/update.sh`：即使没有新提交，它也会用现有镜像重建容器，把 web 端口挪到新地址。
+- 能连上这个地址的人，等同于已登录的管理员。路由器上不要转发这个端口。
 
 ### 在 Servers 页面接入服务器
 

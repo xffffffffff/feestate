@@ -64,7 +64,7 @@ bash deploy/tests/run.sh  # 部署脚本桩测试
 
 ## 管理后台与运行时开关
 
-- 后台 `/admin/`（`app/admin/`、`lib/admin/`）是 `@site-kit/admin` 的 `AdminApp`（2026-12-09 起；2026-12-17 升到 0.8.1，从 `vendor/site-kit-admin-0.8.1.tgz` 安装；0.8.0 起后台可切换 English / 繁體中文；后台界面改动在 site-kit 里做，再重新打包），用 Astryx 组件库，**只在后台用**；网站页面不引入它。网站页面都在 `app/(site)/` 下，网站样式由 `app/(site)/layout.tsx` 加载，新页面放这里。
+- 后台 `/admin/`（`app/admin/`、`lib/admin/`）是 `@site-kit/admin` 的 `AdminApp`（2026-12-09 起；2026-12-17 升到 0.8.2，从 `vendor/site-kit-admin-0.8.2.tgz` 安装；0.8.0 起后台可切换 English / 繁體中文；后台界面改动在 site-kit 里做，再重新打包），用 Astryx 组件库，**只在后台用**；网站页面不引入它。网站页面都在 `app/(site)/` 下，网站样式由 `app/(site)/layout.tsx` 加载，新页面放这里。
 - 接口契约是 site-kit 的 `docs/api/admin-api.md`（本仓库 `docs/admin-api.md` 只作切换前的记录），后端是 `@site-kit/server`，FeeState 的配置在 `server/site.config.js`，由 Codex 负责。`lib/admin/console.ts` 必须与 `server/site.config.js` 的 `admin` 一致（`tests/admin-contract.test.ts` 守着）。回滚时 web 和 api 要一起回：新后台读不了旧 API 的设置格式。后台登录只靠 Cloudflare Access，后端校验 JWT，不要加任何绕过开关。例外（用户 2026-12-11 同意，site-kit 0.7.0 起）：远程 API `/api/remote/*` 凭后台「API access」页生成的令牌调用，等同 `/api/admin/*` 的全部读写（含订单邮箱、价格、横幅），不经过 Access；site-kit 没有关闭它的开关。没生成令牌时一律拒绝。令牌只在 `/admin/` 里生成，只给中控台或用户自己的脚本，泄露立即撤销；Access 应用只能保护 `/admin*` 与 `/api/admin/*`，不要盖住 `/api/remote/*`。
 - 横幅另有构建时快照：`next.config.ts` 构建时读一次 `/api/config`，把当前横幅写进静态 HTML（`lib/buildBanner.ts`），首屏就有；浏览器加载后仍以 `/api/config` 为准。后台改了横幅要重新构建，静态页才同步。
 - 横幅、表单链接、物业版可见、在售商品是**运行时设置**（`lib/siteConfig.ts` 读 `/api/config`），不要再写成构建时常量。

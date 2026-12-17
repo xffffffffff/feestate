@@ -63,12 +63,26 @@ env_get() {
   LC_ALL=C awk -v get="$1" -v fallback="${2-}" -f "$LIB_DIR/dotenv.awk" "$REPO_DIR/.env"
 }
 
+private_ipv4() {
+  local octet='(0|[1-9][0-9]?|1[0-9]{2}|2[0-4][0-9]|25[0-5])'
+  [[ "$1" =~ ^$octet(\.$octet){3}$ ]] &&
+    [[ "$1" =~ ^(10|172\.(1[6-9]|2[0-9]|3[01])|192\.168)\. ]]
+}
+
 load_settings() {
   local LC_ALL=C file="$REPO_DIR/.env" port dns_label mode
   [ -f "$file" ] && [ -r "$file" ] || die "$E_PREREQ" "missing or unreadable $file"
   mode="$(stat -c '%a' "$file" 2>/dev/null || stat -f '%Lp' "$file")"
   [ $((8#$mode & 077)) = 0 ] || die "$E_PREREQ" "restrict the site settings: chmod 600 $file"
   LC_ALL=C awk -f "$LIB_DIR/dotenv.awk" "$file" || die "$E_PREREQ" "invalid .env"
+  HUB_LAN_ADDRESS="$(env_get HUB_LAN_ADDRESS)"
+  if [ -n "$HUB_LAN_ADDRESS" ]; then
+    [ "$(env_get SITE_KIT_ROLE)" = hub ] || die "$E_PREREQ" "HUB_LAN_ADDRESS requires SITE_KIT_ROLE=hub"
+    private_ipv4 "$HUB_LAN_ADDRESS" ||
+      die "$E_PREREQ" "HUB_LAN_ADDRESS must be a private IPv4 address in 10/8, 172.16/12 or 192.168/16 without leading zeros"
+  fi
+  # Compose gives the exported value precedence over --env-file, including in build.sh.
+  export SITE_WEB_BIND="${HUB_LAN_ADDRESS:-127.0.0.1}"
   SITE_SLUG="$(env_get SITE_SLUG)"
   SITE_DOMAIN="$(env_get SITE_DOMAIN)"
   SITE_WWW="$(env_get SITE_WWW 1)"
@@ -177,14 +191,21 @@ check_docker_ownership() {
 }
 
 check_ports() {
-  local container port internal listeners
+  local container port internal listeners published endpoint
   for container in "$CONTAINER" "$API_CONTAINER"; do
-    if [ "$container" = "$CONTAINER" ]; then port="$SITE_PORT"; internal=8080; else port="$SITE_API_PORT"; internal=8787; fi
-    listeners="$(port_listeners "$port")" || die "$E_PREREQ" "need a working ss or netstat to check host ports"
-    if [ -n "$listeners" ]; then
-      "$DOCKER_BIN" port "$container" "$internal/tcp" 2>/dev/null | grep -Fxq "127.0.0.1:$port" ||
-        die "$E_CONFLICT" "port $port already in use; choose a free host port in .env"
+    if [ "$container" = "$CONTAINER" ]; then
+      port="$SITE_PORT"; internal=8080
+    else
+      port="$SITE_API_PORT"; internal=8787
     fi
+    listeners="$(port_listeners "$port")" || die "$E_PREREQ" "need a working ss or netstat to check host ports"
+    [ -n "$listeners" ] || continue
+    # Accept the container's old bind, but don't let it mask a second listener on the new address.
+    published="$("$DOCKER_BIN" port "$container" "$internal/tcp" 2>/dev/null)" || published=""
+    while IFS= read -r endpoint; do
+      grep -Fxq "$endpoint" <<<"$published" ||
+        die "$E_CONFLICT" "port $port already in use; choose a free host port in .env"
+    done <<<"$listeners"
   done
 }
 
@@ -495,7 +516,7 @@ file_owner() { stat -c '%U' "$1" 2>/dev/null || stat -f '%Su' "$1"; }
 file_mtime() { stat -c '%Y' "$1" 2>/dev/null || stat -f '%m' "$1"; }
 
 port_listeners() {
-  # Lines describing listeners on TCP port $1; empty when the port is free.
+  # Local endpoints on TCP port $1. BSD netstat uses host.port instead of host:port.
   local port="$1" output
   if [ -n "${SS_BIN:-}" ] || have ss; then
     output="$("${SS_BIN:-ss}" -ltn)" || return 1
@@ -505,7 +526,13 @@ port_listeners() {
   else
     return 1
   fi
-  awk -v port="$port" '$0 ~ ("[:.]" port "[[:space:]]")' <<<"$output"
+  awk -v port="$port" '{
+    for (i = 1; i <= NF; i++) if ($i ~ ("[:.]" port "$")) {
+      sub("[.]" port "$", ":" port, $i)
+      print $i
+      break
+    }
+  }' <<<"$output"
 }
 
 mem_available_kb() {
