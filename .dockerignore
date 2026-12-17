@@ -1,20 +1,22 @@
-node_modules
-server/
-.next
-out
-.git
-.gitignore
-.deploy
-secrets
-.env
-.env.*
-deploy/*.sh
-deploy/README.md
-deploy/smoke.txt
-deploy/smoke-api.txt
-deploy/nginx/feestate.conf.template
-*.pem
-*.key
+# build.sh stages tracked web sources and generates the only permitted dotenv
+# file from NEXT_PUBLIC_* assignments. Only that temporary copy of this
+# ignore file gets an exception for .env.production.
+**/.env
+**/.env.*
+**/node_modules
+**/.next
+**/out
+**/.git
+**/.gitignore
+**/.deploy
+**/.npmrc
+**/secrets
+**/*.pem
+**/*.key
+**/.DS_Store
+server
+deploy/**
+!deploy/nginx
+!deploy/nginx/container.conf
 PLAN-*.md
 README.md
-.DS_Store

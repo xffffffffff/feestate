@@ -1,3 +1,4 @@
+# Managed site: __SLUG__ __DOMAIN__
 # Rendered by deploy/install.sh. Do not edit the installed copy:
 # change this template, then run: sudo ./deploy/install.sh --refresh-nginx
 #
@@ -6,32 +7,39 @@
 # the same listen sockets.
 server {
     listen 80;
-    
-    server_name feestate.com www.feestate.com;
-    return 301 https://feestate.com$request_uri;
+    __LISTEN6_80__
+    server_name __DOMAIN____WWW_NAME__;__REAL_IP__
+    access_log off;
+    return 301 https://__DOMAIN__$request_uri;
 }
 
+# __WWW_REDIRECT_BEGIN__
 server {
     listen 443 ssl;
-    
-    server_name www.feestate.com;
+    __LISTEN6_443__
+    server_name www.__DOMAIN__;__REAL_IP__
     ssl_certificate     __CERT__;
-    ssl_certificate_key __KEY__;
-    return 301 https://feestate.com$request_uri;
+    ssl_certificate_key __KEY__;__AOP__
+    access_log off;
+    return 301 https://__DOMAIN__$request_uri;
 }
 
+# __WWW_REDIRECT_END__
 server {
     listen 443 ssl;
-    
-    server_name feestate.com;
+    __LISTEN6_443__
+    server_name __DOMAIN__;__REAL_IP__
     ssl_certificate     __CERT__;
-    ssl_certificate_key __KEY__;
+    ssl_certificate_key __KEY__;__AOP__
 
-    access_log /var/log/nginx/feestate.access.log;
-    error_log  /var/log/nginx/feestate.error.log;
+    access_log /var/log/nginx/__SLUG__.access.log;
+    error_log  /var/log/nginx/__SLUG__.error.log;
 
     location /api/ {
-        proxy_pass http://127.0.0.1:18081;
+        # API query strings can contain sign-in, confirmation or unsubscribe credentials.
+        access_log off;
+        error_log /dev/null;
+        proxy_pass http://127.0.0.1:__API_PORT__;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
@@ -42,7 +50,7 @@ server {
     }
 
     location / {
-        proxy_pass http://127.0.0.1:18080;
+        proxy_pass http://127.0.0.1:__PORT__;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;

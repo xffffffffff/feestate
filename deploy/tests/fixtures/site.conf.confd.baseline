@@ -1,3 +1,4 @@
+# Managed site: demo demo.example
 # Rendered by deploy/install.sh. Do not edit the installed copy:
 # change this template, then run: sudo ./deploy/install.sh --refresh-nginx
 #
@@ -6,32 +7,37 @@
 # the same listen sockets.
 server {
     listen 80;
-    __LISTEN6_80__
-    server_name feestate.com www.feestate.com;__REAL_IP__
-    return 301 https://feestate.com$request_uri;
+    
+    server_name demo.example www.demo.example;
+    access_log off;
+    return 301 https://demo.example$request_uri;
 }
 
 server {
     listen 443 ssl;
-    __LISTEN6_443__
-    server_name www.feestate.com;__REAL_IP__
+    
+    server_name www.demo.example;
     ssl_certificate     __CERT__;
-    ssl_certificate_key __KEY__;__AOP__
-    return 301 https://feestate.com$request_uri;
+    ssl_certificate_key __KEY__;
+    access_log off;
+    return 301 https://demo.example$request_uri;
 }
 
 server {
     listen 443 ssl;
-    __LISTEN6_443__
-    server_name feestate.com;__REAL_IP__
+    
+    server_name demo.example;
     ssl_certificate     __CERT__;
-    ssl_certificate_key __KEY__;__AOP__
+    ssl_certificate_key __KEY__;
 
-    access_log /var/log/nginx/feestate.access.log;
-    error_log  /var/log/nginx/feestate.error.log;
+    access_log /var/log/nginx/demo.access.log;
+    error_log  /var/log/nginx/demo.error.log;
 
     location /api/ {
-        proxy_pass http://127.0.0.1:__API_PORT__;
+        # API query strings can contain sign-in, confirmation or unsubscribe credentials.
+        access_log off;
+        error_log /dev/null;
+        proxy_pass http://127.0.0.1:18081;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
@@ -42,7 +48,7 @@ server {
     }
 
     location / {
-        proxy_pass http://127.0.0.1:__PORT__;
+        proxy_pass http://127.0.0.1:18080;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;

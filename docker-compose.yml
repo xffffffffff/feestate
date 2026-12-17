@@ -1,31 +1,23 @@
-name: feestate
+name: ${SITE_SLUG:?set SITE_SLUG}
 
 services:
   web:
-    image: feestate-web:${FEESTATE_TAG:-latest}
+    image: ${SITE_SLUG}-web:${SITE_TAG:-latest}
     build:
-      context: .
-      args:
-        NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-https://feestate.com}
-        NEXT_PUBLIC_ANALYTICS_SRC: ${NEXT_PUBLIC_ANALYTICS_SRC:-}
-        NEXT_PUBLIC_ANALYTICS_DOMAIN: ${NEXT_PUBLIC_ANALYTICS_DOMAIN:-}
-        NEXT_PUBLIC_FEEDBACK_URL: ${NEXT_PUBLIC_FEEDBACK_URL:-}
-        NEXT_PUBLIC_WAITLIST_URL: ${NEXT_PUBLIC_WAITLIST_URL:-}
-        NEXT_PUBLIC_ALERTS_URL: ${NEXT_PUBLIC_ALERTS_URL:-}
-        NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY:-}
-        NEXT_PUBLIC_API_BASE: ${NEXT_PUBLIC_API_BASE:-/api}
-        NEXT_PUBLIC_SUPPORT_EMAIL: ${NEXT_PUBLIC_SUPPORT_EMAIL:-}
-        NEXT_PUBLIC_SELLER_NAME: ${NEXT_PUBLIC_SELLER_NAME:-}
-        NEXT_PUBLIC_SELLER_DETAILS: ${NEXT_PUBLIC_SELLER_DETAILS:-}
-    container_name: feestate-web
+      # build.sh supplies the staged public context. The fallback is an existing
+      # directory without a Dockerfile for runtime-only Compose commands.
+      context: ${SITE_WEB_CONTEXT:-./deploy/nginx}
+      labels:
+        - "com.${SITE_SLUG}.managed=true"
+    container_name: ${SITE_SLUG}-web
     restart: unless-stopped
     environment:
-      TZ: America/Chicago
+      TZ: ${SITE_TZ:-America/Chicago}
     ports:
       # Loopback only: never reachable from outside, and not exposed past the firewall by Docker.
-      - "127.0.0.1:${FEESTATE_PORT:-18080}:8080"
+      - "127.0.0.1:${SITE_PORT:?set SITE_PORT}:8080"
     labels:
-      com.feestate.managed: "true"
+      - "com.${SITE_SLUG}.managed=true"
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 128m
@@ -41,15 +33,19 @@ services:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
   api:
-    image: feestate-api:${FEESTATE_TAG:-latest}
+    image: ${SITE_SLUG}-api:${SITE_TAG:-latest}
     build:
       context: ./server
-    container_name: feestate-api
+      args:
+        API_EXTRA_PACKAGES: ${API_EXTRA_PACKAGES:-}
+      labels:
+        - "com.${SITE_SLUG}.managed=true"
+    container_name: ${SITE_SLUG}-api
     restart: unless-stopped
     ports:
-      - "127.0.0.1:${FEESTATE_API_PORT:-18081}:8787"
+      - "127.0.0.1:${SITE_API_PORT:?set SITE_API_PORT}:8787"
     labels:
-      com.feestate.managed: "true"
+      - "com.${SITE_SLUG}.managed=true"
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 160m
@@ -58,11 +54,13 @@ services:
     volumes:
       - feestate-data:/data
       - ${GA4_CREDENTIALS_HOST_PATH:-/dev/null}:/run/secrets/ga4.json:ro
+      - ${HUB_SSH_KEY_HOST_PATH:-/dev/null}:/run/secrets/hub_ssh_key:ro
+      - ${HUB_SSH_KNOWN_HOSTS_HOST_PATH:-/dev/null}:/run/secrets/hub_known_hosts:ro
     environment:
-      TZ: America/Chicago
+      TZ: ${SITE_TZ:-America/Chicago}
       PORT: "8787"
       DATA_DIR: /data
-      SITE_RELEASE: ${FEESTATE_TAG:-}
+      SITE_RELEASE: ${SITE_TAG:-}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       STRIPE_PAYMENT_METHOD_CONFIGURATION: ${STRIPE_PAYMENT_METHOD_CONFIGURATION:-}
@@ -103,6 +101,10 @@ services:
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       MAIL_FROM: ${MAIL_FROM:-}
       PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-https://feestate.com}
+      HUB_SSH_KEY_FILE: /run/secrets/hub_ssh_key
+      HUB_SSH_KNOWN_HOSTS_FILE: /run/secrets/hub_known_hosts
+    env_file:
+      - .env
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
@@ -113,5 +115,6 @@ services:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
 volumes:
+  # Compose records this key in the existing volume label.
   feestate-data:
-    name: feestate-data
+    name: ${SITE_SLUG}-data

@@ -26,7 +26,7 @@ Node 版本见 `.nvmrc`（26）。
 | `components/` | 检查器三步流程、整改报告、Listing 检查、第一页草稿预览 |
 | `content/il/` | 内容页（TSX）与 `changelog.ts`（更新日志、复核状态） |
 | `app/` | 路由：`/`、`/[state]/`、`/[state]/[slug]/`、`/privacy/`、`sitemap.xml`、`robots.txt`、404 |
-| `deploy/` | Docker Compose + 宿主机 nginx 反代 + Cloudflare 的安装、发布、卸载脚本，见 `deploy/README.md` |
+| `deploy/` | Docker Compose + 宿主机 nginx 反代 + Cloudflare 的安装、发布、卸载脚本，见 `deploy/README.md`。2026-12-17 起是 site-kit 的部署协议 2，由 `upgrade-site.sh` 原样同步（本站只改 `smoke.txt`、`smoke-api.txt`）；本站的部署设定在根目录 `docker-compose.yml`、`Dockerfile`、`server/Dockerfile`、`.env.example`；从旧 `FEESTATE_*` 切换的步骤见 `docs/deploy-protocol-2.md` |
 
 ## 页面（首发 8 页 + 2）
 
@@ -87,7 +87,7 @@ Node 版本见 `.nvmrc`（26）。
 
 ## 管理后台（2026-11-17）
 
-- 地址 `/admin/`，静态页面，用 Astryx 组件库（`@astryxdesign/core` + `theme-neutral`）加 Recharts 图表。界面来自 `@site-kit/admin` 的 `AdminApp`（从 `vendor/site-kit-admin-0.7.3.tgz` 安装）。代码：`app/admin/`、`lib/admin/`（`console.ts` 后台设置，须与 `server/site.config.js` 的 `admin` 一致，`tests/admin-contract.test.ts` 守着；`vocabulary.ts` 词表；`inventory.ts` 页面清单）。构建时另出 `/admin/inventory.json` 与 `/admin/vocabulary.json` 给中心后台读。接口契约：site-kit 的 `docs/api/admin-api.md`（v1.6；本仓库 `docs/admin-api.md` v1.10 只作切换前的记录）；后端是 `@site-kit/server`，FeeState 的配置在 `server/site.config.js`（Codex）。
+- 地址 `/admin/`，静态页面，用 Astryx 组件库（`@astryxdesign/core` + `theme-neutral`）加 Recharts 图表。界面来自 `@site-kit/admin` 的 `AdminApp`（从 `vendor/site-kit-admin-0.8.0.tgz` 安装）。代码：`app/admin/`、`lib/admin/`（`console.ts` 后台设置，须与 `server/site.config.js` 的 `admin` 一致，`tests/admin-contract.test.ts` 守着；`vocabulary.ts` 词表；`inventory.ts` 页面清单）。构建时另出 `/admin/inventory.json` 与 `/admin/vocabulary.json` 给中心后台读。接口契约：site-kit 的 `docs/api/admin-api.md`（v1.6；本仓库 `docs/admin-api.md` v1.10 只作切换前的记录）；后端是 `@site-kit/server`，FeeState 的配置在 `server/site.config.js`（Codex）。
 - **登录只靠 Cloudflare Access**：在 Cloudflare Zero Trust 给 `/admin*` 和 `/api/admin/*` 建 Access 应用，后端校验 Access 的 JWT（`CF_ACCESS_TEAM_DOMAIN`、`CF_ACCESS_AUD`，可选 `ADMIN_EMAILS`）。没配这两项时后台接口一律 404，页面显示「未配置」。远程 API `/api/remote/*`（site-kit 0.7.0 起）不经过 Access：程序带后台「API access」页生成的令牌（`Authorization: Bearer skt_…`）调用，权限等同 `/api/admin/*`，只有令牌本身不能管理；没生成令牌时一律拒绝，同一地址 10 分钟内错 20 次锁定。Access 应用不要盖住 `/api/remote/*`。
 - 功能：概览（销量、退款与净额、近 12 个月付款笔数（只是运营数字，不是税务门槛）、法条变更、开关状态）；流量（读 GA4 Data API，需服务账号 `GA4_PROPERTY_ID`、`GA4_CREDENTIALS_FILE`）；订单与销售（列表、搜索、撤销访问权；撤权不算退款，退款以 Stripe 报来的金额为准）；法条监控（每日检查 6 个页面，变更出 diff，可标记已审阅，`MONITOR_ALERT_EMAIL` 收提醒）；开关与设置（总销售、邮箱找回、物业版上架、全站横幅、外部表单链接、**价格与限时优惠**：价格以服务器为准，优惠按开始、结束时间自动生效与失效，下单时按当时的有效价扣款；环境变量 PRICE_*_CENTS 只做初始值）。
 - **补页建议（Page ideas，2026-11-20，契约 v1.3）**：后端只取数据——Search Console 搜索词（`GSC_SITE_URL`，与 GA4 共用服务账号）、Bing Webmaster 搜索词与关键词研究（`BING_WEBMASTER_API_KEY`、`BING_SITE_URL`）、GA4 落地页的检查/结账/购买事件、竞品页面的标题与问题（清单在 `server/site.config.js` 的 `competitorSources`，每周读一次，只存提纲不存正文）。候选页由 `@site-kit/admin` 的引擎按固定规则在浏览器里算（词表 `lib/admin/vocabulary.ts`，本站页面清单 `lib/admin/inventory.ts` 在构建时生成），不调用 AI。每条建议列出数据依据和分数构成，可记 Planned / Later / Rejected / Done 与备注（存后端），可导出 Markdown。2026-11-20 起（契约 v1.4）按类型分标签页切换，另有「上升搜索」（Google 本期新出现或展示翻倍的词，同时以趋势系数抬高相关建议的分数；上一周期没有数据时不计）和「Google 收录」（Search Console 网址检查，每页每天最多查一次；未收录、Google 另选规范网址的页面会出现在「优化现有页」）。竞品页面的导航、页脚类通用问句不计入。建议不会自动发布或改文案；选中后照常走规则、用例、更新日志、菜单、smoke 与署名流程。流量页另有「落地页」表（含 AI 助手带来的会话）。

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-time install of feestate.com on a host that already runs other sites behind nginx.
+# One-time install of this site on a host that already runs other sites behind nginx.
 #
 #   sudo ./deploy/install.sh --check            read-only preflight; changes nothing
 #   sudo ./deploy/install.sh                    full install (asks for the Cloudflare Origin certificate if missing)
@@ -16,6 +16,7 @@ set -Eeuo pipefail
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib.sh"
 
 MODE="install"
+CERT_CHANGED=0
 CERT_FILE=""
 KEY_FILE=""
 
@@ -23,10 +24,10 @@ usage() { sed -n '2,13p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    --check) MODE="check" ;;
-    --refresh-nginx) MODE="refresh" ;;
-    --cert-file) CERT_FILE="${2:-}"; shift ;;
-    --key-file) KEY_FILE="${2:-}"; shift ;;
+    --check) [ "$MODE" != refresh ] || die "$E_PREREQ" "choose --check or --refresh-nginx"; MODE="check" ;;
+    --refresh-nginx) [ "$MODE" != check ] || die "$E_PREREQ" "choose --check or --refresh-nginx"; MODE="refresh" ;;
+    --cert-file) CERT_FILE="${2:-}"; [ -n "$CERT_FILE" ] || die "$E_PREREQ" "--cert-file needs a path"; shift ;;
+    --key-file) KEY_FILE="${2:-}"; [ -n "$KEY_FILE" ] || die "$E_PREREQ" "--key-file needs a path"; shift ;;
     -h|--help) usage; exit 0 ;;
     *) die "$E_PREREQ" "unknown option: $1 (try --help)" ;;
   esac
@@ -36,10 +37,11 @@ if { [ -n "$CERT_FILE" ] && [ -z "$KEY_FILE" ]; } || { [ -z "$CERT_FILE" ] && [ 
   die "$E_PREREQ" "--cert-file and --key-file must be given together"
 fi
 
-TEMPLATE="$LIB_DIR/nginx/feestate.conf.template"
-if [ "$FEESTATE_TEST_MODE" = "1" ] && [ -n "${FEESTATE_NGINX_TEMPLATE:-}" ]; then
-  TEMPLATE="$FEESTATE_NGINX_TEMPLATE"
+TEMPLATE="$LIB_DIR/nginx/site.conf.template"
+if [ "$SITE_TEST_MODE" = "1" ] && [ -n "${SITE_NGINX_TEMPLATE:-}" ]; then
+  TEMPLATE="$SITE_NGINX_TEMPLATE"
 fi
+load_settings
 CRT="$CERT_DIR/origin.pem"
 KEY="$CERT_DIR/origin.key"
 CLOUDFLARE_IPS="$LIB_DIR/nginx/cloudflare-ips.txt"
@@ -49,26 +51,18 @@ AOP_CA=""
 validate_aop_ca() {
   [ -n "$AOP_CA" ] || return 0
   have openssl || die "$E_PREREQ" "openssl is not installed"
-  case "$AOP_CA" in
-    /*) ;;
-    *) die "$E_CERT" "FEESTATE_AOP_CA must be an absolute path" ;;
-  esac
-  # Keep the value a single nginx argument; reject config metacharacters.
-  if ! printf '%s\n' "$AOP_CA" | LC_ALL=C grep -Eq '^/[A-Za-z0-9_./+~-]+$'; then
-    die "$E_CERT" "FEESTATE_AOP_CA contains characters that cannot be rendered safely in nginx"
-  fi
-  [ -f "$AOP_CA" ] && [ -r "$AOP_CA" ] || die "$E_CERT" "FEESTATE_AOP_CA is not a readable file: $AOP_CA"
-  openssl x509 -in "$AOP_CA" -noout >/dev/null 2>&1 || die "$E_CERT" "FEESTATE_AOP_CA is not a parseable certificate: $AOP_CA"
+  [ -f "$AOP_CA" ] && [ -r "$AOP_CA" ] || die "$E_CERT" "SITE_AOP_CA is not a readable file: $AOP_CA"
+  openssl x509 -in "$AOP_CA" -noout >/dev/null 2>&1 || die "$E_CERT" "SITE_AOP_CA is not a parseable certificate: $AOP_CA"
 }
 
 # ---------- cleanup: temp files, terminal echo ----------
-TMP_FILES=""
+TMP_FILES=()
 TTY_SAVED=""
-track_tmp() { TMP_FILES="$TMP_FILES $1"; }
+track_tmp() { TMP_FILES+=("$1"); }
 cleanup() {
   local f
   if [ -n "$TTY_SAVED" ]; then stty "$TTY_SAVED" </dev/tty 2>/dev/null || true; TTY_SAVED=""; fi
-  for f in $TMP_FILES; do rm -rf "$f" 2>/dev/null || true; done
+  for f in "${TMP_FILES[@]+"${TMP_FILES[@]}"}"; do rm -rf "$f" 2>/dev/null || true; done
 }
 trap cleanup EXIT
 trap 'cleanup; exit 130' INT TERM
@@ -83,10 +77,107 @@ CONF=""
 LINK=""
 DEPLOY_USER=""
 
+nginx_config_paths() {
+  local build
+  build="$("$NGINX_BIN" -V 2>&1 || true)"
+  NGINX_PREFIX="$(awk '{for (i=1;i<=NF;i++) if ($i ~ /^--prefix=/) print substr($i,10)}' <<<"$build")"
+  NGINX_PREFIX="${NGINX_PREFIX:-/usr/local/nginx}"
+  DEFAULT_CONF="$(awk '{for (i=1;i<=NF;i++) if ($i ~ /^--conf-path=/) print substr($i,13)}' <<<"$build")"
+  DEFAULT_CONF="${DEFAULT_CONF:-/etc/nginx/nginx.conf}"
+  ACTIVE_CONF="${NGINX_CONF_ARG:-$DEFAULT_CONF}"
+  [[ "$ACTIVE_CONF" = /* ]] || ACTIVE_CONF="$NGINX_PREFIX/$ACTIVE_CONF"
+}
+
+# nginx flattens its original argv into the master title. Parse options as data.
+master_config() {
+  local title="$1" conf="$DEFAULT_CONF" prefix="$NGINX_PREFIX"
+  local -a args
+  read -r -a args <<<"${title#nginx: master process }"
+  [ -n "${args[0]:-}" ] || return 1
+  set -- "${args[@]}"
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -c|-p) [ "$#" -ge 2 ] || return 1
+        if [ "$1" = -c ]; then conf="$2"; else prefix="$2"; fi; shift ;;
+      -c*) conf="${1#-c}" ;;
+      -p*) prefix="${1#-p}" ;;
+    esac
+    shift
+  done
+  [[ "$conf" = /* ]] || conf="${prefix%/}/$conf"
+  [[ "$conf" = /* ]] || return 1
+  printf '%s\n' "$conf"
+}
+
+detect_nginx_master() {
+  local sockets port listeners owners name pid title conf
+  if ! sockets="$("${SS_BIN:-ss}" -ltnpH 2>/dev/null)"; then
+    note "could not determine which process owns :443 (ss unavailable)"
+    return 0
+  fi
+  for port in 443 80; do
+    listeners="$(awk -v port="$port" '$4 ~ (":" port "$")' <<<"$sockets")"
+    [ -z "$listeners" ] || break
+    note "nothing listens on :$port"
+  done
+  [ -n "$listeners" ] || return 0
+
+  owners="$(awk '{
+    while (match($0, /\("[^"]+",pid=[0-9]+/)) {
+      owner=substr($0,RSTART+2,RLENGTH-2); sub(/",pid=/,"\t",owner); print owner
+      $0=substr($0,RSTART+RLENGTH)
+    }
+  }' <<<"$listeners" | sort -u)"
+  while IFS=$'\t' read -r name pid; do
+    [ -n "$pid" ] || continue
+    title="$(tr '\0' ' ' 2>/dev/null <"$PROC_ROOT/$pid/cmdline")" || title=""
+    case "$title" in
+      'nginx: master process '*)
+        conf="$(master_config "$title")" || continue
+        if [[ "$conf" != "$ACTIVE_CONF" && ! "$conf" -ef "$ACTIVE_CONF" ]]; then
+          die "$E_PREREQ" "nginx master $pid on :$port uses $conf; set SITE_NGINX_CONF=$conf in $REPO_DIR/.env and run again"
+        fi
+        MASTER_PID="$pid"; MASTER_CONF="$conf"; MASTER_PORT="$port"
+        ;;
+      'nginx: worker process'*) ;;
+      *)
+        if [ "$name" != nginx ]; then
+          die "$E_PREREQ" "$name (pid $pid) owns :$port. This setup only adds to the nginx that owns port $port."
+        fi
+        ;;
+    esac
+  done <<<"$owners"
+  if [ -n "$MASTER_PID" ]; then
+    ok "nginx master $MASTER_PID on :$MASTER_PORT uses $MASTER_CONF"
+  else
+    note "could not determine which process owns :443 (master on :$port unavailable)"
+  fi
+}
+
+our_config_in_dump() {
+  grep -Fxq -e "# configuration file $CONF:" -e "# configuration file ${LINK:-$CONF}:" <<<"$1"
+}
+
+include_hint() {
+  note "Inside http { } of $ACTIVE_CONF, the line for this site is:"
+  note "    include ${LINK:-$CONF};"
+}
+
+require_site_include() {
+  local dump
+  dump="$(nginx_dump)" || die "$E_NGINX" "could not verify $ACTIVE_CONF with nginx -T; nginx was not reloaded"
+  if ! our_config_in_dump "$dump"; then
+    err "$ACTIVE_CONF does not include $CONF. The site file is in place; nginx was not reloaded."
+    include_hint
+    note "Add the include, then run sudo $LIB_DIR/install.sh again"
+    exit "$E_NGINX"
+  fi
+}
+
 preflight() {
   step "Preflight (read-only)"
 
-  if [ "$FEESTATE_TEST_MODE" != "1" ] && [ "$(id -u)" -ne 0 ]; then
+  if [ "$SITE_TEST_MODE" != "1" ] && [ "$(id -u)" -ne 0 ]; then
     die "$E_PREREQ" "run as root: sudo $0"
   fi
 
@@ -96,6 +187,11 @@ preflight() {
   done
 
   # nginx: must already be there and already be healthy
+  nginx_config_paths
+  detect_nginx_master
+  if [ -n "$SITE_NGINX_CONF" ] && { [ ! -f "$SITE_NGINX_CONF" ] || [ ! -r "$SITE_NGINX_CONF" ]; }; then
+    die "$E_PREREQ" "SITE_NGINX_CONF is not a readable file: $SITE_NGINX_CONF"
+  fi
   if ! have "$NGINX_BIN"; then
     fatal "$E_PREREQ" "nginx not found. This setup expects the existing sites to be served by host nginx; it will not install one."
   elif ! nginx_test; then
@@ -103,8 +199,8 @@ preflight() {
     nginx_test_verbose
   else
     ok "nginx -t passes (baseline)"
-    DUMP="$(nginx_dump)"
-    LAYOUT="$(nginx_layout "$DUMP")"
+    DUMP="$(nginx_dump)" || die "$E_PREREQ" "could not inspect $ACTIVE_CONF with nginx -T"
+    detect_nginx_layout "$DUMP"
     case "$LAYOUT" in
       debian) ok "nginx layout: sites-available + sites-enabled" ;;
       confd)  ok "nginx layout: conf.d" ;;
@@ -112,9 +208,20 @@ preflight() {
     esac
     CONF="$(conf_path "$LAYOUT")"
     LINK="$(conf_link "$LAYOUT")"
+    if [[ "$CONF" -ef "$ACTIVE_CONF" ]]; then
+      die "$E_CONFLICT" "the managed site file would overwrite the nginx main config: $ACTIVE_CONF"
+    fi
+    if [ "$MODE" = check ] && [[ "$LAYOUT_FROM_DIR" = 1 || -e "$CONF" || -e "$LINK" ]] &&
+       ! our_config_in_dump "$DUMP"; then
+      warn "nginx -T does not list this site. If it is still missing after install writes the file:"
+      include_hint
+      note "Only add that line after install has written the file. Including a missing file breaks nginx -t."
+    fi
 
     local conflicts
     conflicts="$(nginx_conflicts "$DUMP")"
+    check_nginx_paths
+    check_cert_directory "$DUMP"
     if [ -n "$conflicts" ]; then
       fatal "$E_CONFLICT" "server_name $DOMAIN is already used by another config; not overriding it:"
       printf '%s\n' "$conflicts" | sed 's/^/        /' >&2
@@ -147,17 +254,18 @@ preflight() {
   esac
 
   if git -C "$REPO_DIR" rev-parse --git-dir >/dev/null 2>&1; then
+    check_private_paths HEAD
     ok "repository: $REPO_DIR"
   else
     fatal "$E_PREREQ" "$REPO_DIR is not a git checkout. Clone the repository there first."
   fi
 
   # Deploy user: owns the checkout, runs git and docker. Never root.
-  DEPLOY_USER="${FEESTATE_DEPLOY_USER:-$(file_owner "$REPO_DIR")}"
-  if [ "$FEESTATE_TEST_MODE" = "1" ]; then
+  DEPLOY_USER="${SITE_DEPLOY_USER:-$(file_owner "$REPO_DIR")}"
+  if [ "$SITE_TEST_MODE" = "1" ]; then
     ok "deploy user: $DEPLOY_USER (test mode)"
   elif [ "$DEPLOY_USER" = "root" ]; then
-    fatal "$E_PREREQ" "$REPO_DIR is owned by root. Give it to a deploy user: chown -R <user>: $REPO_DIR (or set FEESTATE_DEPLOY_USER)."
+    fatal "$E_PREREQ" "$REPO_DIR is owned by root. Give it to a deploy user: chown -R <user>: $REPO_DIR (or set SITE_DEPLOY_USER)."
   elif ! id "$DEPLOY_USER" >/dev/null 2>&1; then
     fatal "$E_PREREQ" "deploy user \"$DEPLOY_USER\" does not exist"
   elif ! id -nG "$DEPLOY_USER" | tr ' ' '\n' | grep -Fxq docker; then
@@ -167,31 +275,10 @@ preflight() {
   fi
 
   # Port: loopback only, and it has to be free unless our own container holds it.
-  local listeners ours=""
-  listeners="$(port_listeners "$FEESTATE_PORT")"
-  if [ -n "$listeners" ]; then
-    ours="$("$DOCKER_BIN" ps --filter "name=^${CONTAINER}\$" --format '{{.Names}}' 2>/dev/null || true)"
-    if [ "$ours" = "$CONTAINER" ]; then
-      ok "port $FEESTATE_PORT is held by our own container"
-    else
-      fatal "$E_CONFLICT" "port $FEESTATE_PORT is already in use by something else. Set FEESTATE_PORT in $REPO_DIR/.env to a free port."
-      printf '%s\n' "$listeners" | sed 's/^/        /' >&2
-    fi
-  else
-    ok "port $FEESTATE_PORT is free"
-  fi
-
-  listeners="$(port_listeners "$FEESTATE_API_PORT")"
-  if [ -n "$listeners" ]; then
-    ours="$("$DOCKER_BIN" ps --filter "name=^${API_CONTAINER}\$" --format '{{.Names}}' 2>/dev/null || true)"
-    if [ "$ours" = "$API_CONTAINER" ]; then
-      ok "port $FEESTATE_API_PORT is held by our own API container"
-    else
-      fatal "$E_CONFLICT" "port $FEESTATE_API_PORT is already in use by something else. Set FEESTATE_API_PORT in $REPO_DIR/.env to a free port."
-      printf '%s\n' "$listeners" | sed 's/^/        /' >&2
-    fi
-  else
-    ok "port $FEESTATE_API_PORT is free"
+  if [ "$rc" = 0 ]; then
+    check_image_ownership
+    check_docker_ownership
+    check_ports
   fi
 
   local missing="" secret
@@ -203,16 +290,8 @@ preflight() {
     warn "RESEND_API_KEY is missing: buyers will not be able to restore purchases on another device."
   fi
   if { [ -n "$(env_get STRIPE_SECRET_KEY '')" ] || [ -n "$(env_get RESEND_API_KEY '')" ]; } && [ "$REAL_IP" != "1" ]; then
-    warn "STRIPE_SECRET_KEY or RESEND_API_KEY is set while FEESTATE_REAL_IP is not 1: buyers behind the same Cloudflare edge share API rate limits. Set FEESTATE_REAL_IP=1 in .env and run sudo ./deploy/install.sh --refresh-nginx."
+    warn "STRIPE_SECRET_KEY or RESEND_API_KEY is set while SITE_REAL_IP is not 1: buyers behind the same Cloudflare edge share API rate limits. Set SITE_REAL_IP=1 in .env and run sudo ./deploy/install.sh --refresh-nginx."
   fi
-  if [ -f "$REPO_DIR/.env" ] && grep -Eq '^[[:space:]]*(STRIPE_SECRET_KEY|RESEND_API_KEY)[[:space:]]*=' "$REPO_DIR/.env"; then
-    local mode
-    mode="$(stat -c '%a' "$REPO_DIR/.env" 2>/dev/null || stat -f '%Lp' "$REPO_DIR/.env")"
-    if [ $((8#$mode & 044)) -ne 0 ]; then
-      fatal "$E_PREREQ" "$REPO_DIR/.env contains payment secrets and is group/world readable. Run: chmod 600 $REPO_DIR/.env"
-    fi
-  fi
-
   if [ "$MODE" != "refresh" ]; then
     check_resources || fatal "$E_PREREQ" "not enough memory or disk to build on this host"
   fi
@@ -222,11 +301,21 @@ preflight() {
     if have getsebool && getsebool httpd_can_network_connect 2>/dev/null | grep -q ' on$'; then
       ok "SELinux: httpd_can_network_connect is on"
     else
-      warn "SELinux is enforcing and nginx may not be allowed to connect to 127.0.0.1:$FEESTATE_PORT."
+      warn "SELinux is enforcing and nginx may not be allowed to connect to 127.0.0.1:$SITE_PORT."
       note "if the site answers 502, run this yourself:  setsebool -P httpd_can_network_connect 1"
     fi
   fi
 
+  if [ "$MODE" = check ]; then
+    if [ -n "$CERT_FILE" ]; then
+      cert_check "$CERT_FILE" "$KEY_FILE" && print_cert_warnings || fatal "$E_CERT" "$CERT_ERROR"
+    elif [ -f "$CRT" ] || [ -f "$KEY" ]; then
+      cert_check "$CRT" "$KEY" && print_cert_warnings || fatal "$E_CERT" "$CERT_ERROR"
+    else
+      note "no origin certificate yet; install will prompt for one"
+      cert_hostname_hint
+    fi
+  fi
   if [ "$FATAL" -ne 0 ]; then
     info ""
     err "Preflight failed (exit $FATAL). Nothing was changed."
@@ -237,28 +326,30 @@ preflight() {
 
 # ---------- snapshot of everything that is not ours (acceptance test T8) ----------
 snapshot() {
-  local out="$1" dump f name code fp
-  dump="$(nginx_dump)"
+  local out="$1" dump f name code
+  dump="$(nginx_dump | other_configs)"
   {
-    printf 'confighash %s\n' "$(printf '%s\n' "$dump" | awk -v own="$CONF_NAME" '/^# configuration file /{mine=(index($0,own)>0)} !mine' | sha256_stdin)"
-    printf '%s\n' "$dump" | awk '/^# configuration file /{f=$4; sub(/:$/,"",f); print f}' | grep -v "$CONF_NAME" | sort -u |
+    printf 'confighash %s\n' "$(printf '%s\n' "$dump" | sha256_stdin)"
+    printf '%s\n' "$dump" | awk '/^# configuration file /{sub(/^# configuration file /,""); sub(/:$/,""); print}' | sort -u |
       while IFS= read -r f; do
         [ -e "$f" ] && printf 'mtime %s %s\n' "$f" "$(file_mtime "$f")"
       done
-    if [ "$FEESTATE_TEST_MODE" != "1" ]; then
+    if [ -n "$MASTER_PID" ]; then
+      if nginx_master_alive; then printf 'masterpid %s\n' "$MASTER_PID"; else echo 'masterpid missing'; fi
+    elif [ "$SITE_TEST_MODE" != "1" ]; then
       for f in /run/nginx.pid /var/run/nginx.pid; do
         if [ -r "$f" ]; then printf 'masterpid %s\n' "$(cat "$f")"; break; fi
       done
+    fi
+    if [ "$SITE_TEST_MODE" != "1" ]; then
       # Every other concrete server_name: status code and served certificate, asked locally.
-      printf '%s\n' "$dump" | awk -v own="$CONF_NAME" '
-        /^# configuration file /{mine=(index($0,own)>0); next}
-        !mine && /^[[:space:]]*server_name[[:space:]]/ { gsub(/;/," "); for (i=2;i<=NF;i++) print $i }' |
-        grep -Ev '^(_|localhost|~.*|\*.*|\..*|.*\*)$' | sort -u |
+      server_names <<<"$dump" | cut -f3 |
+        awk '/^[[:alnum:]][[:alnum:].-]*$/ && $0 != "localhost"' | sort -u |
         while IFS= read -r name; do
           [ -n "$name" ] || continue
-          code="$("$CURL_BIN" -sk -m 8 -o /dev/null -w '%{http_code}' --resolve "$name:443:127.0.0.1" "https://$name/" 2>/dev/null || true)"
-          fp="$(echo | openssl s_client -connect 127.0.0.1:443 -servername "$name" 2>/dev/null | openssl x509 -noout -fingerprint -sha256 2>/dev/null | sed 's/^.*=//' || true)"
-          printf 'site %s %s %s\n' "$name" "${code:-none}" "${fp:-none}"
+          code="$("$CURL_BIN" -sk -m 8 --noproxy '*' -o /dev/null -w '%{http_code}' --resolve "$name:443:127.0.0.1" "https://$name/" 2>/dev/null || true)"
+          read_served_fingerprint "$name"
+          printf 'site %s %s %s\n' "$name" "${code:-none}" "$SERVED_FP"
         done
     fi
   } >"$out"
@@ -266,15 +357,27 @@ snapshot() {
 
 # ---------- 2. certificate ----------
 PASTE_FD_OPEN=0
+cert_hostname_hint() {
+  local parent
+  if [ "$SITE_WWW" = 1 ]; then
+    note "Hostnames: $DOMAIN and *.$DOMAIN"
+  elif parent="$(cert_wildcard_parent "$DOMAIN")"; then
+    note "Hostnames: $parent and *.$parent"
+  else
+    note "Hostnames: $DOMAIN"
+  fi
+}
+
 open_paste_source() {
   [ "$PASTE_FD_OPEN" = "1" ] && return 0
-  if [ -n "$FEESTATE_PASTE_SRC" ]; then
-    [ "$FEESTATE_TEST_MODE" = "1" ] || die "$E_PREREQ" "FEESTATE_PASTE_SRC is a test hook; use --cert-file/--key-file instead"
-    exec 3<"$FEESTATE_PASTE_SRC"
+  if [ -n "$SITE_PASTE_SRC" ]; then
+    [ "$SITE_TEST_MODE" = "1" ] || die "$E_PREREQ" "SITE_PASTE_SRC is a test hook; use --cert-file/--key-file instead"
+    exec 3<"$SITE_PASTE_SRC"
   elif [ -t 0 ] && [ -r /dev/tty ]; then
     exec 3</dev/tty
   else
     err "No certificate is installed and there is no terminal to paste one into."
+    cert_hostname_hint
     note "Do one of these, then run install.sh again:"
     note "  1. put the files in place yourself: $CRT (0644) and $KEY (0600, root)"
     note "  2. pass them: install.sh --cert-file /path/origin.pem --key-file /path/origin.key"
@@ -283,7 +386,7 @@ open_paste_source() {
   fi
   PASTE_FD_OPEN=1
 }
-paste_interactive() { [ -z "$FEESTATE_PASTE_SRC" ]; }
+paste_interactive() { [ -z "$SITE_PASTE_SRC" ]; }
 
 # read_cert_block OUT -> 0 on a complete CERTIFICATE block, 1 otherwise
 read_cert_block() {
@@ -348,16 +451,17 @@ install_cert_pair() {
   if [ -e "$KEY" ]; then mv -f "$KEY" "$KEY.bak.$ts"; chmod 600 "$KEY.bak.$ts"; fi
   chmod 644 "$tmpc"
   chmod 600 "$tmpk"
-  if [ "$FEESTATE_TEST_MODE" != "1" ]; then chown root:root "$tmpc" "$tmpk"; fi
+  if [ "$SITE_TEST_MODE" != "1" ]; then chown root:root "$tmpc" "$tmpk"; fi
   mv -f "$tmpc" "$CRT"
   mv -f "$tmpk" "$KEY"
+  CERT_CHANGED=1
   ok "certificate installed: sha256 $(cert_fingerprint "$CRT"), expires $(cert_enddate "$CRT")"
 }
 
 make_cert_dir() {
   mkdir -p "$CERT_DIR"
   chmod 755 "$CERT_DIR"
-  if [ "$FEESTATE_TEST_MODE" != "1" ]; then chown root:root "$CERT_DIR"; fi
+  if [ "$SITE_TEST_MODE" != "1" ]; then chown root:root "$CERT_DIR"; fi
 }
 
 paste_certificate() {
@@ -367,7 +471,7 @@ paste_certificate() {
     info ""
     info "  A Cloudflare Origin certificate is needed for $DOMAIN."
     info "  Cloudflare dashboard -> SSL/TLS -> Origin Server -> Create Certificate"
-    info "  Hostnames: $DOMAIN and *.$DOMAIN"
+    cert_hostname_hint
     info "  The private key is shown once. It is not echoed here and is never logged."
   fi
 
@@ -437,7 +541,7 @@ ensure_certificate() {
       ok "existing certificate is usable"
       cert_summary "$CRT"
       print_cert_warnings
-      if [ -t 0 ] && [ -z "$FEESTATE_PASTE_SRC" ]; then
+      if [ -t 0 ] && [ -z "$SITE_PASTE_SRC" ]; then
         local answer=""
         read -r -p "  Keep this certificate? [Y/n] " answer || answer=""
         case "$answer" in n|N|no|NO) paste_certificate ;; esac
@@ -457,11 +561,18 @@ render_conf() {
   if has_ipv6_443 "$DUMP"; then l80="listen [::]:80;"; l443="listen [::]:443 ssl;"; fi
   sed -e "s|__LISTEN6_80__|$l80|g" \
       -e "s|__LISTEN6_443__|$l443|g" \
+      -e "s|__SLUG__|$SITE_SLUG|g" \
+      -e "s|__DOMAIN__|$DOMAIN|g" \
       -e "s|__CERT__|$CRT|g" \
       -e "s|__KEY__|$KEY|g" \
-      -e "s|__PORT__|$FEESTATE_PORT|g" \
-      -e "s|__API_PORT__|$FEESTATE_API_PORT|g" \
-      "$TEMPLATE" | awk -v real_ip="$REAL_IP" -v ranges="$CLOUDFLARE_IPS" -v aop="$AOP_CA" '
+      -e "s|__PORT__|$SITE_PORT|g" \
+      -e "s|__API_PORT__|$SITE_API_PORT|g" \
+      "$TEMPLATE" | awk -v real_ip="$REAL_IP" -v ranges="$CLOUDFLARE_IPS" -v aop="$AOP_CA" \
+        -v www="$SITE_WWW" -v www_name="$WWW_DOMAIN" '
+        /__WWW_REDIRECT_BEGIN__/ { skip = (www == 0); next }
+        /__WWW_REDIRECT_END__/ { skip = 0; next }
+        skip { next }
+        { sub(/__WWW_NAME__/, www == 1 ? " " www_name : "") }
         /__REAL_IP__/ {
           sub(/__REAL_IP__/, "")
           print
@@ -492,18 +603,27 @@ install_nginx_conf() {
   [ -f "$CRT" ] && [ -f "$KEY" ] || die "$E_CERT" "no certificate in $CERT_DIR; run install.sh without --refresh-nginx first"
 
   local tmp backup="" created_link=0
-  tmp="$(mktemp "$(dirname "$CONF")/.feestate.XXXXXX")"; track_tmp "$tmp"
+  tmp="$(mktemp "$(dirname "$CONF")/.${SITE_SLUG}.XXXXXX")"; track_tmp "$tmp"
   render_conf "$tmp"
 
   if [ -f "$CONF" ] && cmp -s "$tmp" "$CONF" && { [ -z "$LINK" ] || [ -e "$LINK" ]; }; then
     rm -f "$tmp"
-    ok "$CONF is already up to date — nginx not reloaded"
+    require_site_include
+    if [ "$CERT_CHANGED" = 1 ]; then
+      nginx_test && nginx_reload || die "$E_NGINX" "could not activate the replacement certificate"
+      ok "reloaded the replacement certificate"
+    elif served_checks_enabled && read_served_fingerprint "$DOMAIN" && [ "$SERVED_FP" != "$(cert_fingerprint "$CRT")" ]; then
+      note "The file is up to date, but nginx serves a different certificate for $DOMAIN. Reloading $ACTIVE_CONF."
+      nginx_test && nginx_reload || die "$E_NGINX" "could not activate $CONF"
+    else
+      ok "$CONF is already up to date — nginx not reloaded"
+    fi
     record_template
     return 0
   fi
 
   if [ -f "$CONF" ]; then
-    backup="$(mktemp "$(dirname "$CONF")/.feestate.bak.XXXXXX")"; track_tmp "$backup"
+    backup="$(mktemp "$(dirname "$CONF")/.${SITE_SLUG}.bak.XXXXXX")"; track_tmp "$backup"
     cp -p "$CONF" "$backup"
   fi
   chmod 644 "$tmp"
@@ -511,10 +631,11 @@ install_nginx_conf() {
   if [ -n "$LINK" ] && [ ! -e "$LINK" ]; then ln -s "$CONF" "$LINK"; created_link=1; fi
 
   if nginx_test; then
+    require_site_include
     if nginx_reload; then
       ok "wrote $CONF and reloaded nginx (reload, not restart)"
     else
-      die "$E_NGINX" "nginx -t passed but the reload command failed; check: systemctl status nginx"
+      die "$E_NGINX" "nginx -t passed but reload failed for $ACTIVE_CONF; check the nginx master"
     fi
     record_template
     return 0
@@ -536,13 +657,13 @@ record_template() {
   # update.sh compares this to warn when the template changed since the last render.
   mkdir -p "$REPO_DIR/.deploy"
   sha256_of "$TEMPLATE" >"$REPO_DIR/.deploy/nginx-template.sha256"
-  if [ "$FEESTATE_TEST_MODE" != "1" ]; then chown -R "$DEPLOY_USER": "$REPO_DIR/.deploy" 2>/dev/null || true; fi
+  if [ "$SITE_TEST_MODE" != "1" ]; then chown -R "$DEPLOY_USER": "$REPO_DIR/.deploy" 2>/dev/null || true; fi
 }
 
 # ---------- 4. first release ----------
 first_release() {
   step "First release (as $DEPLOY_USER)"
-  if [ "$FEESTATE_TEST_MODE" = "1" ] || [ "$(id -un)" = "$DEPLOY_USER" ]; then
+  if [ "$SITE_TEST_MODE" = "1" ] || [ "$(id -un)" = "$DEPLOY_USER" ]; then
     "$LIB_DIR/update.sh"
   elif have sudo; then
     sudo -u "$DEPLOY_USER" -H "$LIB_DIR/update.sh"
@@ -554,25 +675,53 @@ first_release() {
 }
 
 # ---------- 5. end-to-end check through host nginx ----------
-verify_end_to_end() {
-  step "End-to-end check through nginx"
-  if [ "$FEESTATE_TEST_MODE" = "1" ]; then note "skipped in test mode"; return 0; fi
-  local code served want
-  code="$("$CURL_BIN" -sk -m 10 -o /dev/null -w '%{http_code}' --resolve "$DOMAIN:443:127.0.0.1" "https://$DOMAIN/il/" || true)"
-  if [ "$code" = "200" ]; then
-    ok "https://$DOMAIN/il/ -> 200 (asked locally)"
-  else
-    err "https://$DOMAIN/il/ answered ${code:-nothing} locally (expected 200)"
-    note "502 with SELinux enforcing usually means: setsebool -P httpd_can_network_connect 1"
-    note "logs: /var/log/nginx/feestate.error.log   and   docker logs $CONTAINER"
+verify_served_certificate() {
+  local want
+  want="$(cert_fingerprint "$CRT")"
+  read_served_fingerprint "$DOMAIN"
+  if [ "$SERVED_FP" != "$want" ] && [ "$SITE_TEST_MODE" != 1 ]; then
+    # HUP returns before the new workers necessarily accept their first connection.
+    sleep 1
+    read_served_fingerprint "$DOMAIN"
+  fi
+  if [ "$SERVED_FP" != "$want" ]; then
+    err "the served certificate is not ours for $DOMAIN on 127.0.0.1:443 (sha256: $SERVED_FP)"
+    if [ -n "$SERVED_CERT" ]; then
+      note "$(openssl x509 -noout -subject <<<"$SERVED_CERT")"
+      note "SANs: $(cert_alt_names /dev/stdin <<<"$SERVED_CERT")"
+    else
+      note "served certificate subject and SANs unavailable"
+    fi
+    if [ -n "$MASTER_PID" ]; then note "nginx master $MASTER_PID on :$MASTER_PORT uses $MASTER_CONF"; fi
+    include_hint
     exit "$E_FAIL"
   fi
-  served="$(echo | openssl s_client -connect 127.0.0.1:443 -servername "$DOMAIN" 2>/dev/null | openssl x509 -noout -fingerprint -sha256 2>/dev/null | sed 's/^.*=//' || true)"
-  want="$(cert_fingerprint "$CRT")"
-  if [ -n "$served" ] && [ "$served" = "$want" ]; then
-    ok "nginx serves the installed certificate for $DOMAIN"
-  else
-    warn "nginx is not serving the installed certificate for $DOMAIN (served: ${served:-none})"
+  ok "nginx serves the installed certificate for $DOMAIN"
+}
+
+verify_end_to_end() {
+  step "End-to-end check through nginx"
+  if ! served_checks_enabled; then note "skipped in test mode"; return 0; fi
+  verify_served_certificate
+  local code expected=200 url body=/dev/null
+  if [ -n "$AOP_CA" ]; then expected=400; fi
+  for url in "https://$DOMAIN/" "https://$DOMAIN/api/health"; do
+    if [[ "$url" = */api/health ]]; then body="$SNAP_DIR/health"; fi
+    code="$("$CURL_BIN" -sk -m 10 --noproxy '*' -o "$body" -w '%{http_code}' --resolve "$DOMAIN:443:127.0.0.1" "$url")" || code=""
+    if [ "$code" != "$expected" ]; then
+      err "$url answered ${code:-nothing} locally (expected $expected)"
+      if [ "$code" = 502 ]; then
+        note "502 with SELinux enforcing usually means: setsebool -P httpd_can_network_connect 1"
+        note "logs: /var/log/nginx/${SITE_SLUG}.error.log   and   docker logs $CONTAINER"
+      fi
+      exit "$E_FAIL"
+    fi
+    ok "$url -> $code (asked locally)"
+  done
+  if [ -n "$AOP_CA" ]; then
+    ok "origin requires a client certificate; verify HTTPS through Cloudflare"
+  elif ! grep -Fq '"ok":true' "$body"; then
+    die "$E_FAIL" "https://$DOMAIN/api/health returned 200 without the expected health response (\"ok\":true)"
   fi
 }
 
@@ -589,9 +738,8 @@ compare_snapshots() {
 
 # ---------- main ----------
 test_banner
-load_settings
-REAL_IP="$(env_get FEESTATE_REAL_IP 0)"
-AOP_CA="$(env_get FEESTATE_AOP_CA '')"
+REAL_IP="$SITE_REAL_IP"
+AOP_CA="$SITE_AOP_CA"
 validate_aop_ca
 if [ "$REAL_IP" = "1" ] && [ ! -r "$CLOUDFLARE_IPS" ]; then
   die "$E_PREREQ" "Cloudflare IP ranges are missing: $CLOUDFLARE_IPS"
@@ -609,6 +757,7 @@ snapshot "$SNAP_DIR/before"
 
 if [ "$MODE" = "refresh" ]; then
   install_nginx_conf
+  if served_checks_enabled; then verify_served_certificate; fi
   snapshot "$SNAP_DIR/after"
   compare_snapshots "$SNAP_DIR/before" "$SNAP_DIR/after"
   exit 0
@@ -623,7 +772,11 @@ compare_snapshots "$SNAP_DIR/before" "$SNAP_DIR/after"
 
 step "Installed"
 info "  Next (Cloudflare, by hand — deploy/README.md):"
-info "    1. DNS: A record $DOMAIN -> this server (proxied); CNAME www -> $DOMAIN (proxied)"
-info "    2. SSL/TLS mode: Full (strict) — only now that the origin certificate is in place"
-info "    3. curl -I https://$DOMAIN/il/   should answer 200 with a cf-ray header"
+if [ "$SITE_WWW" = 1 ]; then
+  info "    1. DNS: A record $DOMAIN -> this server (proxied); CNAME www -> $DOMAIN (proxied)"
+else
+  info "    1. DNS: A record $DOMAIN -> this server (proxied)"
+fi
+info "    2. Set SSL/TLS mode to Full (strict). Flexible causes an endless 301 loop because port 80 redirects to HTTPS."
+info "    3. curl -I https://$DOMAIN/   should answer 200 with a cf-ray header"
 info "  Releases from now on:  $LIB_DIR/update.sh   (as $DEPLOY_USER, not root)"

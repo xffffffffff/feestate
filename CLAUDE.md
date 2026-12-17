@@ -26,6 +26,7 @@ bash deploy/tests/run.sh  # 部署脚本桩测试
 - **不要在后台启动任何网站或服务**（`npm run preview`、`next dev`、后端都不行）。用户自己在终端跑 `npm run preview`，地址 `http://localhost:4173`。它直接读磁盘上的 `out/`，所以重新 `npm run build` 后刷新即可。连不上就请用户启动。
 - 用内置浏览器验证时，往 localStorage 写的测试数据用完要清掉（键名 `feestate:il:v1`、`feestate:il:portfolio:v1`、`feestate:licenses:v3`、`feestate:pending-order:v1`）。
 - 已是 git 仓库（远端 `origin` 在 GitHub）。只在用户明确要求时提交或推送；不要切分支、不要改写历史。
+- `deploy/` 自 2026-12-17 起是 site-kit 的部署协议 2（`deploy/PROTOCOL`），由 `../site-kit/scripts/upgrade-site.sh` 原样同步，除 `smoke.txt`、`smoke-api.txt` 外不要手改；`deploy/` 下的文件不得出现 “feestate” 字样（site-kit 部署测试 T11）。本站的部署设定在根目录 `docker-compose.yml`、`Dockerfile`、`server/Dockerfile`、`.dockerignore`、`.env.example`（`SITE_*` 变量，旧的 `FEESTATE_*` 已不用）；升级后脚本会列出这些文件与模板的差异，要并入的改动交给 Codex。服务器从旧方式切换的步骤见 `docs/deploy-protocol-2.md`。
 - **后端（`server/`）和部署脚本（`deploy/`）由 Codex 负责**。要改就按 `~/.claude` 记忆里的命令派给它，并划清它能动的文件；它的结果要自己跑测试、看 diff 后再采纳。
 - 本机没有 Docker、nginx、shellcheck；`ilga.gov` 从这里连不上（Codex 能连）。不要假装验证过。
 
@@ -62,7 +63,7 @@ bash deploy/tests/run.sh  # 部署脚本桩测试
 
 ## 管理后台与运行时开关
 
-- 后台 `/admin/`（`app/admin/`、`lib/admin/`）是 `@site-kit/admin` 的 `AdminApp`（2026-12-09 起；2026-12-12 升到 0.7.3，从 `vendor/site-kit-admin-0.7.3.tgz` 安装；后台界面改动在 site-kit 里做，再重新打包），用 Astryx 组件库，**只在后台用**；网站页面不引入它。网站页面都在 `app/(site)/` 下，网站样式由 `app/(site)/layout.tsx` 加载，新页面放这里。
+- 后台 `/admin/`（`app/admin/`、`lib/admin/`）是 `@site-kit/admin` 的 `AdminApp`（2026-12-09 起；2026-12-17 升到 0.8.0，从 `vendor/site-kit-admin-0.8.0.tgz` 安装；0.8.0 起后台可切换 English / 繁體中文；后台界面改动在 site-kit 里做，再重新打包），用 Astryx 组件库，**只在后台用**；网站页面不引入它。网站页面都在 `app/(site)/` 下，网站样式由 `app/(site)/layout.tsx` 加载，新页面放这里。
 - 接口契约是 site-kit 的 `docs/api/admin-api.md`（本仓库 `docs/admin-api.md` 只作切换前的记录），后端是 `@site-kit/server`，FeeState 的配置在 `server/site.config.js`，由 Codex 负责。`lib/admin/console.ts` 必须与 `server/site.config.js` 的 `admin` 一致（`tests/admin-contract.test.ts` 守着）。回滚时 web 和 api 要一起回：新后台读不了旧 API 的设置格式。后台登录只靠 Cloudflare Access，后端校验 JWT，不要加任何绕过开关。例外（用户 2026-12-11 同意，site-kit 0.7.0 起）：远程 API `/api/remote/*` 凭后台「API access」页生成的令牌调用，等同 `/api/admin/*` 的全部读写（含订单邮箱、价格、横幅），不经过 Access；site-kit 没有关闭它的开关。没生成令牌时一律拒绝。令牌只在 `/admin/` 里生成，只给中控台或用户自己的脚本，泄露立即撤销；Access 应用只能保护 `/admin*` 与 `/api/admin/*`，不要盖住 `/api/remote/*`。
 - 横幅另有构建时快照：`next.config.ts` 构建时读一次 `/api/config`，把当前横幅写进静态 HTML（`lib/buildBanner.ts`），首屏就有；浏览器加载后仍以 `/api/config` 为准。后台改了横幅要重新构建，静态页才同步。
 - 横幅、表单链接、物业版可见、在售商品是**运行时设置**（`lib/siteConfig.ts` 读 `/api/config`），不要再写成构建时常量。

@@ -5,5 +5,5 @@
   "type": "module",
   "engines": { "node": ">=26" },
   "scripts": { "start": "node index.js", "cli": "node cli.js", "test": "node --test test/*.test.js" },
-  "dependencies": { "@site-kit/server": "file:vendor/site-kit-server-0.7.0.tgz" }
+  "dependencies": { "@site-kit/server": "file:vendor/site-kit-server-0.8.0.tgz" }
 }

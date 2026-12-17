@@ -1,0 +1,20 @@
+# update.sh stages tracked web sources and generates the only permitted dotenv
+# file from NEXT_PUBLIC_* assignments. Only that temporary copy of this
+# ignore file gets an exception for .env.production.
+**/.env
+**/.env.*
+**/node_modules
+**/.next
+**/out
+**/.git
+**/.gitignore
+**/.deploy
+**/.npmrc
+**/secrets
+**/*.pem
+**/*.key
+**/.DS_Store
+server
+deploy/**
+!deploy/nginx
+!deploy/nginx/container.conf

@@ -1,0 +1,81 @@
+name: ${SITE_SLUG:?set SITE_SLUG}
+
+services:
+  web:
+    image: ${SITE_SLUG}-web:${SITE_TAG:-latest}
+    build:
+      # build.sh supplies the staged public context. The fallback is an existing
+      # directory without a Dockerfile for runtime-only Compose commands.
+      context: ${SITE_WEB_CONTEXT:-./deploy/nginx}
+      labels:
+        - "com.${SITE_SLUG}.managed=true"
+    container_name: ${SITE_SLUG}-web
+    restart: unless-stopped
+    environment:
+      TZ: ${SITE_TZ:-America/Chicago}
+    ports:
+      # Loopback only: never reachable from outside, and not exposed past the firewall by Docker.
+      - "127.0.0.1:${SITE_PORT:?set SITE_PORT}:8080"
+    labels:
+      - "com.${SITE_SLUG}.managed=true"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    cpus: 0.5
+    pids_limit: 100
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+  api:
+    image: ${SITE_SLUG}-api:${SITE_TAG:-latest}
+    build:
+      context: ./server
+      args:
+        API_EXTRA_PACKAGES: ${API_EXTRA_PACKAGES:-}
+      labels:
+        - "com.${SITE_SLUG}.managed=true"
+    container_name: ${SITE_SLUG}-api
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${SITE_API_PORT:?set SITE_API_PORT}:8787"
+    labels:
+      - "com.${SITE_SLUG}.managed=true"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 160m
+    cpus: 0.5
+    pids_limit: 100
+    volumes:
+      - data:/data
+      - ${GA4_CREDENTIALS_HOST_PATH:-/dev/null}:/run/secrets/ga4.json:ro
+      - ${HUB_SSH_KEY_HOST_PATH:-/dev/null}:/run/secrets/hub_ssh_key:ro
+      - ${HUB_SSH_KNOWN_HOSTS_HOST_PATH:-/dev/null}:/run/secrets/hub_known_hosts:ro
+    environment:
+      TZ: ${SITE_TZ:-America/Chicago}
+      PORT: "8787"
+      DATA_DIR: /data
+      TRUST_PROXY: "1"
+      SITE_RELEASE: ${SITE_TAG:-}
+      GA4_CREDENTIALS_FILE: ${GA4_CREDENTIALS_FILE:-/run/secrets/ga4.json}
+      HUB_SSH_KEY_FILE: /run/secrets/hub_ssh_key
+      HUB_SSH_KNOWN_HOSTS_FILE: /run/secrets/hub_known_hosts
+    env_file:
+      - .env
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+volumes:
+  data:
+    name: ${SITE_SLUG}-data
