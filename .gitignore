@@ -21,3 +21,6 @@ npm-debug.log*
 
 # YouTube video sources and renders: kept on this machine only, not pushed or deployed
 /marketing/youtube/
+
+# Gemini review runs: logs stay on this machine (tasks, results and run.sh are kept)
+/.gemini-runs/log-*

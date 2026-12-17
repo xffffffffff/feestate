@@ -28,6 +28,7 @@ bash deploy/tests/run.sh  # 部署脚本桩测试
 - 已是 git 仓库（远端 `origin` 在 GitHub）。只在用户明确要求时提交或推送；不要切分支、不要改写历史。
 - `deploy/` 自 2026-12-17 起是 site-kit 的部署协议 2（`deploy/PROTOCOL`），由 `../site-kit/scripts/upgrade-site.sh` 原样同步，除 `smoke.txt`、`smoke-api.txt` 外不要手改；`deploy/` 下的文件不得出现 “feestate” 字样（site-kit 部署测试 T11）。本站的部署设定在根目录 `docker-compose.yml`、`Dockerfile`、`server/Dockerfile`、`.dockerignore`、`.env.example`（`SITE_*` 变量，旧的 `FEESTATE_*` 已不用）；升级后脚本会列出这些文件与模板的差异，要并入的改动交给 Codex。服务器从旧方式切换的步骤见 `docs/deploy-protocol-2.md`。
 - **后端（`server/`）和部署脚本（`deploy/`）由 Codex 负责**。要改就按 `~/.claude` 记忆里的命令派给它，并划清它能动的文件；它的结果要自己跑测试、看 diff 后再采纳。
+- **Gemini 只做只读审查**（照 site-kit 的分工，用户 2026-12-17 要求加进来）：不写任何文件，做独立的第二遍审查（Codex 改的 `server/`、`deploy/`，接口契约，大的前端改动）和 Google 相关的问题。写任务书 `.gemini-runs/task-<名字>.md`，运行 `.gemini-runs/run.sh <名字>`（默认 `gemini-4-carbon-high`，大任务十来分钟，放后台跑），答复在 `result-<名字>.md`，过程日志 `log-*` 不进 git。它碰不到本仓库，只读 `~/.cache/feestate-gemini/` 里的快照：git 不忽略的文件，没有 `.git`、`.env.local`、`marketing/`，没有符号链接；`_review/` 放 git status、未提交的 diff 和最近的提交，要它看某段提交就设 `GEMINI_RANGE=<范围>`。终端只许 `ls`、`wc`，**不给任何 git 命令**：`git diff --no-index` 能读任意文件（2026-12-17 用探针在 site-kit 的设置下读到了仓库外的文件），`--output` 能写文件。改 `run.sh` 的权限后，要用探针（快照外放一个带随机串的文件，让它读、搜、用命令读、写文件）重新验证，探针文件用完删掉。它的结论和 Codex 的一样，自己核对后再采纳，并告诉用户哪些结论来自 Gemini；法律内容上它的说法只是线索，不能当来源，法条仍以成文法原文为准。只有 Claude 提交。
 - 本机没有 Docker、nginx、shellcheck；`ilga.gov` 从这里连不上（Codex 能连）。不要假装验证过。
 
 ## 法律内容的规矩
