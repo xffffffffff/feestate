@@ -203,6 +203,7 @@ from pathlib import Path
 import re
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -277,6 +278,92 @@ def release():
     return tags[-1] if tags and re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}", tags[-1]) else ""
 
 
+def regular_file(path):
+    # Unlike Path.is_file(), keep access errors distinct from missing paths.
+    try:
+        return stat.S_ISREG(os.stat(path).st_mode)
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+
+
+def file_or_hidden(path):
+    # A file behind a folder the deploy user cannot enter may well exist.
+    try:
+        return regular_file(path)
+    except OSError:
+        return True
+
+
+def same_file(a, b):
+    try:
+        return Path(a).resolve() == Path(b).resolve()
+    except (OSError, RuntimeError):
+        return False
+
+
+def foreign(target):
+    """True when a configured Google file sits where the deploy user cannot manage it.
+
+    Typical case: /etc/<slug>/ga4.json from a manual setup, in a root-owned folder.
+    A missing parent or other odd paths are left to the safety checks."""
+    if not target.is_absolute():
+        return False
+    try:
+        info = os.stat(target.parent)
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+    if not stat.S_ISDIR(info.st_mode):
+        return False
+    if info.st_uid != os.getuid() or not os.access(target.parent, os.W_OK | os.X_OK):
+        return True
+    try:
+        own = os.lstat(target)
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
+    return stat.S_ISREG(own.st_mode) and own.st_uid != os.getuid()
+
+
+def google_status(path):
+    if not path or path == "/dev/null" or not os.path.isabs(path):
+        return "absent"
+    try:
+        if not regular_file(path):
+            return "absent"
+        email = json.loads(Path(path).read_bytes())["client_email"]
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
+        return "unreadable"
+    if not isinstance(email, str) or not re.fullmatch(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+", email):
+        return "unreadable"
+    return "present client_email=" + email
+
+
+def env_changed_at(mtime):
+    fmt = "%Y-%m-%dT%H:%M:%SZ"
+    for option, value in (("-d", "@" + mtime), ("-r", mtime)):
+        try:
+            return run("date", "-u", option, value, "+" + fmt, capture=True).decode().strip()
+        except (OSError, subprocess.CalledProcessError):
+            continue
+    return time.strftime(fmt, time.gmtime(int(mtime)))
+
+
+def frontend_stale(raw):
+    try:
+        public = run("awk", "-v", "canonical=1", "-f", parser, input=raw, capture=True)
+        ordered = sorted(public.split(b"\n")[:-1], key=lambda line: line.partition(b"=")[0])
+        active = deploy / "public-env.sha256"
+        if not regular_file(active):
+            return "yes" if ordered else "no"
+        digest = hashlib.sha256(b"".join(line + b"\n" for line in ordered)).hexdigest()
+        return "yes" if active.read_bytes().strip() != digest.encode() else "no"
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+
+
 def config_status(env, raw, mtime):
     for key in formats:
         value = env.get(key)
@@ -286,31 +373,10 @@ def config_status(env, raw, mtime):
             if key in secrets:
                 value = "…" + (value[-4:] if len(value) >= 12 else "")
             print("env:", key, "set", re.sub(r"[\x00-\x1f\x7f]", "", value))
-    email = ""
-    path = Path(env.get(google_path, ""))
-    if path.is_absolute() and path.is_file():
-        try:
-            candidate = json.loads(path.read_bytes())["client_email"]
-            if isinstance(candidate, str) and re.fullmatch(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+", candidate):
-                email = candidate
-        except (OSError, ValueError, KeyError, TypeError):
-            pass
-    print("google: present client_email=" + email if email else "google: absent")
+    print("google:", google_status(env.get(google_path)))
     print("license_signing_secret:", "set" if env.get("LICENSE_SIGNING_SECRET") else "absent")
-    fmt = "+%Y-%m-%dT%H:%M:%SZ"
-    try:
-        stamp = run("date", "-u", "-d", "@" + mtime, fmt, capture=True)
-    except subprocess.CalledProcessError:
-        stamp = run("date", "-u", "-r", mtime, fmt, capture=True)
-    print("env_changed_at:", stamp.decode().strip())
-    public = run("awk", "-v", "canonical=1", "-f", parser, input=raw, capture=True)
-    ordered = sorted(public.split(b"\n")[:-1], key=lambda line: line.partition(b"=")[0])
-    active = deploy / "public-env.sha256"
-    stale = bool(ordered)
-    if active.is_file():
-        digest = hashlib.sha256(b"".join(line + b"\n" for line in ordered)).hexdigest()
-        stale = active.read_bytes().strip() != digest.encode()
-    print("frontend_stale:", "yes" if stale else "no")
+    print("env_changed_at:", env_changed_at(mtime))
+    print("frontend_stale:", frontend_stale(raw))
     print("release:", release() or "none")
     print("role:", "hub" if env.get("SITE_KIT_ROLE") == "hub" else "site")
 
@@ -375,8 +441,6 @@ def google_change(payload, env):
             valid = False
         if not valid:
             refuse(66, "expected Google service_account JSON with client_email and private_key")
-    if payload and uid != "1000":
-        refuse(65, "install ga4.json outside the checkout manually as UID 1000 (0400), set GA4_CREDENTIALS_HOST_PATH and recreate api")
     relative = Path(".config") / "site-kit" / slug / "ga4.json"
     default = Path.home().resolve() / relative
     configured = env.get(google_path)
@@ -386,12 +450,40 @@ def google_change(payload, env):
         target = default
     try:
         checkout = Path.cwd().resolve()
+        # Checks that need no access to the file come first, so a path the
+        # deploy user cannot manage is still refused when it is unsafe.
+        if not target.is_absolute() or re.search(r"['\\$\r\n]", str(target)):
+            refuse(65, "unsafe GA4_CREDENTIALS_HOST_PATH")
+        resolved = target.resolve()
+        if resolved == checkout or checkout in resolved.parents:
+            refuse(65, "unsafe GA4_CREDENTIALS_HOST_PATH")
+        try:
+            link = target.is_symlink()
+        except PermissionError:
+            link = False  # Behind a folder the deploy user cannot enter: handled below.
+        if link:
+            refuse(65, "unsafe GA4_CREDENTIALS_HOST_PATH")
+    except (OSError, RuntimeError):
+        refuse(65, "unsafe GA4_CREDENTIALS_HOST_PATH")
+    if target != default and foreign(target):
+        if not payload:
+            # Disconnect: point Compose at /dev/null and leave the manual file alone.
+            return ({google_path: "/dev/null"} if configured != "/dev/null" else {}), None, default
+        # Keep the manual file and move to the managed one, which this user owns.
+        target = default
+    if payload and uid != "1000":
+        # The API runs as UID 1000. For any other deploy user the file gets an
+        # ACL entry for UID 1000, so it only ever lives in the managed folder
+        # (0700): no account on the host can reach it there.
+        target = default
+        if not shutil.which("setfacl"):
+            refuse(65, "install the acl package so the API can read the Google file")
+    try:
         managed = (default.parent, default.parents[1], default.parents[2])
-        if (not target.is_absolute() or target.is_symlink()
+        if (target.is_symlink()
                 or any(p.is_symlink() for p in managed if p in target.parents)
                 or (target != default and not target.parent.is_dir())
-                or (target.exists() and not target.is_file())
-                or re.search(r"['\\$\r\n]", str(target))):
+                or (target.exists() and not target.is_file())):
             refuse(65, "unsafe GA4_CREDENTIALS_HOST_PATH")
         resolved = target.resolve()
         if resolved == checkout or checkout in resolved.parents:
@@ -462,12 +554,16 @@ def edited(raw, patch):
     return b"\n".join(lines) + b"\n"
 
 
-def write_atomic(path, data, mode, expected=None):
+def write_atomic(path, data, mode, expected=None, reader=None):
     fd, name = tempfile.mkstemp(dir=path.parent, prefix="." + path.name + ".")
     try:
         with os.fdopen(fd, "wb") as stream:
             stream.write(data)
             os.fchmod(fd, mode)
+        if reader is not None:
+            # --set replaces the whole access ACL, so entries inherited from a
+            # folder's default ACL cannot be unmasked by the new mask.
+            run("setfacl", "--set", "u::r,g::-,o::-,u:" + reader + ":r,m::r", name)
         # Check the entire candidate with the installed parser before publishing.
         if expected is not None and parse(Path(name).read_bytes()) != expected:
             raise ValueError()
@@ -480,6 +576,16 @@ def write_atomic(path, data, mode, expected=None):
 def recreate(tag):
     run("docker", "compose", "-p", slug, "--env-file", ".env", "-f", "docker-compose.yml",
         "up", "-d", "--no-build", "--force-recreate", "api", env={**os.environ, "SITE_TAG": tag})
+
+
+def check_google_read():
+    script = ('JSON.parse(require("fs").readFileSync('
+              'process.env.GA4_CREDENTIALS_FILE || "/run/secrets/ga4.json", "utf8"))')
+    try:
+        run("docker", "exec", slug + "-api", "node", "-e", script)
+    except (OSError, subprocess.CalledProcessError):
+        print("site-kit-remote: the API cannot read the new Google file", file=sys.stderr)
+        raise RuntimeError()
 
 
 def check_api(port):
@@ -524,7 +630,7 @@ def apply_change(old, raw, tag, patch, payload, target, default):
     restart = google or any(not key.startswith("NEXT_PUBLIC_") for key in patch)
     rebuild = any(key.startswith("NEXT_PUBLIC_") or key == "INDEXNOW_KEY" for key in patch)
     old_path = old.get(google_path)
-    missing_mount = google and old_path and old_path != "/dev/null" and not Path(old_path).is_file()
+    missing_mount = google and old_path and old_path != "/dev/null" and not file_or_hidden(old_path)
     saved = None
     moved = written = env_changed = api_touched = False
     if target is not None:
@@ -544,7 +650,7 @@ def apply_change(old, raw, tag, patch, payload, target, default):
             os.replace(target, saved)
             moved = True
         if google and payload:
-            write_atomic(target, payload, 0o400)
+            write_atomic(target, payload, 0o400, reader=None if uid == "1000" else "1000")
             written = True
         if patch and (not google or payload):
             write_atomic(env_file, edited(raw, patch), 0o600, {**old, **patch})
@@ -554,6 +660,8 @@ def apply_change(old, raw, tag, patch, payload, target, default):
             api_touched = True
             recreate(tag)
             check_api(old.get("SITE_API_PORT", ""))
+            if google and payload:
+                check_google_read()
         if saved:
             saved.unlink()
     except Exception:
@@ -561,7 +669,8 @@ def apply_change(old, raw, tag, patch, payload, target, default):
         # Docker create a directory for a missing, previously configured file.
         if moved:
             os.replace(saved, target)
-        mounted_changed = (moved or written) and old_path and old_path != "/dev/null"
+        mounted_changed = ((moved or written) and old_path and old_path != "/dev/null"
+                           and target is not None and same_file(old_path, target))
         if missing_mount and (env_changed or api_touched or mounted_changed):
             # Even the original mount was missing. Restoring that path would
             # make Compose create a root-owned directory on the retry.

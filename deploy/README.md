@@ -155,7 +155,7 @@ scripts/upgrade-site.sh ../my-site
 | `status`、`update`、`rollback` | 查看运行与备份状态、发布或回滚。 |
 | `config-status` | 只读查看设置状态、Google 账号邮箱、配置时间和前端是否过期。密钥至少 12 字符才显示末四位。 |
 | `set-env` | 标准输入首行为 `site-kit-env 1`，随后 1–40 行 `KEY=value`，共不超过 64 KiB。只接受第三方配置白名单，`KEY=` 表示清空。 |
-| `set-file google` | 从标准输入接收最多 64 KiB 的服务账号 JSON，空输入解除挂载。部署用户须为 UID 1000。默认文件为 `~/.config/site-kit/<slug>/ga4.json`，权限 0400。解除挂载时保留自定义路径的文件。 |
+| `set-file google` | 从标准输入接收最多 64 KiB 的服务账号 JSON，空输入解除挂载。默认文件为 `~/.config/site-kit/<slug>/ga4.json`，属主为部署用户，权限 0400。部署用户不是 UID 1000 时，上传一律写到默认文件，并用 ACL 只给部署用户和 UID 1000（容器里的 API）读权限，服务器需装 `acl`（`setfacl`）。原路径所在目录部署用户管不了（如 root 的 `/etc/<slug>/`）时，同样改写默认文件并更新 `.env` 里的路径，原文件不动。写入并重启后检查 API 能读到并解析这个文件，不行就还原。解除挂载时保留自定义路径的文件。 |
 | `rebuild` | 运行 `./deploy/update.sh --rebuild`，保留代码回滚点。 |
 
 调度器在修改 `.env` 前将原文件备份到 `.deploy/env-backups/<UTC时间>.env`，保留最新 10 份。目录权限 0700，文件权限 0600。备份含旧密钥，勿提交、粘贴到日志或放入公开目录。若 Stripe 或 Resend 已启用且签名密钥为空，`set-env` 会生成一次 `LICENSE_SIGNING_SECRET`，已有密钥保持不变。
@@ -167,7 +167,7 @@ scripts/upgrade-site.sh ../my-site
 - Stripe webhook 地址为 `https://<SITE_DOMAIN>/api/webhooks/stripe`。订阅 `payment_intent.succeeded`、`charge.refunded`、`charge.dispute.created`，填写 `STRIPE_SECRET_KEY`、`STRIPE_WEBHOOK_SECRET`。用 `openssl rand -hex 32` 生成并单独备份 `LICENSE_SIGNING_SECRET`。
 - 找回邮件使用 `RESEND_API_KEY` 和已验证域名下的 `MAIL_FROM`。Cloudflare Access 应保护 `/admin*` 和 `/api/admin/*`，填写 team domain 与 AUD，API 会校验 Access JWT。
   要让中控台访问，在 `.env` 的 `ADMIN_SERVICE_TOKENS` 填中控台服务令牌的 Client ID，并在本站 Access 应用中添加一条选中该令牌的 Service Auth 策略。部署会自动将 API 镜像标签传给 `SITE_RELEASE`，供后台清单显示。
-- GA4 和 Search Console 可共用服务账号。将 JSON 保存于检出之外，如 `/etc/<slug>/ga4.json`，属主 UID 1000、权限 0400。填写 `GA4_CREDENTIALS_HOST_PATH`，容器通过只读挂载 `/run/secrets/ga4.json` 读取。未启用时挂载源为 `/dev/null`。Bing、AI 引用及监控按需填写示例中的运行时变量。
+- GA4 和 Search Console 可共用服务账号。最简单是在中控台「服務設定」上传，文件由调度器管理。手工放置时，将 JSON 保存于检出之外，如 `/etc/<slug>/ga4.json`，属主 UID 1000、权限 0400。填写 `GA4_CREDENTIALS_HOST_PATH`，容器通过只读挂载 `/run/secrets/ga4.json` 读取。未启用时挂载源为 `/dev/null`。Bing、AI 引用及监控按需填写示例中的运行时变量。
 - 订单查询使用 `docker compose exec api node cli.js list`，撤销使用 `docker compose exec api node cli.js revoke <orderId>`。
 
 ## 备份和卸载
@@ -211,7 +211,7 @@ slug=your-site
 | 4 | 域名、端口、站点文件或 Docker 资源归属冲突 |
 | 5 | 站点配置未通过 nginx 测试、主配置未包含本站文件，或 reload 失败 |
 | 64 | SSH 调度器收到无效命令或调用参数，或调用者是 root |
-| 65 | SSH 调度器无法使用检出、缺少当前发布或镜像、文件属主或路径不合要求、站点部署脚本过旧（`site_outdated`）或尝试修改中控台自身（`hub_self`） |
+| 65 | SSH 调度器无法使用检出、缺少当前发布或镜像、路径不合要求、服务器缺少 `python3` 或 `setfacl`（`acl` 包）、站点部署脚本过旧（`site_outdated`）或尝试修改中控台自身（`hub_self`） |
 | 66 | SSH 调度器拒绝输入，例如键不在白名单、格式不符、字段冲突、JSON 无效或超出大小限制 |
 
 ## 验证状态

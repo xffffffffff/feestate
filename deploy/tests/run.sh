@@ -184,6 +184,10 @@ case "$1" in
         fi ;;
       rm) [ "$3" = "$SITE_SLUG-data" ] && rm -f "$S/$3" ;;
     esac ;;
+  exec)
+    # Only the Google read check runs plain docker exec. It fails when the API cannot read.
+    [ "$2" = "$api" ] && [ -f "$api_running" ] && [ "$3 $4" = "node -e" ] || exit 1
+    [ ! -e "$S/api_cannot_read" ] ;;
   *) exit 1 ;;
 esac
 EOF
@@ -1439,6 +1443,20 @@ google="$home/.config/site-kit/demo/ga4.json"
 account() {
   printf '{\n"type" :\n"service_account", "client_email":"%s@example.org", "private_key":"%s", "text":"中文"\n}\n' "$1" "$canary"
 }
+for path in '' /dev/null relative.json "$W/missing.json" "$REPO/.env/ga4.json" "$W"; do
+  printf 'GA4_CREDENTIALS_HOST_PATH=%s\n' "$path" | write_env
+  request 0 config-status "Google status without a regular credentials file"
+  check "Google file absent" grep -Fxq 'google: absent' <<<"$out"
+done
+printf 'GA4_CREDENTIALS_HOST_PATH=%s/invalid.json\n' "$W" | write_env
+printf '{"private_key":"%s"' "$canary" >"$W/invalid.json"
+request 0 config-status "malformed Google credentials"
+check "malformed Google file unreadable" grep -Fxq 'google: unreadable' <<<"$out"
+check "Google status omits the credentials path" omits "$W/invalid.json" <"$capture"
+ln -s loop.json "$W/loop.json"
+printf 'GA4_CREDENTIALS_HOST_PATH=%s/loop.json\n' "$W" | write_env
+request 0 config-status "Google credentials symlink loop"
+check "Google stat error distinct from absence" grep -Fxq 'google: unreadable' <<<"$out"
 printf 'GA4_CREDENTIALS_HOST_PATH=/dev/null\n' | write_env
 cp "$REPO/.env" "$W/initial"
 request 66 'set-file google' "wrong account type" <<< '{"type":"bad","private_key":"","client_email":""}'
@@ -1447,8 +1465,20 @@ request 66 'set-file google' "missing client email" <<< '{"type":"service_accoun
 request 66 'set-file google' "invalid UTF-8" < <(account first; printf '\377')
 request 66 'set-file google' "NUL in JSON" < <(account first; printf '\0')
 request 66 'set-file google' "Google input over 64 KiB" < <(account first; printf '%65536s' '')
-STUB_UID=502 request 65 'set-file google' "file requires UID 1000" < <(account first)
-check "manual step for UID mismatch" grep -Fq 'UID 1000' "$W/config-err"
+if PATH="$W/bin:$PATH" command -v setfacl >/dev/null; then
+  echo "  skipped: this machine has setfacl, so the missing-ACL refusal cannot be shown"
+else
+  STUB_UID=502 request 65 'set-file google' "owner other than UID 1000 needs setfacl" < <(account first)
+  check "ACL tool refusal" grep -Fxq 'site-kit-remote: install the acl package so the API can read the Google file' "$W/config-err"
+fi
+# Fixture setfacl: records the call; ACLs themselves are a host feature.
+cat >"$W/bin/setfacl" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$STUB_DOCKER/setfacl"
+[ ! -e "$STUB_DOCKER/setfacl_fail" ]
+STUB
+chmod +x "$W/bin/setfacl"
+: >"$W/docker/setfacl"
 mv "$image" "$W/image"
 request 65 'set-file google' "Google requires current image" < <(account first)
 mv "$W/image" "$image"
@@ -1474,8 +1504,25 @@ check "default host mount path and exact report" test "$out" = $'changed: GA4_CR
 check "write host mount" grep -Fxq "GA4_CREDENTIALS_HOST_PATH='$google'" "$REPO/.env"
 check "Google file contents" cmp "$google" <(account first)
 check "folder 0700 and file 0400" test "$(mode_of "${google%/*}") $(mode_of "$google")" = '700 400'
+check "UID 1000 owner needs no ACL" test ! -s "$W/docker/setfacl"
+check "API read check after upload" grep -Fq 'exec demo-api node -e' "$W/docker/calls"
 request 0 config-status "Google status"
 check "only Google email" grep -Fxq 'google: present client_email=first@example.org' <<<"$out"
+if [ "$EUID" -eq 0 ]; then
+  echo "  skipped: root bypasses mode 000 on the Google credentials file and directory"
+else
+  chmod 000 "$google"
+  request 0 config-status "Google credentials file denies reads"
+  chmod 400 "$google"
+  check "Google read error distinct from absence" grep -Fxq 'google: unreadable' <<<"$out"
+  chmod 000 "${google%/*}"
+  request 0 config-status "Google credentials directory denies access"
+  chmod 700 "${google%/*}"
+  check "inaccessible Google file unreadable" grep -Fxq 'google: unreadable' <<<"$out"
+  check "Google access error leaves later fields intact" grep -Fxq 'role: site' <<<"$out"
+  check "no credentials path in status" omits "$google" <<<"$out"
+  check "no traceback or diagnostics for Google access error" test ! -s "$W/config-err"
+fi
 inode="$(inode_of "$google")"
 env_inode="$(inode_of "$REPO/.env")"
 : >"$W/docker/up"
@@ -1527,6 +1574,87 @@ check "custom path not deleted" cmp "$W/custom.json" <(account custom)
 printf 'GA4_CREDENTIALS_HOST_PATH=%s/home-parent/custom.json\n' "$W" | write_env
 request 0 'set-file google' "custom parent may link outside the checkout" < <(account linked)
 check "custom file replaced via resolved parent" cmp "$W/custom.json" <(account linked)
+
+# Deploy users other than UID 1000: the file keeps 0400 and gets an ACL entry for the API.
+printf 'GA4_CREDENTIALS_HOST_PATH=/dev/null\n' | write_env
+: >"$W/docker/setfacl"
+STUB_UID=1001 request 0 'set-file google' "upload as UID 1001" < <(account acl)
+check "ACL replaced whole, UID 1000 read only, on the unpublished file" \
+  grep -Eq "^--set u::r,g::-,o::-,u:1000:r,m::r ${google%/*}/\.ga4\.json\..+$" "$W/docker/setfacl"
+check "UID 1001 upload file" cmp "$google" <(account acl)
+touch "$W/docker/setfacl_fail"
+STUB_UID=1001 request 1 'set-file google' "ACL failure rolls back" < <(account other)
+rm "$W/docker/setfacl_fail"
+check "ACL failure keeps the previous file" cmp "$google" <(account acl)
+touch "$W/docker/api_cannot_read"
+STUB_UID=1001 request 1 'set-file google' "API read failure rolls back" < <(account other)
+rm "$W/docker/api_cannot_read"
+check "API read failure is named" grep -Fxq 'site-kit-remote: the API cannot read the new Google file' "$W/config-err"
+check "API read failure keeps the previous file" cmp "$google" <(account acl)
+check "API read failure keeps the mount" grep -Fxq "GA4_CREDENTIALS_HOST_PATH='$google'" "$REPO/.env"
+# Deploy users other than UID 1000 keep the file in the managed folder, even when .env names another path.
+rm -f "$W/custom.json"
+account custom >"$W/custom.json"
+printf 'GA4_CREDENTIALS_HOST_PATH=%s/custom.json\n' "$W" | write_env
+STUB_UID=1001 request 0 'set-file google' "UID 1001 upload moves a custom path to the managed folder" < <(account managed)
+check "UID 1001 upload mounted from the managed folder" grep -Fxq "GA4_CREDENTIALS_HOST_PATH='$google'" "$REPO/.env"
+check "UID 1001 upload leaves the custom file alone" cmp "$W/custom.json" <(account custom)
+
+# A manual file in a folder the deploy user cannot write (such as /etc/<slug>): keep it, use the managed file.
+mkdir -p "$W/manual"
+account manual >"$W/manual/ga4.json"
+chmod 400 "$W/manual/ga4.json"
+ln -s ../custom.json "$W/manual/link.json"
+mkdir -p "$REPO/readonly"
+chmod 555 "$W/manual" "$REPO/readonly"
+printf 'GA4_CREDENTIALS_HOST_PATH=%s/manual/link.json\n' "$W" | write_env
+request 65 'set-file google' "refuse a symlink in a read-only folder" < <(account bad)
+printf 'GA4_CREDENTIALS_HOST_PATH=%s/readonly/ga4.json\n' "$REPO" | write_env
+request 65 'set-file google' "refuse a read-only folder inside the checkout" < <(account bad)
+chmod 755 "$REPO/readonly"
+rmdir "$REPO/readonly"
+printf 'GA4_CREDENTIALS_HOST_PATH=%s/manual/ga4.json\n' "$W" | write_env
+# First move off a manual file, with no managed file yet: a failure deletes the new file and keeps the old mount.
+rm -f "$google"
+cp "$REPO/.env" "$W/before-move"
+touch "$W/docker/api_cannot_read"
+request 1 'set-file google' "failed first move off a read-only manual folder" < <(account moved)
+rm "$W/docker/api_cannot_read"
+check "failed first move deletes the new managed file" test ! -e "$google"
+check "failed first move keeps the manual mount" cmp "$W/before-move" "$REPO/.env"
+check "failed first move leaves the manual file" cmp "$W/manual/ga4.json" <(account manual)
+: >"$W/docker/up"
+printf '\n%s\n' 'parsed && /^GA4_CREDENTIALS_HOST_PATH=.*config\/site-kit\/demo/ { exit 2 }' >>"$parser"
+request 1 'set-file google' "move rejected before .env changes" < <(account moved)
+cp "$SRC/deploy/dotenv.awk" "$parser"
+check "rejected move never restarts the API" test ! -s "$W/docker/up"
+check "rejected move keeps the manual mount" cmp "$W/before-move" "$REPO/.env"
+request 0 'set-file google' "upload moves off a read-only manual folder" < <(account moved)
+check "managed file now mounted" grep -Fxq "GA4_CREDENTIALS_HOST_PATH='$google'" "$REPO/.env"
+check "managed file has the upload" cmp "$google" <(account moved)
+check "manual file untouched" cmp "$W/manual/ga4.json" <(account manual)
+printf 'GA4_CREDENTIALS_HOST_PATH=%s/manual/ga4.json\n' "$W" | write_env
+request 0 'set-file google' "disconnect a read-only manual folder" </dev/null
+check "disconnect points at /dev/null" grep -Fxq "GA4_CREDENTIALS_HOST_PATH='/dev/null'" "$REPO/.env"
+check "disconnect keeps the manual file" cmp "$W/manual/ga4.json" <(account manual)
+if [ "$EUID" -eq 0 ]; then
+  echo "  skipped: root can enter a mode 000 folder"
+else
+  chmod 000 "$W/manual"
+  printf 'GA4_CREDENTIALS_HOST_PATH=%s/manual/ga4.json\n' "$W" | write_env
+  request 0 'set-file google' "upload moves off a folder the deploy user cannot enter" < <(account hidden)
+  check "hidden manual folder replaced by managed file" grep -Fxq "GA4_CREDENTIALS_HOST_PATH='$google'" "$REPO/.env"
+  printf 'GA4_CREDENTIALS_HOST_PATH=%s/manual/ga4.json\n' "$W" | write_env
+  cp "$REPO/.env" "$W/before-hidden"
+  rm -f "$google"
+  touch "$W/docker/api_fail_smoke"
+  request 1 'set-file google' "failed move off a hidden folder restores its mount" < <(account hidden2)
+  rm "$W/docker/api_fail_smoke"
+  check "hidden mount restored, not reset to /dev/null" cmp "$W/before-hidden" "$REPO/.env"
+  check "failed move off a hidden folder deletes the new file" test ! -e "$google"
+  chmod 555 "$W/manual"
+fi
+chmod 755 "$W/manual"
 check "no canary in either output stream, command log, release log or backup names" omits "$canary" \
   < <(cat "$capture" "$W/docker/calls" "$W/docker/up" "$W/remote-calls"; find "$REPO/.deploy" -name '*.log' -exec cat {} +; find "$backups" -print)
 
@@ -1561,6 +1689,22 @@ check "hash uses parsed sorted public values" grep -Fxq "$hash_a" "$active"
 check "hash per image tag" cmp "$active" "$REPO/.deploy/public-env.$tag_a.sha256"
 request 0 config-status "status agrees with build"
 check "frontend fresh" grep -Fxq 'frontend_stale: no' <<<"$out"
+if [ "$EUID" -eq 0 ]; then
+  echo "  skipped: root bypasses mode 000 on the frontend hash and .deploy directory"
+else
+  active_mode="$(mode_of "$active")"
+  chmod 000 "$active"
+  request 0 config-status "frontend hash file denies reads"
+  chmod "$active_mode" "$active"
+  check "frontend freshness unknown after read error" grep -Fxq 'frontend_stale: unknown' <<<"$out"
+  deploy_mode="$(mode_of "$REPO/.deploy")"
+  chmod 000 "$REPO/.deploy"
+  request 0 config-status "frontend hash directory denies access"
+  chmod "$deploy_mode" "$REPO/.deploy"
+  check "frontend freshness unknown" grep -Fxq 'frontend_stale: unknown' <<<"$out"
+  check "frontend access error leaves later fields intact" grep -Fxq 'role: site' <<<"$out"
+  check "no traceback or diagnostics for frontend access error" test ! -s "$W/config-err"
+fi
 request 0 set-env "IndexNow alone changes both services" < <(change INDEXNOW_KEY=changed-1234)
 check "API and rebuild flags" test "$out" = $'changed: INDEXNOW_KEY\nrestarted: api\nrebuild_needed: yes'
 request 0 config-status "read pending change"
